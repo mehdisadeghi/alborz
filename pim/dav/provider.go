@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -698,6 +699,25 @@ func nextRetry(troubles []error) time.Time {
 // HTTPClient talks to the login's server through the mirror, with the account's credentials.
 func (p *Provider) HTTPClient(ctx context.Context, login *alborz.Login) *http.Client {
 	return httpClient(ctx, p, login)
+}
+
+// Stamp marks the copy the login reads of a collection, and differs once the copy has changed: the ctag
+// of one kept here, the mirror's count of changes to a remote one as the principal reading it. It is
+// false where there is no copy and every read asks the server.
+func (p *Provider) Stamp(ctx context.Context, login *alborz.Login, coll string) (string, bool) {
+	if ref, _, here := p.here.held(coll); here {
+		c, err := p.Store.Collection(ref)
+		if err != nil {
+			return "", false
+		}
+		return strconv.FormatUint(c.CTag, 10), true
+	}
+	who, err := principal(ctx, login)
+	if err != nil {
+		return "", false
+	}
+	count, held := p.mirror.stamp(ctx, who, p.router(p.Sources(ctx, login), login), coll)
+	return who.Name + "\x00" + strconv.FormatUint(count, 10), held
 }
 
 // CountObjects counts a collection's objects.

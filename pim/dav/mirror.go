@@ -341,6 +341,27 @@ func (m *Mirror) user(p Principal) string {
 	return m.names.Of(strings.ToLower(p.Account)) + "/" + m.names.Of(p.Name)
 }
 
+// stamp counts the changes since start to the copy who reads of coll, syncing it as a read would; held is
+// false where no copy answers.
+func (m *Mirror) stamp(ctx context.Context, who Principal, next http.RoundTripper, coll string) (count uint64, held bool) {
+	if m == nil {
+		return 0, false
+	}
+	u := m.user(who)
+	if m.ring.Locked(nameOf(u)) {
+		return 0, false
+	}
+	m.note(who, next)
+	target := Base()
+	target.Path = coll
+	if hit, err := m.ready(ctx, u, target); err != nil || !hit {
+		return 0, false
+	}
+	m.hotMu.Lock()
+	defer m.hotMu.Unlock()
+	return m.changed[m.objectsKey(u, coll)], true
+}
+
 // Transport answers reads of held collections and passes everything else to next.
 func (m *Mirror) Transport(who Principal, next http.RoundTripper) http.RoundTripper {
 	if m == nil {

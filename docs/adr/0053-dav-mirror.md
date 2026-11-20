@@ -64,6 +64,11 @@ collections (ADR 24).
     than the poll, no sooner than a server that throttled the last
     listing asked (RFC 9110 10.2.3). An own change, a 404 (rule 6) and
     force refresh drop the list at once.
+14. The mirror counts the changes to each copy since start: every sync,
+    own write and drop. `Provider.Stamp` readies the copy as a read
+    does (rule 7) and gives the count under the principal's name, so
+    what is derived from a collection is read again only once its copy
+    has changed (ADR 54).
 
 ## Consequences
 
@@ -79,7 +84,7 @@ collections (ADR 24).
 - RFC 6578; RFC 4791 5.3.4, 7.8, 7.9; RFC 6352 6.3.2.3, 8.6, 8.7;
   RFC 9110 10.2.3; RFC 9111; ADR 6, 20, 24, 28, 54, 59, 70
 - `pim/dav/mirror.go` (`Mirror`, `Principal`, `tripper`, `ready`,
-  `wrote`, `round`, `Refresh`), `pim/dav/sync.go` (`pull`,
+  `wrote`, `round`, `Refresh`, `stamp`), `pim/dav/sync.go` (`pull`,
   `syncCollection`, `compare`), `pim/dav/transport.go` (`httpClient`,
   `principal`), `pim/dav/provider.go` (`NewProvider`, `Collections`,
-  `Follow`)
+  `Follow`, `Stamp`)

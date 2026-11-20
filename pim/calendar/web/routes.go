@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"git.mehdix.org/alborz"
@@ -29,7 +30,8 @@ func (p *plugin) journalRail(ctx *web.Context) (pimweb.Rail, error) {
 	return p.calendarRail(ctx, calendar.SupportsJournal, calendar.JournalVisibility, "calendar.journal", "journal", "journal.newjournal", "calendar.journal.import", "journal.import", false)
 }
 
-func (p *plugin) calendarRail(ctx *web.Context, kind func([]string) bool, chosen func(*calendar.Settings) (*bool, *[]string), list, forParam, newLabel, importRoute, importLabel string, follow bool) (pimweb.Rail, error) {
+// calendarRail is a section's rail; the events' offers a subscription and lists the contacts' dates.
+func (p *plugin) calendarRail(ctx *web.Context, kind func([]string) bool, chosen func(*calendar.Settings) (*bool, *[]string), list, forParam, newLabel, importRoute, importLabel string, events bool) (pimweb.Rail, error) {
 	rail := pimweb.Rail{Field: "cal", ItemClass: "calendar-item", Edit: "calendar.collection", For: forParam}
 	next := web.QueryValue(ctx.Request().URL.RequestURI())
 	rail.Path, rail.Action = ctx.Path(list), ctx.Path(list)
@@ -44,10 +46,15 @@ func (p *plugin) calendarRail(ctx *web.Context, kind func([]string) bool, chosen
 	}
 	rail.NewLabel = ctx.T(newLabel)
 	rail.ImportHref, rail.ImportLabel = ctx.Path(importRoute), ctx.T(importLabel)
-	if follow {
+	pooled := p.pooledCalendars
+	if events {
 		rail.FollowHref, rail.FollowLabel = ctx.Path("calendar.subscribe")+"?next="+next, ctx.T("calendar.subscribe")
+		pooled = func(ctx *web.Context) ([]pim.Account[*caldav.Client], error) {
+			accounts, _, err := p.pooledEvents(ctx)
+			return accounts, err
+		}
 	}
-	accounts, err := p.pooledCalendars(ctx)
+	accounts, err := pooled(ctx)
 	if err != nil {
 		return rail, err
 	}
@@ -70,7 +77,14 @@ var (
 
 func registerRoutes(p *plugin, g *web.Group) {
 	guard := func(h func(*web.Context) error) func(*web.Context) error {
-		return pimweb.Guarded(calendar.ErrNoCalendar, "calendar.calendars.create", h)
+		guarded := pimweb.Guarded(calendar.ErrNoCalendar, "calendar.calendars.create", h)
+		return func(ctx *web.Context) error {
+			// A date of the contacts' dates is no object a route opens, sends or changes.
+			if path := ctx.Param("path"); calendar.IsDates(path) && !strings.HasSuffix(path, "/") {
+				return alborz.NotFound("notfound.event")
+			}
+			return guarded(ctx)
+		}
 	}
 	GET, POST, Page, download := pimweb.GuardedRoutes(g, guard)
 	upload := pimweb.GuardedUpload(g, guard)
@@ -109,7 +123,7 @@ func registerRoutes(p *plugin, g *web.Group) {
 		method("tasks.exportall", "/tasks/export-all", page.HandleExportAll("calendar.tasks", "task-lists.zip"))
 		method("journal.exportall", "/journal/export-all", page.HandleExportAll("calendar.journal", "journals.zip"))
 	}
-	Page("collection", "/calendars/{path}", page.Handle(p.DAV))
+	Page("collection", "/calendars/{path}", p.datesOr(page.Handle(p.DAV)))
 	POST("collection.delete", "/calendars/{path}/delete", page.HandleDelete(p.DAV))
 	upload("collection.import", "/calendars/{path}/import", pimweb.ImportBodySize, page.HandleImport, page.HandleImportTooLarge)
 	download("collection.export", "/calendars/{path}/export", page.HandleExport)

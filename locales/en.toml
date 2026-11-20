@@ -389,6 +389,9 @@
 "calendar.addresshint" = "The web address of a calendar (.ics), or the link to its page. Read-only; the name comes from the calendar itself."
 "calendar.subscribe" = "Subscribe to a calendar"
 "calendar.subscribedo" = "Subscribe"
+"calendar.contactdates" = "Contact dates"
+"calendar.contactdatesmark" = "Comes from the address books."
+"calendar.contactdate" = "%[1]s: %[2]s"
 "calendar.notfeed" = "%s returned a web page, not a calendar. Use the calendar’s .ics or “public address” link."
 "calendar.feedfailed" = "Could not read a calendar from %s: %v."
 "calendar.alreadysubscribed" = "Already subscribed to %s."
@@ -1360,6 +1363,7 @@
 ["calendar.more"]
 one = "%d more"
 other = "%d more"
+
 
 ["notice.emptied"]
 one = "One message deleted."

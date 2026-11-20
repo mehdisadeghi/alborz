@@ -41,6 +41,8 @@ type Collection struct {
 	SharedBy string
 	// Public marks a calendar kept here that answers at a public address.
 	Public bool
+	// Dates marks the calendar of an account's contacts' dates, drawn by alborz rather than kept by a server.
+	Dates bool
 	// SharedWith counts the accounts offered the collection that have not refused it.
 	SharedWith int
 }

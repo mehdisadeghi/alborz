@@ -1,0 +1,14 @@
+{{ define "main-class" }} class="create-update"{{ end }}
+
+{{ define "main" }}
+      <form method="post">
+        {{ template "section-crumb" (dict "g" $ "section" ($.T "nav.calendar") "home" .ListHref) }}
+        <h1>{{.Name}}</h1>
+        {{ template "field" (dict "label" ($.T "common.color") "name" "color" "type" "color" "value" .Color) }}
+        <div class="field">
+          <label>{{$.T "collection.storagewhere"}}</label>
+          <span>{{$.T "nav.contacts"}}</span>
+        </div>
+        {{ template "form-actions" (dict "save" ($.T "common.save") "cancel" (or .GlobalData.Back .ListHref) "cancelLabel" ($.T "common.cancel")) }}
+      </form>
+{{ end }}

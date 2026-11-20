@@ -30,6 +30,11 @@
   align-self: center;
 }
 
+/* A row that cannot be selected keeps the box's place. */
+.list-cell.list-checkbox input:disabled {
+  visibility: hidden;
+}
+
 .message-list .messages,
 .contact-list .contacts {
   flex-grow: 1;

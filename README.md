@@ -27,6 +27,7 @@ anything a server cannot store.
 - CalDAV journal entries and notes (VJOURNAL)
 - CardDAV contacts with photos, groups, categories
 - iCalendar feed subscriptions
+- Contacts' birthdays and anniversaries as a calendar
 - Built-in CalDAV/CardDAV server with sharing
 - Multiple DAV servers per account
 - Sieve filters: rules, forwarding, vacation

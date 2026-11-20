@@ -26,7 +26,7 @@ import (
 )
 
 var (
-	routes = flag.String("route", "mail", "comma-separated route names (mail, tasks, journal, contacts, calendar, day, settings, filters, collection, copy, create, import, warning) or paths")
+	routes = flag.String("route", "mail", "comma-separated route names (mail, tasks, journal, contacts, calendar, day, settings, filters, collection, dates, copy, create, import, warning) or paths")
 	widths = flag.String("width", "1280,390", "comma-separated viewport widths; below 600 emulates a phone")
 	height = flag.Int("height", 900, "viewport height")
 	out    = flag.String("out", filepath.Join(os.TempDir(), "alborz-preview"), "directory for <route>-<width>.png")
@@ -44,7 +44,7 @@ func TestPreview(t *testing.T) {
 	// Named as the server's are, so a picker has two of one name to tell apart.
 	c.CreateCalendar(t, "Work", "")
 	c.CreateBook(t, "Team")
-	// The event falls today, so the current month's pages always show it.
+	// The event and the contact's birthday fall today, so the current month's pages always show them.
 	today := time.Now().UTC()
 	a.Put(t, calendar+"record.ics", "text/calendar", "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//EN\r\nBEGIN:VEVENT\r\nUID:event\r\nDTSTAMP:20261027T080000Z\r\nDTSTART:"+today.Format("20060102")+"T120000Z\r\nDTEND:"+today.Format("20060102")+"T130000Z\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:Review a long product design proposal\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
 	for i, span := range []struct {
@@ -60,7 +60,7 @@ func TestPreview(t *testing.T) {
 	a.Put(t, tasks+"child.ics", "text/calendar", "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//EN\r\nBEGIN:VTODO\r\nUID:child\r\nDTSTAMP:20261027T080000Z\r\nDTSTART;VALUE=DATE:20261027\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:Child task\r\nRELATED-TO:task0\r\nEND:VTODO\r\nEND:VCALENDAR\r\n")
 	a.Put(t, tasks+"done.ics", "text/calendar", "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//EN\r\nBEGIN:VTODO\r\nUID:done\r\nDTSTAMP:20261027T080000Z\r\nSUMMARY:Completed task\r\nDUE;VALUE=DATE:20261028\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261027T100000Z\r\nEND:VTODO\r\nEND:VCALENDAR\r\n")
 	a.Put(t, journal+"record.ics", "text/calendar", "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//EN\r\nBEGIN:VJOURNAL\r\nUID:journal\r\nDTSTAMP:20261027T080000Z\r\nDTSTART;VALUE=DATE:20261027\r\nSUMMARY:Review a long product design proposal\r\nDESCRIPTION:Some text\r\nEND:VJOURNAL\r\nEND:VCALENDAR\r\n")
-	a.Put(t, book+"record.vcf", "text/vcard", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:contact\r\nFN:Alex Product Design Example\r\nN:Example;Alex;;;\r\nEMAIL:alex@example.org\r\nTEL:+49 123456789\r\nTZ:America/Los_Angeles\r\nEND:VCARD\r\n")
+	a.Put(t, book+"record.vcf", "text/vcard", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:contact\r\nFN:Alex Product Design Example\r\nN:Example;Alex;;;\r\nEMAIL:alex@example.org\r\nTEL:+49 123456789\r\nTZ:America/Los_Angeles\r\nBDAY:"+today.AddDate(-41, 0, 0).Format("2006-01-02")+"\r\nEND:VCARD\r\n")
 	// Sent to many, so the Sent list shows where its recipients are cut.
 	a.IMAP.Append(t, "Sent", "From: <"+User+">\r\nTo: Alice Example <alice@example.org>, Bob Example <bob@example.org>, "+
 		"Carol Example <carol@example.org>, \"Sadeghi, Mehdi\" <mehdi@example.org>, سارا احمدی <sara@example.org>\r\n"+
@@ -107,6 +107,7 @@ func TestPreview(t *testing.T) {
 		"invite": a.Path("mail.message", "INBOX", invite, url.Values{"account": {User}}), "draft": a.Path("mail.message", "Drafts", draft, url.Values{"account": {User}}),
 		"reply": a.Path("mail.message.reply", "Drafts", draft, url.Values{"account": {User}}), "compose": a.Path("mail.compose"), "warning": a.Path("mail.message", "Archive", warned, url.Values{"account": {User}}),
 		"collection": a.Path("calendar.collection", d.At()+DAVHome+"work/", url.Values{"account": {User}}),
+		"dates":      a.Path("calendar.collection", "/alborz/contact-dates/"+User+"/", url.Values{"account": {User}}),
 		"event":      a.Path("calendar.event", Here+calendar+"record.ics"), "task": a.Path("calendar.task", Here+tasks+"t1.ics"),
 		"tasksub": a.Path("calendar.task", Here+tasks+"t0.ics"), "taskdone": a.Path("calendar.task", Here+tasks+"done.ics"),
 		"contact": a.Path("contacts.contact", Here+book+"record.vcf"), "entry": a.Path("calendar.entry", Here+journal+"record.ics"),

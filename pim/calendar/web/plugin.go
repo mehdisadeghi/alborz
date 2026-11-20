@@ -10,12 +10,12 @@ import (
 
 type plugin struct{ *calendar.Calendars }
 
-// Mount serves calendars and tasks.
-func Mount(g *web.Group, st *store.Store) error {
+// Mount serves calendars and tasks and returns the calendars it serves.
+func Mount(g *web.Group, st *store.Store) (*calendar.Calendars, error) {
 	srv := g.Server()
 	c, err := calendar.New(srv.Server, st)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	p := &plugin{c}
 
@@ -31,7 +31,7 @@ func Mount(g *web.Group, st *store.Store) error {
 	srv.Status = append(srv.Status, web.Segment{Name: "calendar", Show: p.showToday})
 	srv.Schedule.Add(srv.Options.ReminderTick, p.remind(srv))
 
-	return nil
+	return c, nil
 }
 
 func davAbilities(found dav.Advertised) []web.Ability {

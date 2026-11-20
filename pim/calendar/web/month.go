@@ -190,7 +190,7 @@ func (p *plugin) monthView(ctx *web.Context) (monthView, error) {
 	rows := (totalCells + 6) / 7
 
 	only := pimweb.Only(ctx, "cal")
-	accounts, err := p.pooledCalendars(ctx)
+	accounts, dated, err := p.pooledEvents(ctx)
 	if err != nil {
 		return monthView{}, err
 	}
@@ -217,22 +217,25 @@ func (p *plugin) monthView(ctx *web.Context) (monthView, error) {
 	}
 	gridEnd := gridStart.AddDate(0, 0, rows*7)
 	eventMap := make(map[time.Time][]calendar.Occurrence)
+	place := func(oc calendar.Occurrence) {
+		if view != "list" && !web.StarMatches(oc.Star(), view) {
+			return
+		}
+		first, last := occurrenceDays(oc, loc)
+		if first.Before(gridStart) {
+			first = gridStart
+		}
+		for d := first; !d.After(last) && d.Before(gridEnd); d = d.AddDate(0, 0, 1) {
+			eventMap[d] = append(eventMap[d], oc)
+		}
+	}
 	unread = append(unread, eachOccurrence(events,
 		func(ev calendar.Object) ([]calendar.Occurrence, error) {
 			return calendar.Occurrences(ev, loc, queryStart, queryEnd)
-		},
-		func(oc calendar.Occurrence) {
-			if view != "list" && !web.StarMatches(oc.Star(), view) {
-				return
-			}
-			first, last := occurrenceDays(oc, loc)
-			if first.Before(gridStart) {
-				first = gridStart
-			}
-			for d := first; !d.After(last) && d.Before(gridEnd); d = d.AddDate(0, 0, 1) {
-				eventMap[d] = append(eventMap[d], oc)
-			}
-		})...)
+		}, place)...)
+	for _, oc := range contactDates(ctx, sites, dated, queryStart, queryEnd) {
+		place(oc)
+	}
 
 	for _, evs := range eventMap {
 		sort.Slice(evs, func(i, j int) bool {

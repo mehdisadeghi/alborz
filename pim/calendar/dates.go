@@ -1,0 +1,68 @@
+package calendar
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"git.mehdix.org/alborz/pim/contacts"
+	"git.mehdix.org/alborz/pim/dav"
+	"github.com/emersion/go-ical"
+	"github.com/emersion/go-webdav/caldav"
+)
+
+// datesRoot is where the calendars of contacts' dates stand among the collections, each under its account's name.
+const datesRoot = "/alborz/contact-dates/"
+
+// DatesCalendar is the calendar of an account's contacts' dates, named name: a calendar no server holds.
+// Each account has one, listed with what is kept on this alborz after its calendars while its contacts
+// name a date, shown unless hidden, and drawn from the cards when a page asks: a date is an all-day
+// occurrence every Gregorian year, from the year the card names where it names one, and 29 February
+// falls on 28 February in a common year. Nothing is written to it, and nothing of it is stored,
+// exported or served to a DAV client.
+func DatesCalendar(account, name string) dav.Collection {
+	return dav.Collection{Path: datesRoot + dav.SafeObjectName(strings.ToLower(account)) + "/", Name: name,
+		Account: account, Components: []string{ical.CompEvent}, Source: dav.SourceHere, Dates: true}
+}
+
+// IsDates says whether a collection's path is that of a calendar of contacts' dates.
+func IsDates(path string) bool { return strings.HasPrefix(path, datesRoot) }
+
+// DateOccurrences draws the contacts' dates that fall between start and end as occurrences of in.
+// title names one from the contact's name, the date and the years since the year it names, zero for
+// none.
+func DateOccurrences(in dav.Collection, dated []contacts.Dated, title func(name string, date contacts.Date, years int) string, loc *time.Location, start, end time.Time) []Occurrence {
+	var out []Occurrence
+	for _, contact := range dated {
+		for i, date := range contact.Dates {
+			for year := max(start.In(loc).Year(), date.Year); year <= end.In(loc).Year(); year++ {
+				day := date.Day
+				if date.Month == time.February && day == 29 && time.Date(year, time.February, 29, 0, 0, 0, 0, loc).Day() != 29 {
+					day = 28
+				}
+				first := time.Date(year, date.Month, day, 0, 0, 0, 0, loc)
+				last := first.AddDate(0, 0, 1)
+				if !first.Before(end) || !last.After(start) {
+					continue
+				}
+				years := 0
+				if date.Year > 0 {
+					years = year - date.Year
+				}
+				event := ical.NewEvent()
+				event.Props.SetText(ical.PropUID, fmt.Sprintf("%s#%d", contact.Path, i))
+				event.Props.SetText(ical.PropSummary, title(contact.Name, date, years))
+				event.Props.SetDate(ical.PropDateTimeStart, first)
+				event.Props.SetDate(ical.PropDateTimeEnd, last)
+				out = append(out, Occurrence{
+					Object: Object{
+						CalendarObject: &caldav.CalendarObject{Path: in.Path + strings.TrimPrefix(contact.Path, "/"), Data: NewCalendar(event.Component)},
+						Account:        in.Account, Calendar: in.Name, ReadOnly: true, Contact: contact.Path,
+					},
+					Event: event, Start: first, End: last,
+				})
+			}
+		}
+	}
+	return out
+}

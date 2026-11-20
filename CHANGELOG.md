@@ -15,6 +15,8 @@
   and address books.
 - With encryption on, a device password limited to chosen collections holds
   the keys of those collections only, not the account's key.
+- Contacts' birthdays, anniversaries and labelled dates appear as a read-only
+  Birthdays calendar.
 
 ### Fixed
 

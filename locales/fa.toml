@@ -386,6 +386,9 @@
 "calendar.addresshint" = "نشانی وب یک تقویم (.ics) یا پیوند صفحه‌اش. فقط‌خواندنی؛ نام از خود تقویم گرفته می‌شود."
 "calendar.subscribe" = "اشتراک یک تقویم"
 "calendar.subscribedo" = "اشتراک"
+"calendar.contactdates" = "تاریخ‌های مخاطبان"
+"calendar.contactdatesmark" = "از دفترچه‌های نشانی می‌آید."
+"calendar.contactdate" = "%[1]s: %[2]s"
 "calendar.notfeed" = "%s به‌جای تقویم یک صفحهٔ وب برگرداند. از پیوند .ics یا «نشانی عمومی» تقویم استفاده کنید."
 "calendar.feedfailed" = "از %s تقویمی خوانده نشد: %v."
 "calendar.alreadysubscribed" = "اشتراک %s از قبل برقرار است."
@@ -1360,6 +1363,7 @@
 ["calendar.more"]
 one = "%d مورد دیگر"
 other = "%d مورد دیگر"
+
 
 ["notice.emptied"]
 one = "%d نامه حذف شد."

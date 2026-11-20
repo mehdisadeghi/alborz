@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"git.mehdix.org/alborz/pim"
 	"git.mehdix.org/alborz/pim/calendar"
 	"git.mehdix.org/alborz/pim/dav"
 	pimweb "git.mehdix.org/alborz/pim/web"
@@ -59,6 +60,10 @@ func (p *plugin) collectionPage() pimweb.Page {
 			return p.DAV.Create(ctx.Request().Context(), ctx.Login, name, dav.DefaultColor, place, components)
 		},
 		Export: func(ctx *web.Context, path string, from, to time.Time) ([]byte, error) {
+			// The contacts' dates are on the rail and in no file.
+			if calendar.IsDates(path) {
+				return nil, pim.ErrNothingToExport
+			}
 			c, _, err := p.Open(ctx.Request().Context(), ctx.Login)
 			if err != nil {
 				return nil, err

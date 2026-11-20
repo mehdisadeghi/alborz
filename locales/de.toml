@@ -388,6 +388,9 @@
 "calendar.addresshint" = "Die Webadresse eines Kalenders (.ics) oder der Link zu seiner Seite. Nur lesbar; der Name stammt aus dem Kalender selbst."
 "calendar.subscribe" = "Einen Kalender abonnieren"
 "calendar.subscribedo" = "Abonnieren"
+"calendar.contactdates" = "Termine von Kontakten"
+"calendar.contactdatesmark" = "Kommt aus den Adressbüchern."
+"calendar.contactdate" = "%[1]s: %[2]s"
 "calendar.notfeed" = "%s antwortet mit einer Webseite, nicht mit einem Kalender. Verwende den .ics-Link oder die „öffentliche Adresse“ des Kalenders."
 "calendar.feedfailed" = "Von %s ließ sich kein Kalender lesen: %v."
 "calendar.alreadysubscribed" = "%s ist bereits abonniert."
@@ -1360,6 +1363,7 @@
 ["calendar.more"]
 one = "%d weiterer Termin"
 other = "%d weitere Termine"
+
 
 ["notice.emptied"]
 one = "Eine Nachricht gelöscht."

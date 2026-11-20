@@ -62,7 +62,7 @@ func (p *plugin) eventSearch(ctx *web.Context, only map[string]bool, view string
 	if err != nil {
 		return nil, web.NewError(http.StatusBadRequest, err.Error())
 	}
-	accounts, err := p.pooledCalendars(ctx)
+	accounts, dated, err := p.pooledEvents(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -81,6 +81,16 @@ func (p *plugin) eventSearch(ctx *web.Context, only map[string]bool, view string
 				found = append(found, oc)
 			}
 		})...)
+	// A contact's date is shown where it next falls: a year from today holds each once, the leap day twice.
+	today := time.Date(now.In(loc).Year(), now.In(loc).Month(), now.In(loc).Day(), 0, 0, 0, 0, loc)
+	next := map[string]bool{}
+	for _, oc := range contactDates(ctx, sites, dated, today, today.AddDate(1, 0, 0)) {
+		key := oc.Account + "|" + oc.UID()
+		if !next[key] && eventShown(oc, starred, q) {
+			found = append(found, oc)
+		}
+		next[key] = true
+	}
 	past := func(oc calendar.Occurrence) bool { return !oc.End.After(now) && oc.Start.Before(now) }
 	slices.SortStableFunc(found, func(a, b calendar.Occurrence) int {
 		switch pa, pb := past(a), past(b); {

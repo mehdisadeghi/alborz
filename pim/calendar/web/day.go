@@ -71,7 +71,7 @@ func (p *plugin) dayView(ctx *web.Context) (dayView, error) {
 	end := start.AddDate(0, 0, 1)
 
 	only := pimweb.Only(ctx, "cal")
-	accounts, err := p.pooledCalendars(ctx)
+	accounts, dated, err := p.pooledEvents(ctx)
 	if err != nil {
 		return dayView{}, err
 	}
@@ -95,6 +95,7 @@ func (p *plugin) dayView(ctx *web.Context) (dayView, error) {
 				shown = append(shown, oc)
 			}
 		})...)
+	shown = append(shown, contactDates(ctx, sites, dated, start, end)...)
 	sort.Slice(shown, func(i, j int) bool {
 		return shown[i].Start.Before(shown[j].Start)
 	})

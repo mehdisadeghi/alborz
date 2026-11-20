@@ -46,7 +46,8 @@
         <div class="month-lanes">
         {{range .Events}}
         {{$color := (call $base.CollectionFor .Account .Path).Color}}
-        {{$href := url "calendar.event" .Path}}
+        {{/* A date of the contacts' dates opens its contact: the card is the thing itself, there being no event to open. */}}
+        {{$href := url "calendar.event" .Path}}{{with .Contact}}{{$href = url "contacts.contact" .}}{{end}}
         {{with .Account}}{{$href = printf "%s%s" $href (account (qsep $href) .)}}{{end}}
         <a class="month-event{{if .Timed}} timed{{end}}{{if .ContinuesBefore}} continues-before{{end}}{{if .ContinuesAfter}} continues-after{{end}}" href="{{localhref (from $href $base.GlobalData.URL.RequestURI)}}" style="--column:{{.Column}};--span:{{.Span}};--row:{{.Row}}" data-fit="{{.Fit}}" title="{{.Summary}}" aria-describedby="month-day-{{ .Day.Format "2006-01-02" }}">
           {{if $color}}<span class="color-dot" style="background:{{$color}}"></span>{{end}}{{if .Timed}}<time class="month-event-time" datetime="{{.Start.Format "2006-01-02T15:04:05Z07:00"}}">{{$base.GlobalData.FormatTime .Start}}</time>{{end}}<span class="month-event-title" dir="auto">{{.Summary}}</span>{{ if .Recurs }}{{ template "repeat-mark" ($base.T "calendar.repeats") }}{{ end }}

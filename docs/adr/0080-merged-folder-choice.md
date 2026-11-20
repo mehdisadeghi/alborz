@@ -32,7 +32,9 @@ the inclusion checkboxes that DAV collections have in the rail.
    `AddressBookFilter`/`VisibleAddressBooks`) follow the same
    `shown`/ticked partial-update rule (`pim.Choose`). Collections
    created, accepted or subscribed in alborz are added to the visible
-   set (`Show`).
+   set (`Show`). The calendar of an account's contacts' dates is no
+   collection and is in no visible set: the same form sets
+   `DatesHidden`, and it is shown unless hidden.
 8. Concurrent updates to a settings entry on the same account serialize
    through `Login.Update` and re-read the stored entry inside the lock.
 9. Rapid ticks on the same form use `hx-sync="this:replace"` so the

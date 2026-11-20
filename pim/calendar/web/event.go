@@ -134,6 +134,10 @@ func (p *plugin) eventItems(ctx *web.Context) ([]pimweb.Item, error) {
 			continue
 		}
 		seen[oc.Path] = true
+		// A drawn date's contact opens it, so it is no event page's neighbour.
+		if oc.Contact != "" {
+			continue
+		}
 		items = append(items, pimweb.Item{Path: oc.Path, URL: pimweb.ObjectURL(ctx, "calendar.event", oc.Path, oc.Account, params)})
 	}
 	return items, nil

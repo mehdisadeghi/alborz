@@ -55,13 +55,16 @@ func Mount(s *web.Server, options Options) error {
 		return err
 	}
 	// Calendar before contacts, so the servers page lists the collections on alborz last.
-	if err := calendarweb.Mount(app.Group("", "calendar"), st); err != nil {
+	calendars, err := calendarweb.Mount(app.Group("", "calendar"), st)
+	if err != nil {
 		return err
 	}
 	books, err := contactsweb.Mount(app.Group("", "contacts"), st)
 	if err != nil {
 		return err
 	}
+	// The dates the contacts name are a calendar.
+	calendars.ContactDates = books.Dates
 	// Mail from a contact is moved out of Junk (ADR 106).
 	mailboxes.ContactAddresses = books.Addresses
 	filtersweb.Mount(app.Group("/filters", "filters"))

@@ -9,11 +9,12 @@
 </div>
 {{ end }}
 
-{{/* dict: href when date dateTitle dateLabel continuesBefore continuesAfter summary color owner timeLabel eventLabel calendarLabel. */}}
+{{/* dict: href when date dateTitle dateLabel continuesBefore continuesAfter summary color owner timeLabel eventLabel calendarLabel
+     [form ref]; a row with a form and no ref keeps the checkbox's place and shows none. */}}
 {{ define "event-row" }}
-<div class="event-row list-row{{ with .continuesBefore }} continues-before{{ end }}{{ with .continuesAfter }} continues-after{{ end }}" role="row"{{ if or .form .staraction }} data-swipe-kind="events"{{ end }}>
+<div class="event-row list-row{{ with .continuesBefore }} continues-before{{ end }}{{ with .continuesAfter }} continues-after{{ end }}" role="row"{{ if or (and .form .ref) .staraction }} data-swipe-kind="events"{{ end }}>
   {{ with .form }}
-  {{ template "row-select-cell" (dict "class" "event-select" "form" . "ref" $.ref "label" $.selectLabel "summary" $.summary) }}
+  {{ if $.ref }}{{ template "row-select-cell" (dict "class" "event-select" "form" . "ref" $.ref "label" $.selectLabel "summary" $.summary) }}{{ else }}<div class="event-select list-checkbox list-cell" role="cell"><input type="checkbox" disabled></div>{{ end }}
   {{ end }}
   {{ template "row-star-cell" (dict "g" .g "action" .staraction "star" .star "next" .next) }}
   <div class="event-summary list-primary list-cell" role="cell" data-label="{{.eventLabel}}">
@@ -38,9 +39,11 @@
 {{/* A span's first day shows its start, its last its end, its middle days only that it goes on. */}}
 {{ $when := $base.T "calendar.allday" }}
 {{ if .AllDay }}{{ if .ContinuesBefore }}{{ if .ContinuesAfter }}{{ $when = "↔" }}{{ end }}{{ end }}{{ else if .ContinuesBefore }}{{ if .ContinuesAfter }}{{ $when = "↔" }}{{ else }}{{ $when = $base.GlobalData.FormatTime .End }}{{ end }}{{ else if not .AllDay }}{{ $when = $base.GlobalData.FormatTime .Start }}{{ end }}
-{{ $href := url "calendar.event" $obj.Path }}
+{{/* A date of the contacts' dates opens its contact: the card is the thing itself, there being no
+   event to open. The row is not among what a selection acts on. */}}
+{{ $href := url "calendar.event" $obj.Path }}{{ with $obj.Contact }}{{ $href = url "contacts.contact" . }}{{ end }}
 {{ with $obj.Account }}{{ $href = printf "%s%s" $href (account (qsep $href) .) }}{{ end }}
-{{ with $base.ListQuery }}{{ $href = printf "%s%s%s" $href (qsep $href) . }}{{ end }}
+{{ if not $obj.Contact }}{{ with $base.ListQuery }}{{ $href = printf "%s%s%s" $href (qsep $href) . }}{{ end }}{{ end }}
 {{ $href = from $href $base.GlobalData.URL.RequestURI }}
 {{ $addedby := "" }}{{ with call $base.AddedBy .Account .Path }}{{ $addedby = $base.Tf "share.addedby" . }}{{ end }}
 {{ $staraction := "" }}{{ if not $obj.ReadOnly }}{{ $staraction = printf "%s%s" (url "calendar.event.color" $obj.Path) (account "?" $obj.Account) }}{{ end }}
@@ -52,7 +55,7 @@
    "continuesBefore" .ContinuesBefore "continuesAfter" .ContinuesAfter
    "when" $when
    "form" $base.SelectForm
-   "ref" (printf "%s|%s" $obj.Account $obj.Path)
+   "ref" (and (not $obj.Contact) (printf "%s|%s" $obj.Account $obj.Path))
    "selectLabel" ($base.T "a11y.selectevent")
    "summary" .Summary
    "repeats" (and .Recurs ($base.T "calendar.repeats"))

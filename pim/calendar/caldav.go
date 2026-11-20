@@ -15,6 +15,7 @@ import (
 
 	"git.mehdix.org/alborz"
 	"git.mehdix.org/alborz/pim"
+	"git.mehdix.org/alborz/pim/contacts"
 	"git.mehdix.org/alborz/pim/dav"
 	"git.mehdix.org/alborz/pim/store"
 	"github.com/alborzmail/go-recur"
@@ -116,6 +117,8 @@ type Object struct {
 	Calendar string
 	// ReadOnly marks an object whose calendar this account may not write: no edit, no delete.
 	ReadOnly bool
+	// Contact is the card a date of the contacts' dates was read from; empty for an object a server holds.
+	Contact string
 }
 
 // Alarm is a reminder an object carries, as its page shows it; Reminders fires them.
@@ -345,6 +348,8 @@ func Unparsed(calendar string, obj *caldav.CalendarObject) pim.Unread {
 func (p *Calendars) QuerySites(ctx context.Context, sites []pim.Site[*caldav.Client], query *caldav.CalendarQuery) ([]Object, []pim.Unread) {
 	var events []Object
 	var unread []pim.Unread
+	// The contacts' dates are on no server.
+	sites = slices.DeleteFunc(slices.Clone(sites), func(site pim.Site[*caldav.Client]) bool { return IsDates(site.Collection.Path) })
 	for _, r := range pim.Present(p.DAV, dav.Across(ctx, sites, pim.Site[*caldav.Client].Account, func(ctx context.Context, site pim.Site[*caldav.Client]) ([]caldav.CalendarObject, error) {
 		return site.Client.QueryCalendar(ctx, site.Collection.Path, query)
 	})) {
@@ -541,6 +546,8 @@ func (p *Calendars) WarmAccount(ctx context.Context, s *alborz.Login, loc *time.
 type Calendars struct {
 	DAV   *dav.Provider
 	feeds *feeds
+	// ContactDates are the account's contacts that name a date, set by the app; nil draws no calendar of them.
+	ContactDates func(ctx context.Context, login *alborz.Login) ([]contacts.Dated, error)
 }
 
 // New finds each served domain's CalDAV server and opens the feeds of the calendars kept in st.

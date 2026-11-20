@@ -281,6 +281,9 @@ type Books struct {
 	DAV *dav.Provider
 	// remembering keeps two writers from making the account's Previous recipients twice.
 	remembering sync.Mutex
+	// dated holds, per account and address book, the contacts that name a date as the copy its stamp marks held them.
+	datedMu sync.Mutex
+	dated   map[string]datedBook
 }
 
 // Client is the login's CardDAV client.
@@ -335,7 +338,9 @@ func New(srv *alborz.Server, st *store.Store) (*Books, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Books{DAV: provider}, nil
+	b := &Books{DAV: provider, dated: map[string]datedBook{}}
+	srv.OnAccountGone = append(srv.OnAccountGone, func(username string) { b.keepDates(username, nil) })
+	return b, nil
 }
 
 // Small on purpose: the card carries the picture inline, fetched on every visit.

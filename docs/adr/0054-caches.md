@@ -24,6 +24,7 @@ reminders) need a single server-owned scheduler.
    | Memos (`internal/memo`) | folder counts, unified roles, DAV collection list | age or own write | memory; 30 s to 10 min |
    | WKD keys (`mail/wkd.go`) | sender OpenPGP key or absence | age | memory; 24 h |
    | DAV mirror (`pim/dav`) | synced remote collections (ADR 53) | sync token or ctag change, own writes | disk (`caldav.db`, `carddav.db`) + 128 MiB hot memory per kind |
+   | Contacts' dates (`pim/contacts/dates.go`) | per address book, the contacts whose card names a date | a changed `Provider.Stamp` (ADR 53): the ctag of a book kept here, the mirror's count of changes to a remote one | memory; until the book leaves the account's list or the account signs out; not held for a book with no copy |
 
 2. Memory caches start cold and warm on sign-in (ADR 7); the on-disk DAV
    mirror starts warm.
@@ -55,4 +56,5 @@ reminders) need a single server-owned scheduler.
   ADR 74, ADR 79
 - `schedule.go`, `server.go`, `mail/cache.go`, `mail/bodies.go`,
   `mail/wkd.go`, `internal/memo/memo.go`, `pim/dav/mirror.go`,
+  `pim/dav/provider.go` (`Stamp`), `pim/contacts/dates.go`,
   `pim/calendar/subscriptions.go`, `pim/calendar/reminders.go`

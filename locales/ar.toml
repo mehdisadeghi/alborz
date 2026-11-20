@@ -330,6 +330,8 @@
 "contacts.organization" = "المؤسسة"
 "contacts.jobtitle" = "المسمّى الوظيفي"
 "contacts.birthday" = "تاريخ الميلاد"
+"contacts.anniversary" = "الذكرى السنوية"
+"contacts.deathdate" = "تاريخ الوفاة"
 "contacts.website" = "الموقع الإلكتروني"
 "contacts.address" = "العنوان"
 "contacts.notes" = "ملاحظات"

@@ -40,6 +40,10 @@
           <dt>{{$.T "contacts.birthday"}}</dt>
           <dd>{{ if $.BirthdayDate.IsZero }}{{.}}{{ else }}{{ template "date-day" (dict "g" $.Global "time" $.BirthdayDate) }}{{ end }}</dd>
           {{end}}
+          {{range .Dates}}
+          <dt><bdi>{{.Occasion}}</bdi></dt>
+          <dd>{{ if .Day.IsZero }}{{ template "ltr" .Written }}{{ else }}{{ template "date-day" (dict "g" $.Global "time" .Day) }}{{ end }}</dd>
+          {{end}}
           {{with .AddressObject.Card.Address}}
           <dt>{{$.T "contacts.address"}}</dt>
           <dd class="contact-address">{{.StreetAddress}}</dd>

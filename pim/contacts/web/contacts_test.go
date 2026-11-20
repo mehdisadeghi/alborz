@@ -295,3 +295,27 @@ func TestHiddenBooksStayOutOfCreatePickers(t *testing.T) {
 		t.Fatalf("picker did not respect visibility: %s", picker)
 	}
 }
+
+// A card's dates are days, not moments: the contact's page shows each on its day in any zone, the
+// anniversary and the dates another client labelled beside the birthday.
+func TestAContactsDatesAreShownOnTheirDays(t *testing.T) {
+	a, c := SignedIn(t, User)
+	book := c.CreateBook(t, "People")
+	a.Put(t, book+"parvin.vcf", "text/vcard", "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:parvin\r\nFN:Parvin Etesami\r\nBDAY:19070317\r\n"+
+		"ANNIVERSARY:19340710\r\nDEATHDATE:19410405\r\nitem1.X-ABDATE:--0620\r\nitem1.X-ABLabel:Graduation\r\nEND:VCARD\r\n")
+	for _, zone := range []string{"America/Los_Angeles", "Asia/Tehran"} {
+		c.Post(t, "settings.profile", url.Values{"timezone": {zone}})
+		page := c.Page(t, "contacts.contact", Here+book+"parvin.vcf")
+		for label, day := range map[string]string{
+			T(t, "contacts.birthday"): "1907-03-17", "<bdi>" + T(t, "contacts.anniversary") + "</bdi>": "1934-07-10",
+			"<bdi>" + T(t, "contacts.deathdate") + "</bdi>": "1941-04-05",
+		} {
+			if got := Between(page, "<dt>"+label+"</dt>", "</dd>"); !strings.Contains(got, `datetime="`+day+`"`) || !strings.Contains(got, strings.TrimPrefix(day[8:], "0")+", "+day[:4]) {
+				t.Errorf("in %s the page shows %s as %q, want %s", zone, label, strings.TrimSpace(got), day)
+			}
+		}
+		if got := Between(page, `<dt><bdi>Graduation</bdi></dt>`, "</dd>"); !strings.Contains(got, "--0620") {
+			t.Errorf("in %s the page shows the labelled date with no year as %q", zone, strings.TrimSpace(got))
+		}
+	}
+}

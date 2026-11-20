@@ -29,11 +29,21 @@ type AddressObjectRenderData struct {
 	AddressObject contacts.AddressObject
 	Birthday      string
 	BirthdayDate  time.Time
+	// Dates are the card's dates beside its birthday.
+	Dates []CardDate
 	// In are the groups naming this contact, Groups the others.
 	In     []contacts.AddressObject
 	Groups []contacts.AddressObject
 	// ZoneNow is what an add-on says of the card's TZ at this moment, such as the time there; empty for nothing.
 	ZoneNow string
+}
+
+// CardDate is a date of a card as its page shows it: Day where the card names a year, else Written,
+// the date as a vCard writes one without (RFC 6350 4.3.1).
+type CardDate struct {
+	Occasion string
+	Day      time.Time
+	Written  string
 }
 
 type UpdateAddressObjectRenderData struct {
@@ -122,8 +132,25 @@ func (p *plugin) contact(ctx *web.Context) error {
 			rest = append(rest, g)
 		}
 	}
+	// A date is a day wherever the reader is, so it is midnight in the reader's zone.
+	day := func(year int, month time.Month, day int) time.Time {
+		return time.Date(year, month, day, 0, 0, 0, 0, web.UserLocation(ctx))
+	}
 	// A birthday with no date stays zero and is shown as written.
 	birthday, _ := ao.Card.Birthday()
+	if !birthday.IsZero() {
+		birthday = day(birthday.Date())
+	}
+	var others []CardDate
+	for _, date := range contacts.Dates(ao.Card) {
+		switch {
+		case date.Occasion == contacts.Birth:
+		case date.Year == 0:
+			others = append(others, CardDate{Occasion: pimweb.Occasion(ctx, date), Written: fmt.Sprintf("--%02d%02d", date.Month, date.Day)})
+		default:
+			others = append(others, CardDate{Occasion: pimweb.Occasion(ctx, date), Day: day(date.Year, date.Month, date.Day)})
+		}
+	}
 	data := &AddressObjectRenderData{
 		ObjectRenderData: pimweb.NewObjectRenderData(ctx, contacts.AddressObject{AddressObject: ao}.DisplayName(), rail, addressBook,
 			p.DAV.Authors(object.Path, ctx.Login.Username()), cmp.Or(ctx.From(), web.QueryPath(ctx.Path("contacts.list"), web.ReadListState(ctx).Keep(contactListParams...))), "", web.Neighbours{}),
@@ -132,6 +159,7 @@ func (p *plugin) contact(ctx *web.Context) error {
 		AddressObject: contacts.AddressObject{AddressObject: ao},
 		Birthday:      contacts.Birthday(ao.Card),
 		BirthdayDate:  birthday,
+		Dates:         others,
 		Modified:      contacts.Modified(ao),
 	}
 	if err := web.Extended(ctx, data); err != nil {

@@ -340,6 +340,8 @@
 "contacts.organization" = "سازمان"
 "contacts.jobtitle" = "عنوان شغلی"
 "contacts.birthday" = "زادروز"
+"contacts.anniversary" = "سالگرد"
+"contacts.deathdate" = "تاریخ درگذشت"
 "contacts.website" = "وب‌سایت"
 "contacts.address" = "نشانی"
 "contacts.notes" = "یادداشت‌ها"

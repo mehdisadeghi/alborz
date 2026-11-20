@@ -343,6 +343,8 @@
 "contacts.organization" = "Organization"
 "contacts.jobtitle" = "Job title"
 "contacts.birthday" = "Birthday"
+"contacts.anniversary" = "Anniversary"
+"contacts.deathdate" = "Date of death"
 "contacts.website" = "Website"
 "contacts.address" = "Address"
 "contacts.notes" = "Notes"

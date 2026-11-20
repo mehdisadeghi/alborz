@@ -330,6 +330,8 @@
 "contacts.organization" = "Organisation"
 "contacts.jobtitle" = "Fonction"
 "contacts.birthday" = "Anniversaire"
+"contacts.anniversary" = "Date anniversaire"
+"contacts.deathdate" = "Date de décès"
 "contacts.website" = "Site web"
 "contacts.address" = "Adresse"
 "contacts.notes" = "Notes"

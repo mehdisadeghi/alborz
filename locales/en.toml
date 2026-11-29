@@ -1215,6 +1215,7 @@
 "indicator.authfailed" = "Sender checks: SPF %s, DKIM %s, DMARC %s."
 "indicator.namedelsewhere" = "The name says %s; mail from %s is in your inbox, and this is from %s."
 "indicator.moneysubject" = "The subject mentions payment, an account or a password."
+"indicator.lyinglink" = "The link reads %s, the click goes to %s."
 "indicator.moneywords" = "payment, billing, invoice, password, verify, verification, suspended, account, refund, wire, urgent, alert, update, method, expire, confirm, security, unusual, login, sign in"
 "settings.authserv" = "Show sender checks made by"
 "help.authserv" = "A message shows whether its sender was forged (SPF, DKIM, DMARC) only as this server recorded it; any other server's record is ignored, since a sender can write one. Empty shows none."

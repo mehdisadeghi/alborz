@@ -203,6 +203,57 @@ func htmlAsText(part *message.Entity) (*message.Entity, error) {
 	return message.New(message.Header{Header: header}, strings.NewReader(text))
 }
 
+// linkPartMax bounds the HTML read for links, whatever the part holds.
+const linkPartMax = 5 << 20
+
+// anchorClaims reads the links of the HTML part. A cut part yields the links
+// it holds, which is what a reader sees too.
+func anchorClaims(ent *message.Entity) []AnchorClaim {
+	if ent == nil {
+		return nil
+	}
+	// The body is read once and poured back: the page renders the same entity.
+	raw, err := io.ReadAll(ent.Body)
+	ent.Body = bytes.NewReader(raw)
+	if err != nil {
+		return nil
+	}
+	// The cap bounds what a message's links may cost the memory; past it,
+	// the links a reader reaches are read another day.
+	doc, err := nethtml.Parse(io.LimitReader(bytes.NewReader(raw), linkPartMax))
+	if err != nil {
+		return nil
+	}
+	var out []AnchorClaim
+	var walk func(*nethtml.Node)
+	walk = func(n *nethtml.Node) {
+		if n.Type == nethtml.ElementNode && n.Data == "a" {
+			for _, attr := range n.Attr {
+				if attr.Key == "href" && linkHost(attr.Val) != "" {
+					var words strings.Builder
+					collectWords(&words, n)
+					out = append(out, AnchorClaim{Text: words.String(), Href: attr.Val})
+					break
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+	return out
+}
+
+func collectWords(words *strings.Builder, n *nethtml.Node) {
+	if n.Type == nethtml.TextNode {
+		words.WriteString(n.Data)
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		collectWords(words, c)
+	}
+}
+
 // joinedHTML is the HTML pieces make whole; a piece that did not decode whole marks msg Damaged.
 func joinedHTML(c *imapclient.Client, msg *IMAPMessage, pieces []IMAPPartNode) (*message.Entity, error) {
 	if err := ensureMailboxSelected(c, msg.Mailbox); err != nil {
@@ -479,6 +530,7 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 		sb              Rail
 		msg             *IMAPMessage
 		part            *message.Entity
+		htmlPart        *message.Entity
 		permanentFlags  []imap.Flag
 		authResults     *AuthResults
 		inReplyTo       *ThreadNeighbour
@@ -529,6 +581,13 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 				if msg, part, err = fetchMessagePart(c, r.Mailbox, r.UID, partPath, true); err != nil {
 					return err
 				}
+				if hp := msg.HTMLPart(); hp != nil && !slices.Equal(hp.Path, partPath) && hp.Size <= linkPartMax {
+					_, htmlPart, err = fetchMessagePartUpTo(c, r.Mailbox, r.UID, hp.Path, linkPartMax)
+					if err != nil {
+						htmlPart = nil
+						err = nil // The page shows its part; the links are only missed.
+					}
+				}
 				permanentFlags = c.Mailbox().PermanentFlags
 				// Read elsewhere: the listing learns it. Unread stays so until MarkRead.
 				if msg.HasFlag(imap.FlagSeen) {
@@ -556,6 +615,16 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 			return nil, err
 		}
 	}
+	// The held body carries only the part its row opens; the HTML part's links
+	// are fetched bounded, so a prefetched plain alternative still warns.
+	if held != nil {
+		if hp := msg.HTMLPart(); hp != nil && htmlPart == nil && !slices.Equal(hp.Path, partPath) && hp.Size <= linkPartMax {
+			_ = r.Login.DoIMAPContext(ctx, alborz.RoundTripTimeout, func(c *imapclient.Client) error {
+				_, htmlPart, _ = fetchMessagePartUpTo(c, r.Mailbox, r.UID, hp.Path, linkPartMax)
+				return nil
+			})
+		}
+	}
 	// Not in Junk: a message filed as junk needs no telling.
 	var indicators []Indicator
 	if folderRole(sb.Mailboxes, r.Mailbox) != "junk" {
@@ -577,6 +646,10 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 				}
 			}
 		}
+		if htmlPart == nil && msg.HTMLPart() != nil && slices.Equal(msg.HTMLPart().Path, partPath) {
+			htmlPart = part
+		}
+		evidence.Anchors = anchorClaims(htmlPart)
 		indicators = Indicators(evidence)
 	}
 	var warnings []Indicator

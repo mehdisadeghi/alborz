@@ -2,6 +2,8 @@ package mail
 
 import (
 	"html/template"
+	"net"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -74,6 +76,8 @@ type Evidence struct {
 	Named *NamedDomain
 	// MoneyWords are the locale's words for money and access.
 	MoneyWords []string
+	// Anchors are the links of the HTML part, read when the message opens.
+	Anchors []AnchorClaim
 }
 
 // NamedDomain is a name borrowed from a domain in the reader's inbox.
@@ -81,9 +85,29 @@ type NamedDomain struct {
 	Word, Known, Sender string
 }
 
+// Where the big senders stand between a link's words and its click, a
+// mismatch is how they work, not how they cheat. Only domains a sender
+// owns are here: a public shortener is skipped by no one, for anyone may
+// wrap a lie in it. A tracker missing from the list earns a caution,
+// never a judgment.
+var sendersOfClicks = map[string]bool{
+	"sendgrid.net": true, "list-manage.com": true,
+}
+
+// A name for a file is not a host, whatever its ending says.
+var fileExtensions = map[string]bool{
+	"pdf": true, "doc": true, "docx": true, "xls": true, "xlsx": true,
+	"ppt": true, "pptx": true, "zip": true, "rar": true, "7z": true,
+	"png": true, "jpg": true, "jpeg": true, "gif": true, "webp": true,
+	"md": true, "txt": true, "csv": true, "ics": true,
+}
+
 type check func(e *Evidence) []Indicator
 
-var checks = []check{scannerScore, twoScanners, failedAuthentication, weakAuthentication, namedElsewhere, moneySubject}
+// AnchorClaim pairs a link's words with the address a click leaves for.
+type AnchorClaim struct{ Text, Href string }
+
+var checks = []check{scannerScore, twoScanners, failedAuthentication, weakAuthentication, namedElsewhere, moneySubject, lyingLinks}
 
 // added are the checks build options bring.
 var added []check
@@ -273,6 +297,87 @@ func (e *Evidence) MoneySubject() bool {
 		}
 	}
 	return false
+}
+
+// A link's words name a host the click never reaches. Of itself a warning
+// sits at caution: newsletters send their readers through trackers whose
+// host matches nothing written. A money subject beside the lie earns the
+// alarm.
+func lyingLinks(e *Evidence) []Indicator {
+	for _, a := range e.Anchors {
+		gone := linkHost(a.Href)
+		if gone == "" || sendersOfClicks[gone] {
+			continue
+		}
+		shown := textHost(a.Text)
+		if shown == "" || sameSite(shown, gone) {
+			continue
+		}
+		// A regional site of the same name (amazon.com, amazon.de) is not a lie.
+		if _, shownLabel := registrable(shown); shownLabel != "" {
+			if _, goneLabel := registrable(gone); goneLabel == shownLabel {
+				continue
+			}
+		}
+		grade := Caution
+		if e.MoneySubject() {
+			grade = Alarm
+		}
+		return []Indicator{{Key: "indicator.lyinglink", Grade: grade, Args: []any{LTR(shown), LTR(gone)}}}
+	}
+	return nil
+}
+
+// textHost reads the host a link's words spell out, with or without a scheme.
+func textHost(text string) string {
+	text = strings.TrimSpace(text)
+	if i := strings.IndexAny(text, " \t\r\n"); i > 0 {
+		text = text[:i]
+	}
+	if text == "" || strings.Contains(text, "@") || !strings.Contains(text, ".") {
+		return ""
+	}
+	if fileExtensions[strings.ToLower(text[strings.LastIndexByte(text, '.')+1:])] {
+		return ""
+	}
+	if !strings.Contains(text, "://") {
+		text = "http://" + text
+	}
+	host, err := url.Parse(text)
+	if err != nil || host == nil || host.Hostname() == "" {
+		return ""
+	}
+	domain, _ := registrable(host.Hostname())
+	return domain
+}
+
+// linkHost reads the host a click is sent to; only web links are judged.
+// A raw IP belongs to no domain, so it stands as itself: a link whose
+// words name a site and whose click goes to an address is a lie already.
+func linkHost(href string) string {
+	u, err := url.Parse(href)
+	if err != nil || u == nil {
+		return ""
+	}
+	if s := strings.ToLower(u.Scheme); s != "http" && s != "https" {
+		return ""
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if net.ParseIP(host) != nil {
+		return host
+	}
+	domain, _ := registrable(host)
+	if domain == "" {
+		// A bucket host (s3.amazonaws.com) is a public suffix of its own;
+		// it stands as itself, as an address does.
+		return host
+	}
+	return domain
+}
+
+// Of one site, a host and the site it belongs to are the same.
+func sameSite(a, b string) bool {
+	return a == b || strings.HasSuffix(a, "."+b) || strings.HasSuffix(b, "."+a)
 }
 
 type senderBook struct {

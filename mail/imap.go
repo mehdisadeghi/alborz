@@ -1635,25 +1635,40 @@ func (node IMAPPartNode) Cut() bool {
 // A fetch never marks the message read: a reply cut off after the server set \Seen would leave a
 // message read that the page never showed. Reading stores \Seen itself (Mailboxes.MarkRead).
 func fetchMessagePart(conn *imapclient.Client, mboxName string, uid imap.UID, partPath []int, cut bool) (*IMAPMessage, *message.Entity, error) {
+	if cut {
+		return fetchMessagePartUpTo(conn, mboxName, uid, partPath, partReadMax)
+	}
+	return fetchMessagePartUpTo(conn, mboxName, uid, partPath, 0)
+}
+
+// fetchMessagePartUpTo reads at most size bytes of the part's body, or all of it when size is zero.
+func fetchMessagePartUpTo(conn *imapclient.Client, mboxName string, uid imap.UID, partPath []int, size int64) (*IMAPMessage, *message.Entity, error) {
 	if err := ensureMailboxSelected(conn, mboxName); err != nil {
 		return nil, nil, err
 	}
-	msg, err := fetchOne(conn, uid, partFetchOptions(partPath, cut))
+	msg, err := fetchOne(conn, uid, partFetchOptionsUpTo(partPath, size))
 	if err != nil {
 		return nil, nil, err
 	}
-	return messagePart(msg, mboxName, uid, partPath, cut)
+	return messagePart(msg, mboxName, uid, partPath, size > 0)
 }
 
 // The message's header comes too, for what a part's does not carry, like
 // List-Post. Without a part it comes alone, as the bare envelope shows no body.
 // With cut, no more than partReadMax bytes of the body cross the wire.
 func partFetchOptions(partPath []int, cut bool) *imap.FetchOptions {
+	if cut {
+		return partFetchOptionsUpTo(partPath, partReadMax)
+	}
+	return partFetchOptionsUpTo(partPath, 0)
+}
+
+func partFetchOptionsUpTo(partPath []int, size int64) *imap.FetchOptions {
 	sections := []*imap.FetchItemBodySection{{Peek: true, Specifier: imap.PartSpecifierHeader}}
 	if len(partPath) > 0 {
 		body := &imap.FetchItemBodySection{Peek: true, Part: partPath}
-		if cut {
-			body.Partial = &imap.SectionPartial{Size: partReadMax}
+		if size > 0 {
+			body.Partial = &imap.SectionPartial{Size: size}
 		}
 		sections = append(sections,
 			&imap.FetchItemBodySection{Peek: true, Part: partPath, Specifier: imap.PartSpecifierMIME}, body)

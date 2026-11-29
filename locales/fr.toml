@@ -1211,6 +1211,7 @@
 "indicator.authfailed" = "Vérifications de l’expéditeur : SPF %s, DKIM %s, DMARC %s."
 "indicator.namedelsewhere" = "Le nom indique %s ; des messages de %s sont dans ta boîte de réception, et celui-ci vient de %s."
 "indicator.moneysubject" = "L’objet mentionne un paiement, un compte ou un mot de passe."
+"indicator.lyinglink" = "Le lien affiche %s, le clic mène à %s."
 "indicator.moneywords" = "paiement, facture, facturation, mot de passe, vérifier, vérification, suspendu, compte, remboursement, virement, urgent, alerte, mettre à jour, moyen de paiement, expirer, confirmer, sécurité, inhabituel, connexion"
 "settings.authserv" = "Afficher les vérifications d’expéditeur effectuées par"
 "help.authserv" = "Un message indique si son expéditeur a été usurpé (SPF, DKIM, DMARC) uniquement tel que ce serveur l’a noté ; la mention de tout autre serveur est ignorée, car un expéditeur peut en écrire une. Vide n’affiche rien."

@@ -1215,6 +1215,7 @@
 "indicator.authfailed" = "Comprobaciones del remitente: SPF %s, DKIM %s, DMARC %s."
 "indicator.namedelsewhere" = "El nombre dice %s; hay correo de %s en la bandeja de entrada, y este viene de %s."
 "indicator.moneysubject" = "El asunto menciona un pago, una cuenta o una contraseña."
+"indicator.lyinglink" = "El enlace dice %s, el clic va a %s."
 "indicator.moneywords" = "pago, factura, contraseña, verificar, verificación, suspendida, cuenta, reembolso, transferencia, urgente, alerta, actualizar, método, caduca, confirmar, seguridad, inusual, acceso"
 "settings.authserv" = "Mostrar las comprobaciones del remitente hechas por"
 "help.authserv" = "Un mensaje muestra si su remitente fue falsificado (SPF, DKIM, DMARC) solo como lo registró este servidor; el registro de cualquier otro se ignora, porque un remitente puede escribirlo. Vacío no muestra nada."

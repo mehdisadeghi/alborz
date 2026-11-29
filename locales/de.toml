@@ -1215,6 +1215,7 @@
 "indicator.authfailed" = "Absenderprüfungen: SPF %s, DKIM %s, DMARC %s."
 "indicator.namedelsewhere" = "Der Name nennt %s; Nachrichten von %s liegen im Posteingang, diese kommt von %s."
 "indicator.moneysubject" = "Der Betreff nennt Zahlung, Konto oder Passwort."
+"indicator.lyinglink" = "Der Link zeigt %s, der Klick geht zu %s."
 "indicator.moneywords" = "zahlung, rechnung, passwort, bestätigen, bestätigung, gesperrt, konto, erstattung, überweisung, dringend, warnung, aktualisieren, zahlungsmethode, abgelaufen, sicherheit, ungewöhnlich, anmeldung"
 "settings.authserv" = "Absenderprüfungen anzeigen von"
 "help.authserv" = "Eine Nachricht zeigt nur so, ob ihr Absender gefälscht ist (SPF, DKIM, DMARC), wie dieser Server es festgehalten hat; der Vermerk jedes anderen Servers wird ignoriert, weil ein Absender ihn schreiben kann. Leer zeigt nichts."

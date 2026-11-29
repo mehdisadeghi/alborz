@@ -208,19 +208,13 @@ const linkPartMax = 5 << 20
 
 // anchorClaims reads the links of the HTML part. A cut part yields the links
 // it holds, which is what a reader sees too.
-func anchorClaims(ent *message.Entity) []AnchorClaim {
-	if ent == nil {
-		return nil
-	}
-	// The body is read once and poured back: the page renders the same entity.
-	raw, err := io.ReadAll(ent.Body)
-	ent.Body = bytes.NewReader(raw)
-	if err != nil {
+func anchorClaims(body io.Reader) []AnchorClaim {
+	if body == nil {
 		return nil
 	}
 	// The cap bounds what a message's links may cost the memory; past it,
 	// the links a reader reaches are read another day.
-	doc, err := nethtml.Parse(io.LimitReader(bytes.NewReader(raw), linkPartMax))
+	doc, err := nethtml.Parse(io.LimitReader(body, linkPartMax))
 	if err != nil {
 		return nil
 	}
@@ -625,9 +619,9 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 			})
 		}
 	}
-	// Not in Junk: a message filed as junk needs no telling.
+	// A message in Junk is told the same: what happened is for every folder.
 	var indicators []Indicator
-	if folderRole(sb.Mailboxes, r.Mailbox) != "junk" {
+	{
 		evidence := &Evidence{
 			Header:     messageRootHeader(msg),
 			Trusted:    trusted,
@@ -646,10 +640,19 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 				}
 			}
 		}
-		if htmlPart == nil && msg.HTMLPart() != nil && slices.Equal(msg.HTMLPart().Path, partPath) {
-			htmlPart = part
+		if msg.HTMLPart() != nil {
+			if htmlPart != nil {
+				evidence.Anchors = anchorClaims(htmlPart.Body)
+			} else if slices.Equal(msg.HTMLPart().Path, partPath) {
+				// The page renders this same entity; its body is read once
+				// and poured back, and the link parser drinks from its own cup.
+				raw, rerr := io.ReadAll(part.Body)
+				part.Body = bytes.NewReader(raw)
+				if rerr == nil {
+					evidence.Anchors = anchorClaims(bytes.NewReader(raw))
+				}
+			}
 		}
-		evidence.Anchors = anchorClaims(htmlPart)
 		indicators = Indicators(evidence)
 	}
 	var warnings []Indicator

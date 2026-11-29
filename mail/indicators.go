@@ -85,6 +85,53 @@ type NamedDomain struct {
 	Word, Known, Sender string
 }
 
+// A link whose click lands in a bucket opens a file anyone may have put
+// there, not a page of the sender's site; a wallet never asks to be
+// approved through one. Of itself a caution; a money subject earns the
+// alarm.
+func bucketLinks(e *Evidence) []Indicator {
+	for _, a := range e.Anchors {
+		gone := linkHost(a.Href)
+		if gone == "" || !inBucket(gone) {
+			continue
+		}
+		grade := Caution
+		if e.MoneySubject() {
+			grade = Alarm
+		}
+		return []Indicator{{Key: "indicator.bucketlink", Grade: grade, Args: []any{LTR(gone)}}}
+	}
+	return nil
+}
+
+// objectHosts are the hosts of files put in buckets and of apps thrown up
+// on borrowed ground, where pages of a sender's site are never found.
+var objectHosts = []string{
+	"s3.amazonaws.com", "blob.core.windows.net", "storage.googleapis.com",
+	"digitaloceanspaces.com", "r2.dev", "storage.oraclecloud.com",
+	"herokuapp.com", "netlify.app", "vercel.app", "pages.dev",
+	"workers.dev", "glitch.me", "repl.co", "web.app", "firebaseapp.com",
+	"github.io", "azurewebsites.net", "cloudfunctions.net", "run.app",
+}
+
+func inBucket(host string) bool {
+	// A bucket of a region is named s3.<region>.amazonaws.com, whatever
+	// label carries the bucket's name before it; the path form speaks
+	// through s3.amazonaws.com and the legacy s3-<region> hosts.
+	if strings.HasSuffix(host, "amazonaws.com") {
+		label := strings.TrimSuffix(host, ".amazonaws.com")
+		if label == "s3" || strings.HasPrefix(label, "s3-") || strings.HasPrefix(label, "s3.") || strings.Contains(host, ".s3.") {
+			return true
+		}
+	}
+	for _, o := range objectHosts {
+		if host == o || strings.HasSuffix(host, "."+o) {
+			return true
+		}
+	}
+	return false
+}
+
 // Where the big senders stand between a link's words and its click, a
 // mismatch is how they work, not how they cheat. Only domains a sender
 // owns are here: a public shortener is skipped by no one, for anyone may
@@ -107,7 +154,7 @@ type check func(e *Evidence) []Indicator
 // AnchorClaim pairs a link's words with the address a click leaves for.
 type AnchorClaim struct{ Text, Href string }
 
-var checks = []check{scannerScore, twoScanners, failedAuthentication, weakAuthentication, namedElsewhere, moneySubject, lyingLinks}
+var checks = []check{scannerScore, twoScanners, failedAuthentication, weakAuthentication, namedElsewhere, moneySubject, lyingLinks, bucketLinks}
 
 // added are the checks build options bring.
 var added []check

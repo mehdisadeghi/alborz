@@ -65,7 +65,7 @@ func TestAnchorsOfTheAWSFraud(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	anchors := anchorClaims(ent)
+	anchors := anchorClaims(ent.Body)
 	if len(anchors) != 1 {
 		t.Fatalf("anchors = %v", anchors)
 	}
@@ -82,5 +82,40 @@ func TestAnchorsOfTheAWSFraud(t *testing.T) {
 	e.MoneyWords = []string{"payment", "account"}
 	if got := Indicators(e); len(got) == 0 || got[0].Grade != Alarm {
 		t.Errorf("Indicators = %v", got)
+	}
+}
+
+func TestBucketLinks(t *testing.T) {
+	for _, tc := range []struct {
+		name, href string
+		money      bool
+		want       bool
+	}{
+		{"a wallet's bucket", "https://us-east-1-5e2de81681c0405f.s3.us-east-1.amazonaws.com/7655a8cd7f6fb45d6b87d832395cb6af", true, true},
+		{"a plain bucket", "https://storage.googleapis.com/bucket/report.pdf", false, true},
+		{"a bucket by its path", "https://s3.amazonaws.com/bucket/report.pdf", false, true},
+		{"a legacy regional bucket", "https://s3-us-west-2.amazonaws.com/bucket/report.pdf", false, true},
+		{"the sender's site", "https://wallet.example.com/approve", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := &Evidence{Anchors: []AnchorClaim{{Text: tc.href, Href: tc.href}}}
+			if tc.money {
+				e.Subject = "Pending transaction on your wallet"
+				e.MoneyWords = []string{"transaction", "wallet"}
+			}
+			got := bucketLinks(e)
+			if (len(got) > 0) != tc.want {
+				t.Fatalf("bucketLinks = %v", got)
+			}
+			if tc.want {
+				want := Caution
+				if tc.money {
+					want = Alarm
+				}
+				if got[0].Grade != want {
+					t.Errorf("grade = %d, want %d", got[0].Grade, want)
+				}
+			}
+		})
 	}
 }

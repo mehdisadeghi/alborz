@@ -47,6 +47,7 @@ func Around(items []Item, path string) web.Neighbours {
 }
 
 // Widened drops next's "only" narrowing through field, since ticking a collection supersedes it.
+// The address keeps its escapes: a collection's page is one segment of the route, whatever slashes its path holds.
 func Widened(next, field string) string {
 	u, err := url.Parse(next)
 	if err != nil {
@@ -54,7 +55,7 @@ func Widened(next, field string) string {
 	}
 	q := u.Query()
 	q.Del(field)
-	return web.QueryPath(u.Path, q)
+	return web.QueryPath(u.EscapedPath(), q)
 }
 
 // ObjectURL is an object's page, the route's, with the list's parameters and, in a pooled list, its account.

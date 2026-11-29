@@ -181,7 +181,7 @@
 "setup.additionalhelp" = "Optional server URLs for calendars, contacts and filters. Leave blank for automatic discovery."
 "setup.additionalerror" = "Check the additional server URL."
 "setup.publicurl" = "Public address"
-"setup.publicurlhelp" = "The address readers open, without a path."
+"setup.publicurlhelp" = "The address readers open, with a path to serve the application below."
 "setup.publicurlerror" = "Check the public address."
 "setup.configured" = "Set in the server configuration."
 "setup.trustedproxies" = "Trusted proxies"

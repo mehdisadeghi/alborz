@@ -1338,7 +1338,7 @@
 "setup.additionalhelp" = "روابط اختيارية لخوادم التقويم وجهات الاتصال والفلاتر. اتركها فارغة للاكتشاف التلقائي."
 "setup.additionalerror" = "تحقّق من رابط الخادم الإضافي."
 "setup.publicurl" = "العنوان العام"
-"setup.publicurlhelp" = "العنوان الذي يفتحه المستخدمون، دون مسار."
+"setup.publicurlhelp" = "العنوان الذي يفتحه المستخدمون، مع مسار يخدم التطبيق تحته."
 "setup.publicurlerror" = "تحقّق من العنوان العام."
 "setup.configured" = "محدّد في إعدادات الخادم."
 "setup.trustedproxies" = "الوكلاء الموثوقون"

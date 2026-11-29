@@ -27,16 +27,20 @@ var addonRegistrations []addonRegistration
 
 // Mount composes the groups, from out to in, and mounts each feature on its own.
 func Mount(s *web.Server, options Options) error {
+	// The pages sit below the base: the path of PublicURL, empty at the host's root.
+	// DAV keeps its fixed address at the host root, where RFC 6764 discovery and
+	// every emitted href find it (ADR 111).
+	base := s.Base()
 	// DAV clients send their password with every request and hold no session.
 	dav := s.Group("", "dav")
 
-	page := s.Group("", "", web.Compress, web.SameOrigin, web.Secure, web.Prepare)
+	page := s.Group(base, "", web.Compress, web.SameOrigin, web.Secure, web.Prepare)
 	public := page.Group("", "", web.Accounts, web.Noticed)
 	// A locked session reaches only the way back in.
 	unlock := page.Group("/unlock", "auth", web.Activity, web.SignedIn, web.Noticed)
 	app := page.Group("", "", web.Activity, web.Lock, web.SignedIn, web.Noticed)
 	// A stream is not compressed, which holds it back, nor the reader acting.
-	events := s.Group("", "", web.SameOrigin, web.Secure, web.Prepare, web.Lock, web.SignedIn)
+	events := s.Group(base, "", web.SameOrigin, web.Secure, web.Prepare, web.Lock, web.SignedIn)
 
 	web.PublicRoutes(public)
 	web.EventRoutes(events)
@@ -70,6 +74,12 @@ func Mount(s *web.Server, options Options) error {
 		}
 	}
 	web.Fallback(app)
+	if base != "" {
+		// The host's root names the application below the base (ADR 111).
+		s.Group("", "core").GET("root", "/{$}", func(ctx *web.Context) error {
+			return ctx.FoundRedirect(base + "/")
+		})
+	}
 	return nil
 }
 

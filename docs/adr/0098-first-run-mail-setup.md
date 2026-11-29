@@ -1,6 +1,6 @@
 # ADR 98: First-run mail setup
 
-Status: accepted.
+Status: accepted. Amended by ADR 111.
 
 ## Context
 
@@ -24,7 +24,7 @@ Deployment configuration must remain editable independently of application data.
 4. Configuration writes MUST preserve comments and refuse concurrent edits.
 5. The fields of rules 6–8 MUST appear only on the review step, the one
    offering to finish setup, and MUST work without JavaScript.
-6. Setup MUST offer a public address (`scheme://host[:port]`, no path),
+6. Setup MUST offer a public address (`scheme://host[:port]`, a path as ADR 111 allows),
    prefilled from the `Origin` of the request rendering the review step, else
    its `Host` and forwarded scheme. On the finishing POST the `Origin` header
    MUST replace a value left at its prefill. It MUST be `https`, or `http` for

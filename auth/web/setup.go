@@ -59,7 +59,8 @@ func (d *setupData) site(ctx *web.Context) {
 	prefill := ctx.FormValue("public-url-prefill")
 	reviewed := r.Method == http.MethodPost && r.PostForm.Has("public-url-prefill")
 	if ctx.Server.PublicURL != nil {
-		d.PublicURL, d.PublicFixed = ctx.Origin(), true
+		// The configured address is what the reader reaches, path and all; the request's origin alone would drop the path.
+		d.PublicURL, d.PublicFixed = ctx.Server.PublicURL.String(), true
 	} else {
 		scheme := ctx.Scheme()
 		if forwarded := r.Header.Get("X-Forwarded-Proto"); forwarded == "https" || forwarded == "http" {

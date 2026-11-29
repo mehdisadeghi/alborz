@@ -125,7 +125,12 @@ func EventRoutes(g *Group) {
 	g.Group("", "core").GET("events", "/events", handleEvents)
 }
 
-// Fallback answers every path no route serves.
+// Fallback answers every path no route serves. Below a base path the subtree
+// wildcard is the fallback; at the root, "/" is it.
 func Fallback(g *Group) {
-	g.add("", "", "/", g.s.unrouted)
+	if g.prefix != "" {
+		g.fallback("/{path...}", g.s.unrouted)
+		return
+	}
+	g.fallback("/", g.s.unrouted)
 }

@@ -154,6 +154,16 @@ func (s *Server) Handler() (http.Handler, error) {
 	return s.routes.mux, nil
 }
 
+// Base is the path under the host's root every route sits below: the path of
+// PublicURL, empty at the root. A public URL of https://host/app serves every
+// route below /app/, and every emitted route address carries the prefix.
+func (s *Server) Base() string {
+	if s.PublicURL == nil {
+		return ""
+	}
+	return s.PublicURL.Path
+}
+
 // TrustedProxies lists the proxies in front as configured, a lone address without its prefix length.
 func (s *Server) TrustedProxies() []string {
 	proxies := make([]string, len(s.trusted))

@@ -11,6 +11,7 @@ import (
 	"net/mail"
 	"net/netip"
 	"net/url"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -51,12 +52,19 @@ type SetupSite struct {
 	TrustedProxies []string
 }
 
-// ParsePublicURL reads scheme://host[:port]: alborz answers at the root of its host only.
+// ParsePublicURL reads scheme://host[:port][/path]: alborz answers at the root of its host, or under the path when one is given.
 func ParsePublicURL(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || strings.Trim(u.Path, "/") != "" {
-		return nil, fmt.Errorf("invalid public URL %q: want scheme://host", raw)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
+		return nil, fmt.Errorf("invalid public URL %q: want scheme://host[/path]", raw)
 	}
+	p := strings.TrimSuffix(u.Path, "/")
+	// An escaped path is not a clean one: %2F would re-read what the operator wrote as another path.
+	if p != "" && (!strings.HasPrefix(p, "/") || path.Clean(p) != p || strings.ContainsAny(p, " \t\r\n") || u.RawPath != "") {
+		return nil, fmt.Errorf("invalid public URL %q: want a clean path below the host", raw)
+	}
+	u.Path = p
+	u.RawPath = ""
 	return u, nil
 }
 
@@ -71,7 +79,7 @@ func setupPublicURL(raw string) (string, error) {
 			return "", &SetupError{"publicurl", errors.New("use https for a public host")}
 		}
 	}
-	return u.Scheme + "://" + u.Host, nil
+	return u.String(), nil
 }
 
 // SetupError identifies the field or service that needs attention.

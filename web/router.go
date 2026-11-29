@@ -135,6 +135,8 @@ type routes struct {
 	errs  []error
 	// downloads are the patterns served as files (Download).
 	downloads []string
+	// fallback is the pattern that answers every path no other route serves.
+	fallback string
 }
 
 // Route is one route served; Method is "" where it serves every method.
@@ -145,6 +147,15 @@ func (s *Server) Routes() []Route { return slices.Clone(s.routes.all) }
 
 // add serves h at method and path; no method serves every method.
 func (g *Group) add(method, name, path string, h HandlerFunc) {
+	g.addRoute(method, name, path, h, false)
+}
+
+// fallback serves a path no route answers; it alone may go unnamed.
+func (g *Group) fallback(path string, h HandlerFunc) {
+	g.addRoute("", "", path, h, true)
+}
+
+func (g *Group) addRoute(method, name, path string, h HandlerFunc, unnamed bool) {
 	rs := &g.s.routes
 	pattern := g.prefix + path
 	if name != "" {
@@ -153,8 +164,11 @@ func (g *Group) add(method, name, path string, h HandlerFunc) {
 			rs.errs = append(rs.errs, fmt.Errorf("route name %q names both %s and %s", name, was, pattern))
 		}
 		rs.names[name] = pattern
-	} else if pattern != "/" {
+	} else if pattern != "/" && !unnamed {
 		rs.errs = append(rs.errs, fmt.Errorf("route %s %s has no name", method, pattern))
+	}
+	if unnamed {
+		rs.fallback = pattern
 	}
 	rs.all = append(rs.all, Route{Name: name, Method: method, Pattern: pattern})
 	if method != "" {
@@ -212,7 +226,7 @@ func (s *Server) unrouted(ctx *Context) error {
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
 		probe := *ctx.Request()
 		probe.Method = method
-		if _, pattern := s.routes.mux.Handler(&probe); pattern != "/" {
+		if _, pattern := s.routes.mux.Handler(&probe); pattern != s.routes.fallback {
 			allow = append(allow, method)
 		}
 	}

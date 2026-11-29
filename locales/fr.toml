@@ -1338,7 +1338,7 @@
 "setup.additionalhelp" = "URL facultatives pour les calendriers, contacts et filtres. Laisse vide pour la découverte automatique."
 "setup.additionalerror" = "Vérifie l’URL du serveur supplémentaire."
 "setup.publicurl" = "Adresse publique"
-"setup.publicurlhelp" = "L’adresse qu’ouvrent les lecteurs, sans chemin."
+"setup.publicurlhelp" = "L’adresse qu’ouvrent les lecteurs, avec un chemin sous lequel sert l’application."
 "setup.publicurlerror" = "Vérifie l’adresse publique."
 "setup.configured" = "Défini dans la configuration du serveur."
 "setup.trustedproxies" = "Proxys de confiance"

@@ -108,3 +108,22 @@ func TestSetupDiscoveryFailureHidesResolverInternals(t *testing.T) {
 		})
 	}
 }
+
+// A configured public URL is shown whole on the setup page's review step, path and all,
+// not as the request's origin.
+func TestSetupShowsTheConfiguredAddressWhole(t *testing.T) {
+	a := Alborz(t, Unconfigured(), PublicURL("https://example.test/app"))
+	form := url.Values{"action": {"discover"}, "setup-code": {a.Server.SetupCode()}, "username": {"a@setup.invalid"}}
+	req, err := http.NewRequest(http.MethodPost, a.URL+"/app/setup", strings.NewReader(form.Encode()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp := a.Client().Do(t, req)
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Fatalf("the review step answered %s", resp.Status)
+	}
+	if !strings.Contains(resp.Text, "https://example.test/app") {
+		t.Errorf("the review step does not show the configured address with its path")
+	}
+}

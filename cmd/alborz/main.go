@@ -88,7 +88,7 @@ func run(ctx context.Context, args []string, lookup func(string) (string, bool),
 	fs.StringVar(&proxies, "trusted-proxy", "",
 		"comma-separated addresses or CIDR ranges of the proxies in front of alborz, whose X-Forwarded-For names the reader and X-Forwarded-Proto the scheme; unset takes the connection's own")
 	fs.StringVar(&options.PublicURL, "public-url", "",
-		"where readers reach alborz, such as https://mail.example.org, for links in mail and addresses shown to other clients (or $LBRZ_PUBLIC_URL); unset uses each request's own")
+		"where readers reach alborz, such as https://mail.example.org or https://example.org/app, for links in mail and addresses shown to other clients (or $LBRZ_PUBLIC_URL); unset uses each request's own")
 	// The environment keeps the key out of the process list.
 	fs.StringVar(&options.LoginKey, "login-key", "", "key sealing what alborz keeps, 32 bytes in base64 (or $LBRZ_LOGIN_KEY); generated for a fresh installation")
 	fs.BoolVar(&options.Cache, "cache", true,

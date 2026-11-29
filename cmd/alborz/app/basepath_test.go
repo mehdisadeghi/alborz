@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	. "git.mehdix.org/alborz/internal/alborztest"
@@ -42,5 +43,31 @@ func TestAPublicURLBaseServesPagesBelowIt(t *testing.T) {
 	req, _ := http.NewRequest(http.MethodGet, a.URL+"/app/nope", nil)
 	if resp := c.Do(t, req); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("a signed-in GET /app/nope answered %d, want 404", resp.StatusCode)
+	}
+}
+
+// A proxy that strips a path alborz does not serve is refused where it is told of, not half-served.
+func TestAProxyPrefixMustMatchTheBase(t *testing.T) {
+	ask := func(a *App, prefix string) (int, string) {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodGet, a.URL+"/app/login", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-Forwarded-Prefix", prefix)
+		resp := a.Client().Do(t, req)
+		return resp.StatusCode, resp.Text
+	}
+	a := Alborz(t, PublicURL("https://example.test/app"), TrustedProxies("127.0.0.1"))
+	if code, _ := ask(a, "/app"); code != http.StatusOK {
+		t.Errorf("a proxy forwarding the base answered %d", code)
+	}
+	if code, text := ask(a, "/elsewhere"); code != http.StatusBadRequest || !strings.Contains(text, "-public-url") {
+		t.Errorf("a proxy stripping another path answered %d %q, want 400 naming the fix", code, text)
+	}
+	// The same header from a peer that is no proxy is nobody's business.
+	plain := Alborz(t, PublicURL("https://example.test/app"))
+	if code, _ := ask(plain, "/elsewhere"); code != http.StatusOK {
+		t.Errorf("an untrusted header was believed: %d", code)
 	}
 }

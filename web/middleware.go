@@ -52,6 +52,14 @@ func SameOrigin(next HandlerFunc) HandlerFunc {
 	}
 }
 
+// orRoot names an empty base as the host's root, for a message an operator reads.
+func orRoot(base string) string {
+	if base == "" {
+		return "the host's root"
+	}
+	return base
+}
+
 // Secure sets the headers every page carries.
 func Secure(next HandlerFunc) HandlerFunc {
 	return func(ctx *Context) error {
@@ -71,6 +79,16 @@ func Secure(next HandlerFunc) HandlerFunc {
 // Prepare times the request, keeps what it reads of the account stores, and takes a language the URL gives.
 func Prepare(next HandlerFunc) HandlerFunc {
 	return func(ctx *Context) error {
+		// A proxy that strips a path makes every address alborz emits leave the base,
+		// and the addresses built without a request could not follow it at all (ADR 111).
+		if prefix, ok := ctx.ForwardedPrefix(); ok {
+			if base := ctx.Server.Base(); prefix != base {
+				http.Error(ctx.Response(), fmt.Sprintf(
+					"the proxy sends X-Forwarded-Prefix %s, but alborz serves at %s: forward the path unchanged, or set -public-url to the address readers open",
+					prefix, orRoot(base)), http.StatusBadRequest)
+				return nil
+			}
+		}
 		ctx.installTiming()
 		ctx.SetRequest(ctx.Request().WithContext(alborz.WithStoreMemo(ctx.Request().Context())))
 		// A language in the URL is kept, so the next click does not fall back to the old one.

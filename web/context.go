@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"path"
 	"slices"
 	"strings"
 
@@ -193,6 +194,23 @@ func (ctx *Context) RealIP() string {
 	}
 	// Every hop is trusted, so the farthest is the best guess.
 	return strings.TrimSpace(hops[0])
+}
+
+// ForwardedPrefix is the path a trusted proxy says alborz is served below, and whether it said one.
+// A header from any other peer is ignored, as with the forwarded scheme and address.
+func (ctx *Context) ForwardedPrefix() (string, bool) {
+	if !ctx.viaTrustedProxy() {
+		return "", false
+	}
+	value := strings.TrimSpace(ctx.request.Header.Get("X-Forwarded-Prefix"))
+	if value == "" {
+		return "", false
+	}
+	p := strings.TrimSuffix(value, "/")
+	if p == "" || !strings.HasPrefix(p, "/") || path.Clean(p) != p || strings.ContainsAny(p, " \t\r\n?#\\") {
+		return "", false
+	}
+	return p, true
 }
 
 // viaTrustedProxy reports whether the connection comes from a proxy whose forwarded headers are believed.

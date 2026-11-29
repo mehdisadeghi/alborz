@@ -18,8 +18,10 @@ import (
 
 	"git.mehdix.org/alborz"
 	"git.mehdix.org/alborz/pim"
+	"git.mehdix.org/alborz/pim/calendar"
 	"git.mehdix.org/alborz/pim/dav"
 	"git.mehdix.org/alborz/web"
+	"github.com/emersion/go-ical"
 	"github.com/emersion/go-webdav"
 )
 
@@ -741,11 +743,17 @@ func ImportRefusal(ctx *web.Context, err error) string {
 	switch {
 	case errors.As(err, &file):
 		return file.name + ": " + ImportRefusal(ctx, file.err)
-	case errors.As(err, &partly) && partly.Saved == 0 && !errors.As(partly.Err, &unreadable):
-		return Refusal(ctx, partly.Err)
-	case errors.As(err, &partly) && errors.Is(err, dav.ErrScaleUnlisted):
-		return ctx.Tf("import.partly", partly.Saved, partly.Total, ctx.T("form.repeatscale"))
 	case errors.As(err, &partly):
+		// Objects of a kind the calendar does not hold are named together, not one by one.
+		if line, named := kindsLeftOut(ctx, partly.Err); named {
+			return ctx.Tf("import.partly", partly.Saved, partly.Total, line)
+		}
+		if partly.Saved == 0 && !errors.As(partly.Err, &unreadable) {
+			return Refusal(ctx, partly.Err)
+		}
+		if errors.Is(err, dav.ErrScaleUnlisted) {
+			return ctx.Tf("import.partly", partly.Saved, partly.Total, ctx.T("form.repeatscale"))
+		}
 		return ctx.Tf("import.partly", partly.Saved, partly.Total, partly.Err)
 	case errors.As(err, &unreadable):
 		return fmt.Sprintf(ctx.T("import.unreadable"), unreadable.Err)
@@ -755,6 +763,41 @@ func ImportRefusal(ctx *web.Context, err error) string {
 		return placeDown(ctx, err)
 	}
 	return Refusal(ctx, err)
+}
+
+// kindsLeftOut gathers the refusals of objects whose kind the calendar does not hold into one line
+// naming each kind and how many; false when no refusal is of that kind. The rest keep their own line.
+func kindsLeftOut(ctx *web.Context, err error) (string, bool) {
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok {
+		return "", false
+	}
+	var words = map[string]string{
+		ical.CompEvent:   "import.kindevents",
+		ical.CompToDo:    "import.kindtasks",
+		ical.CompJournal: "import.kindentries",
+	}
+	counts := map[string]int{}
+	var rest []string
+	for _, one := range joined.Unwrap() {
+		var unsupported *calendar.UnsupportedKindError
+		if errors.As(one, &unsupported) {
+			counts[unsupported.Kind]++
+			continue
+		}
+		rest = append(rest, one.Error())
+	}
+	if len(counts) == 0 {
+		return "", false
+	}
+	var lines []string
+	for _, kind := range []string{ical.CompEvent, ical.CompToDo, ical.CompJournal} {
+		if n := counts[kind]; n > 0 {
+			lines = append(lines, ctx.Tf("import.wrongkind", n, ctx.T(words[kind])))
+		}
+	}
+	lines = append(lines, rest...)
+	return strings.Join(lines, "; "), true
 }
 
 // placeDown says that a new collection's place has no home: which server did not answer and why, where known.

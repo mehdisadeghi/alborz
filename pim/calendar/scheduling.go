@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	netmail "net/mail"
 	"net/url"
 	"path"
@@ -19,6 +20,7 @@ import (
 	"git.mehdix.org/alborz/pim/dav"
 	"github.com/alborzmail/go-itip"
 	"github.com/emersion/go-ical"
+	"github.com/emersion/go-webdav"
 	"github.com/emersion/go-webdav/caldav"
 )
 
@@ -172,6 +174,37 @@ func (p *Calendars) FindByUID(ctx context.Context, login *alborz.Login, groups [
 	return ""
 }
 
+// UnsupportedKindError is one object of a kind the calendar does not hold: a task in a calendar
+// of events. The server's answer to RFC 4791 5.3.2's supported-calendar-component precondition,
+// which it keeps, unwrapped, so the refusal still counts as the server's.
+type UnsupportedKindError struct {
+	Kind string
+	Err  error
+}
+
+func (e *UnsupportedKindError) Error() string {
+	return "the calendar does not hold " + strings.ToLower(e.Kind)
+}
+
+func (e *UnsupportedKindError) Unwrap() error { return e.Err }
+
+// objectKind is the kind an object holds: the name of its first component.
+func objectKind(obj *ical.Calendar) string {
+	for _, child := range obj.Children {
+		if child.Name != ical.CompTimezone {
+			return child.Name
+		}
+	}
+	return ""
+}
+
+// kindRefused says the server answered that the calendar does not hold the object's kind
+// (RFC 4791 5.3.2): a conflict naming supported-calendar-component.
+func kindRefused(err error) bool {
+	code, answered := webdav.HTTPErrorCode(err)
+	return answered && code == http.StatusConflict && strings.Contains(err.Error(), "supported-calendar-component")
+}
+
 // Import reads the whole file before writing, so a refusal can say how much of it was saved.
 func Import(ctx context.Context, client *caldav.Client, calendarPath string, raw []byte) (int, error) {
 	dec := ical.NewDecoder(bytes.NewReader(raw))
@@ -200,6 +233,10 @@ func Import(ctx context.Context, client *caldav.Client, calendarPath string, raw
 		_, err := client.PutCalendarObject(ctx, path.Join(calendarPath, dav.SafeObjectName(uid)+".ics"), obj, nil)
 		if err == nil {
 			return nil
+		}
+		// The calendar does not hold the object's kind: no object of that kind is there to find.
+		if kindRefused(err) {
+			return &UnsupportedKindError{Kind: objectKind(obj), Err: err}
 		}
 		// A server refusing a UID it holds under another path: find the object and write there.
 		existing := objectPathByUID(ctx, client, calendarPath, uid)

@@ -19,16 +19,17 @@
 // # When the check speaks
 //
 // The author's display name holds a name in the book and the From address is at none of that
-// brand's domains: a caution, and an alarm when the subject also mentions money or access. A
+// brand's domains: a caution, and an alarm when a link's words name another host than its
+// click reaches. A
 // domain is the brand's when the book lists it or a parent of it, when the registrable name
 // holds the name read (amazon.de, paypal-communication.com; a name under four letters must
 // begin it or a hyphenated part: dhl-news.com), or when it is under the brand's own top-level
 // domain (signin.aws). Labels below the registrable name are the sender's to choose and count
 // for nothing, and neither does a domain the book lists as open to anyone (googlemail.com).
 //
-// Where the display name is service words alone (Billing, Customer Service) and the subject both
-// mentions money and names a brand that is not listed alone, the same is said of the subject, as
-// a caution. A Reply-To at a third domain is a line of its own beside either.
+// Where the display name is service words alone (Billing, Customer Service) and the subject
+// names a brand that is not listed alone beside a lying link, the same is said of the subject,
+// as a caution. A Reply-To at a third domain is a line of its own beside either.
 //
 // # When it stays silent
 //
@@ -149,9 +150,9 @@ func (b *book) check(e *mail.Evidence) []mail.Indicator {
 	key, grade := "brands.elsewhere", mail.Caution
 	found := b.find(author, false)
 	switch {
-	case len(found) > 0 && e.MoneySubject():
+	case len(found) > 0 && e.LyingLinks():
 		grade = mail.Alarm
-	case len(found) == 0 && len(author) > 0 && b.serviceOnly(author) && e.MoneySubject():
+	case len(found) == 0 && len(author) > 0 && b.serviceOnly(author) && e.LyingLinks():
 		key, found = "brands.subject", b.find(words(e.Subject), true)
 	}
 	if len(found) == 0 || slices.ContainsFunc(found, func(n *name) bool { return b.sends(n, host) }) {

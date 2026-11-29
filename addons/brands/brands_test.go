@@ -11,10 +11,15 @@ import (
 	"git.mehdix.org/alborz/mail"
 )
 
-var money = []string{"payment", "invoice", "account", "password", "suspended"}
-
 func evidence(name, from, subject string) *mail.Evidence {
-	return &mail.Evidence{Name: name, From: from, Subject: subject, MoneyWords: money}
+	return &mail.Evidence{Name: name, From: from, Subject: subject}
+}
+
+// lyingEvidence is the message with a link whose words name another host than its click reaches.
+func lyingEvidence(name, from, subject string) *mail.Evidence {
+	e := evidence(name, from, subject)
+	e.Anchors = []mail.AnchorClaim{{Text: "https://paypal.com/login", Href: "https://drop.example.net/7655a8cd"}}
+	return e
 }
 
 // saidOf is what the check says of a message: each line's key, grade and arguments, or "" for nothing.
@@ -28,15 +33,15 @@ func saidOf(e *mail.Evidence) string {
 
 // The message the reader was fooled by.
 func TestABrandNameAtAnotherDomainWarns(t *testing.T) {
-	e := evidence("Aws Web Service", "support@motulkzn.aynimarketing.co.za", "Action required - Your AWS account is overdue for payment")
+	e := lyingEvidence("Aws Web Service", "support@motulkzn.aynimarketing.co.za", "Action required - Your AWS account is overdue for payment")
 	// Its own domain passes every check: authentication vouches for the domain, not for the name.
 	e.Auth = &mail.AuthResults{SPF: "pass", DKIM: "pass", DMARC: "pass", DKIMDomain: "aynimarketing.co.za"}
 	if got, want := saidOf(e), "brands.elsewhere 2 AWS aynimarketing.co.za"; got != want {
 		t.Errorf("said %q, want %q", got, want)
 	}
-	e.Subject = "Hello"
+	e.Anchors = nil
 	if got, want := saidOf(e), "brands.elsewhere 1 AWS aynimarketing.co.za"; got != want {
-		t.Errorf("without a money subject said %q, want %q", got, want)
+		t.Errorf("without a lying link said %q, want %q", got, want)
 	}
 }
 
@@ -231,19 +236,26 @@ func TestNamesAreReadAsTheyLook(t *testing.T) {
 	}
 }
 
-// A sender that names nobody, a subject that names a brand and asks about money.
+// A sender that names nobody, a subject that names a brand, and a link that lies.
 func TestTheSubjectIsReadWhereTheNameNamesNobody(t *testing.T) {
-	for _, tc := range []struct{ name, from, subject, want string }{
-		{"Billing Department", "x@example.org", "Your Netflix payment was declined", "brands.subject 1 Netflix example.org"},
-		{"Kundenservice", "x@example.org", "Your PayPal account is suspended", "brands.subject 1 PayPal example.org"},
-		{"Customer Service", "x@example.org", "Netflix: new films this week", ""},
-		{"Example Shop", "orders@example.org", "Your PayPal payment for order 7", ""},
-		{"", "friend@example.org", "Netflix password", ""},
-		{"Billing", "billing@netflix.com", "Your Netflix payment was declined", ""},
+	for _, tc := range []struct {
+		name, from, subject, want string
+		lie                       bool
+	}{
+		{"Billing Department", "x@example.org", "Your Netflix account was locked", "brands.subject 1 Netflix example.org", true},
+		{"Kundenservice", "x@example.org", "Your PayPal account is suspended", "brands.subject 1 PayPal example.org", true},
+		{"Customer Service", "x@example.org", "Netflix: new films this week", "", false},
+		{"Example Shop", "orders@example.org", "Your PayPal payment for order 7", "", false},
+		{"", "friend@example.org", "Netflix password", "", false},
+		{"Billing", "billing@netflix.com", "Your Netflix account is locked", "", true},
 		// A word listed alone is too common in subjects.
-		{"Support", "x@example.org", "Your visa payment", ""},
+		{"Support", "x@example.org", "Your visa is ready", "", true},
 	} {
-		if got := saidOf(evidence(tc.name, tc.from, tc.subject)); got != tc.want {
+		said := evidence(tc.name, tc.from, tc.subject)
+		if tc.lie {
+			said = lyingEvidence(tc.name, tc.from, tc.subject)
+		}
+		if got := saidOf(said); got != tc.want {
 			t.Errorf("%s <%s> %q: said %q, want %q", tc.name, tc.from, tc.subject, got, tc.want)
 		}
 	}

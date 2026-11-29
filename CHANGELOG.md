@@ -50,7 +50,7 @@
 - Deleting a collection states what it holds, kind by kind, and names what it
   holds beyond the list it was opened from.
 - Collection pickers name each collection's place and who shares it.
-- The money-subject warning sign reads subjects in every interface language.
+- A link whose words name one host and whose click reaches another is a warning sign: a caution alone, an alarm beside a borrowed name or a bucket.
 - A new calendar, task list, journal or address book is made in the account
   whose list asked for it and lands on the list that shows it; the form names
   account and place in one picker and refuses a submission with no place

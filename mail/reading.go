@@ -467,8 +467,7 @@ type ReadAsk struct {
 	// Deferrable says the browser runs the page's script, so the place and the thread can follow the page.
 	Deferrable bool
 	// Merged says the list the message was opened from spans accounts or folders, and is read back elsewhere.
-	Merged     bool
-	MoneyWords []string
+	Merged bool
 }
 
 // Opened is a message read for its page, from what is held where it can be.
@@ -623,13 +622,12 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 	var indicators []Indicator
 	{
 		evidence := &Evidence{
-			Header:     messageRootHeader(msg),
-			Trusted:    trusted,
-			Auth:       authResults,
-			Subject:    msg.Envelope.Subject,
-			From:       envelopeSender(msg.Envelope),
-			Known:      p.knownTo(r.Logins),
-			MoneyWords: r.MoneyWords,
+			Header:  messageRootHeader(msg),
+			Trusted: trusted,
+			Auth:    authResults,
+			Subject: msg.Envelope.Subject,
+			From:    envelopeSender(msg.Envelope),
+			Known:   p.knownTo(r.Logins),
 		}
 		if evidence.From != "" {
 			evidence.Name = msg.Envelope.From[0].Name

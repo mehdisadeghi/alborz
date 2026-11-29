@@ -18,44 +18,40 @@ func TestBrandNameAtAnotherDomainIsNoSignWithoutABook(t *testing.T) {
 	book := senderBook{received: map[string]string{"amazon": "amazon.com", "amazonaws": "amazonaws.com"}}
 	const from = "support@motulkzn.aynimarketing.co.za"
 	e := &Evidence{
-		Auth:       &AuthResults{SPF: "pass", DKIM: "pass", DMARC: "pass", DKIMDomain: "aynimarketing.co.za"},
-		Subject:    "Action required - Your AWS account is overdue for payment",
-		Name:       "Aws Web Service",
-		From:       from,
-		Named:      book.named("Aws Web Service", from),
-		MoneyWords: []string{"payment", " account"},
+		Auth:    &AuthResults{SPF: "pass", DKIM: "pass", DMARC: "pass", DKIMDomain: "aynimarketing.co.za"},
+		Subject: "Action required - Your AWS account is overdue for payment",
+		Name:    "Aws Web Service",
+		From:    from,
+		Named:   book.named("Aws Web Service", from),
 	}
 	if e.Named != nil {
 		t.Fatalf("the reader's own mail named %+v", e.Named)
 	}
 	got := Indicators(e)
-	if len(got) != 1 || got[0].Key != "indicator.moneysubject" || got[0].Grade != Fact {
-		t.Errorf("indicators = %+v, want the money subject as a fact", got)
-	}
-	if mark := Mark(got, false); mark != Fact || len(Warnings(got)) != 0 {
-		t.Errorf("mark %d, warnings %+v; the core alone has nothing to say", mark, Warnings(got))
+	if len(got) != 0 || Mark(got, false) != Fact || len(Warnings(got)) != 0 {
+		t.Errorf("indicators = %+v; the core alone has nothing to say", got)
 	}
 }
 
-// A check a build option brings is run with the core's, and its warning beside a money subject shows both.
-func TestAddedCheckWarnsBesideTheMoneySubject(t *testing.T) {
+// A check a build option brings is run with the core's, and its alarm beside a lying link shows both.
+func TestAddedCheckWarnsBesideALyingLink(t *testing.T) {
 	held := added
 	t.Cleanup(func() { added = held })
 	AddCheck(func(e *Evidence) []Indicator {
-		if !e.MoneySubject() {
+		if !e.LyingLinks() {
 			return []Indicator{{Key: "x.quiet"}}
 		}
 		return []Indicator{{Key: "x.loud", Grade: Alarm}}
 	})
-	e := &Evidence{Subject: "Your payment", MoneyWords: []string{"payment"}}
+	e := &Evidence{Anchors: []AnchorClaim{{Text: "https://paypal.com/login", Href: "https://bit.ly/3x"}}}
 	got := Indicators(e)
-	if len(got) != 2 || got[0].Key != "x.loud" || got[1].Key != "indicator.moneysubject" || got[1].Grade != Caution {
-		t.Errorf("indicators = %+v, want the alarm, then the money subject as a caution", got)
+	if len(got) != 2 || got[0].Key != "x.loud" || got[0].Grade != Alarm || got[1].Key != "indicator.lyinglink" || got[1].Grade != Caution {
+		t.Errorf("indicators = %+v, want the added alarm, then the lying link as a caution", got)
 	}
 	if Mark(got, false) != Alarm || Mark(got, true) != Fact {
 		t.Error("the alarm did not mark the message, or marked one kept as not junk")
 	}
-	e.Subject = "Hello"
+	e.Anchors = nil
 	if got := Warnings(Indicators(e)); len(got) != 0 {
 		t.Errorf("a fact warned: %+v", got)
 	}

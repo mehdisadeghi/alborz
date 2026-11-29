@@ -74,8 +74,6 @@ type Evidence struct {
 	Known func(addr string) bool
 	// Named is set when the author's name borrows a known domain.
 	Named *NamedDomain
-	// MoneyWords are the locale's words for money and access.
-	MoneyWords []string
 	// Anchors are the links of the HTML part, read when the message opens.
 	Anchors []AnchorClaim
 }
@@ -86,9 +84,8 @@ type NamedDomain struct {
 }
 
 // A link whose click lands in a bucket opens a file anyone may have put
-// there, not a page of the sender's site; a wallet never asks to be
-// approved through one. Of itself a caution; a money subject earns the
-// alarm.
+// there, not a page of the sender's site. A lie beside it earns the alarm:
+// together the two are how a wallet asks to be approved.
 func bucketLinks(e *Evidence) []Indicator {
 	for _, a := range e.Anchors {
 		gone := linkHost(a.Href)
@@ -96,7 +93,7 @@ func bucketLinks(e *Evidence) []Indicator {
 			continue
 		}
 		grade := Caution
-		if e.MoneySubject() {
+		if len(lyingLinks(e)) > 0 {
 			grade = Alarm
 		}
 		return []Indicator{{Key: "indicator.bucketlink", Grade: grade, Args: []any{LTR(gone)}}}
@@ -154,7 +151,7 @@ type check func(e *Evidence) []Indicator
 // AnchorClaim pairs a link's words with the address a click leaves for.
 type AnchorClaim struct{ Text, Href string }
 
-var checks = []check{scannerScore, twoScanners, failedAuthentication, weakAuthentication, namedElsewhere, moneySubject, lyingLinks, bucketLinks}
+var checks = []check{scannerScore, twoScanners, failedAuthentication, weakAuthentication, namedElsewhere, lyingLinks, bucketLinks}
 
 // added are the checks build options bring.
 var added []check
@@ -175,7 +172,7 @@ func Indicators(e *Evidence) []Indicator {
 	if unvouchedRequest(e, more) {
 		for i := range out {
 			switch out[i].Key {
-			case "indicator.spfonly", "indicator.namedelsewhere", "indicator.moneysubject":
+			case "indicator.spfonly", "indicator.namedelsewhere":
 				out[i].Grade = Caution
 			}
 		}
@@ -316,8 +313,9 @@ func weakAuthentication(e *Evidence) []Indicator {
 }
 
 // Authentication vouches for a domain, not for the name in front of it.
+// A structural lie is what lets the reader be told of the unvouched parts.
 func unvouchedRequest(e *Evidence, more []Indicator) bool {
-	return e.MoneySubject() && (len(weakAuthentication(e)) > 0 || len(failedAuthentication(e)) > 0 ||
+	return len(lyingLinks(e)) > 0 && (len(weakAuthentication(e)) > 0 || len(failedAuthentication(e)) > 0 ||
 		len(namedElsewhere(e)) > 0 || len(Warnings(more)) > 0)
 }
 
@@ -328,28 +326,10 @@ func namedElsewhere(e *Evidence) []Indicator {
 	return []Indicator{{Key: "indicator.namedelsewhere", Args: []any{e.Named.Word, LTR(e.Named.Known), LTR(e.Named.Sender)}}}
 }
 
-func moneySubject(e *Evidence) []Indicator {
-	if !e.MoneySubject() {
-		return nil
-	}
-	return []Indicator{{Key: "indicator.moneysubject"}}
-}
-
-// MoneySubject reports whether the subject holds a word for money or access.
-func (e *Evidence) MoneySubject() bool {
-	subject := strings.ToLower(e.Subject)
-	for _, word := range e.MoneyWords {
-		if word = strings.ToLower(strings.TrimSpace(word)); word != "" && strings.Contains(subject, word) {
-			return true
-		}
-	}
-	return false
-}
-
-// A link's words name a host the click never reaches. Of itself a warning
-// sits at caution: newsletters send their readers through trackers whose
-// host matches nothing written. A money subject beside the lie earns the
-// alarm.
+// A link's words name a host the click never reaches. With the senders'
+// own trackers aside, showing one host and clicking another is a lie
+// however the subject reads. Alone it is a caution: newsletters wrap
+// their links; beside a borrowed name or a bucket it earns the alarm.
 func lyingLinks(e *Evidence) []Indicator {
 	for _, a := range e.Anchors {
 		gone := linkHost(a.Href)
@@ -366,11 +346,7 @@ func lyingLinks(e *Evidence) []Indicator {
 				continue
 			}
 		}
-		grade := Caution
-		if e.MoneySubject() {
-			grade = Alarm
-		}
-		return []Indicator{{Key: "indicator.lyinglink", Grade: grade, Args: []any{LTR(shown), LTR(gone)}}}
+		return []Indicator{{Key: "indicator.lyinglink", Grade: Caution, Args: []any{LTR(shown), LTR(gone)}}}
 	}
 	return nil
 }
@@ -396,6 +372,13 @@ func textHost(text string) string {
 	}
 	domain, _ := registrable(host.Hostname())
 	return domain
+}
+
+// LyingLinks reports whether a link's words and its click disagree. The
+// book of brands reads it too: a lie beside a borrowed name is the scam
+// itself.
+func (e *Evidence) LyingLinks() bool {
+	return len(lyingLinks(e)) > 0
 }
 
 // linkHost reads the host a click is sent to; only web links are judged.

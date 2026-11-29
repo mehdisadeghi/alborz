@@ -424,11 +424,51 @@ func Query() carddav.AddressBookQuery {
 
 var searched = []string{vcard.FieldFormattedName, vcard.FieldName, vcard.FieldNickname, vcard.FieldOrganization, vcard.FieldEmail}
 
-// Matches says whether a query finds the card in its names, organisation or addresses.
+// digitsOf keeps a value's digits alone, so a remembered part of a phone number names its card
+// whatever spaces, dashes and brackets the card's number is written with.
+func digitsOf(s string) string {
+	var b []byte
+	for i := 0; i < len(s); i++ {
+		if s[i] >= '0' && s[i] <= '9' {
+			b = append(b, s[i])
+		}
+	}
+	return string(b)
+}
+
+// hasDigit says a term carries a digit, so it can be read as a part of a phone number.
+func hasDigit(s string) bool {
+	return strings.ContainsFunc(s, func(r rune) bool { return r >= '0' && r <= '9' })
+}
+
+// Matches says whether a query finds the card in its names, organisation or addresses; a term
+// with a digit in it and no key finds the card by any of its phone numbers' digits too, so a
+// number's remembered part is enough. A key is read as its text, as mail reads a key it does not know.
 func (ao AddressObject) Matches(q search.Query) bool {
 	var fields []string
 	for _, name := range searched {
 		fields = append(fields, ao.Card.Values(name)...)
 	}
-	return pim.Matches(q, fields...)
+	text := search.Fold(strings.Join(fields, "\n"))
+	var phones []string
+	for _, tel := range ao.Card.Values(vcard.FieldTelephone) {
+		if d := digitsOf(tel); d != "" {
+			phones = append(phones, d)
+		}
+	}
+	for _, term := range q {
+		needle := term.Value
+		if term.Key != "" {
+			needle = term.Key + ":" + term.Value
+		}
+		found := strings.Contains(text, search.Fold(needle))
+		if !found && term.Key == "" && hasDigit(term.Value) {
+			wanted := digitsOf(term.Value)
+			found = wanted != "" && slices.ContainsFunc(phones, func(p string) bool { return strings.Contains(p, wanted) })
+		}
+		if found == term.Not {
+			return false
+		}
+	}
+	return true
 }

@@ -26,7 +26,7 @@ func TestABookOnAlborzListsItsCards(t *testing.T) {
 // A search reads every name and address of a card, in any case, on alborz and on a server asked directly.
 func TestContactSearchMatchesInAnyCase(t *testing.T) {
 	cards := map[string]string{
-		"weiss":  "FN:Jürgen Weiß\r\nN:Weiß;Jürgen;;;\r\nORG:Hauptstraße GmbH\r\nEMAIL:jw@example.org\r\nEMAIL:Juergen@Example.net\r\n",
+		"weiss":  "FN:Jürgen Weiß\r\nN:Weiß;Jürgen;;;\r\nORG:Hauptstraße GmbH\r\nEMAIL:jw@example.org\r\nEMAIL:Juergen@Example.net\r\nTEL;TYPE=work:+49 30 1234-567\r\nTEL;TYPE=cell:(030) 987 654\r\n",
 		"ipek":   "FN:İpek Işık\r\nNICKNAME:Pekmez\r\n",
 		"maryam": "FN:مریم گزارش\r\n",
 	}
@@ -58,6 +58,7 @@ func TestContactSearchMatchesInAnyCase(t *testing.T) {
 				{"jürgen -ipek", "Jürgen Weiß"},
 				{"ipek", "İpek Işık"}, {"IŞIK", "İpek Işık"}, {"PEKMEZ", "İpek Işık"},
 				{"گزارش", "مریم گزارش"},
+				{"1234567", "Jürgen Weiß"}, {"987 654", "Jürgen Weiß"}, {"+49301234567", "Jürgen Weiß"},
 			} {
 				list := Between(html.UnescapeString(c.Page(t, "contacts.list", url.Values{"query": {tc.query}})), "<main", "</main>")
 				for uid, text := range cards {

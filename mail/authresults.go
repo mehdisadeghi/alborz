@@ -2,6 +2,7 @@ package mail
 
 import (
 	"net/mail"
+	"regexp"
 	"strings"
 
 	"github.com/emersion/go-message/textproto"
@@ -15,6 +16,9 @@ type AuthResults struct {
 	MailFrom string
 	// DKIMDomain is the domain the DKIM verdict is about (header.d).
 	DKIMDomain string
+	// DMARCPolicy is the policy the From domain publishes (p=), read
+	// from the policy comment or parameter. Empty when unstated.
+	DMARCPolicy string
 }
 
 // Failed reports whether any check failed.
@@ -22,9 +26,12 @@ func (a AuthResults) Failed() bool {
 	return isFailure(a.SPF) || isFailure(a.DKIM) || isFailure(a.DMARC)
 }
 
-// Vouches reports whether domain stood behind this delivery.
+// Vouches reports whether domain stood behind this delivery. A pass
+// under a policy of none still proves alignment, but RFC 7489 §6.6.1
+// says the Domain Owner requests no action from the receiver; the
+// stronger promise a rescue needs is read by Enforces.
 func (a AuthResults) Vouches(domain string) bool {
-	if a.DMARC == "pass" {
+	if a.DMARC == "pass" && a.DMARCPolicy != "none" {
 		return true
 	}
 	if a.DKIM != "pass" || domain == "" {
@@ -43,7 +50,21 @@ func isFailure(verdict string) bool {
 	return false
 }
 
+// Enforces reports whether authentication is strong enough to move mail
+// on the From domain's name: a DMARC pass under a policy other than
+// none, or, where DMARC did not pass, the aligned DKIM pass Vouches
+// already reads. A pass proves alignment either way; only a policy
+// promises the Domain Owner wanted it enforced.
+func (a AuthResults) Enforces(domain string) bool {
+	if a.DMARC == "pass" {
+		return a.DMARCPolicy != "none"
+	}
+	return a.Vouches(domain)
+}
+
 // Only the topmost match is believed: anything below it may be the sender's.
+// The ARC set is not read: its results line can name any server, and only
+// a verified ARC-Seal says who wrote it (TestAuthenticationResultsRequireTheExactLocalServer).
 func readAuthResults(h textproto.Header, trusted string) *AuthResults {
 	trusted = strings.TrimSpace(strings.ToLower(trusted))
 	if trusted == "" {
@@ -51,24 +72,33 @@ func readAuthResults(h textproto.Header, trusted string) *AuthResults {
 	}
 	fields := h.FieldsByKey("Authentication-Results")
 	for fields.Next() {
-		id, results, ok := parseAuthResults("Authentication-Results", fields.Value())
+		id, results, ok := parseAuthResults(fields.Value())
 		if !ok || id != trusted {
 			continue
 		}
+		results.DMARCPolicy = dmarcPolicy(fields.Value())
 		return results
 	}
 	return nil
 }
 
-func parseAuthResults(key, value string) (string, *AuthResults, bool) {
-	var id string
-	var results []authres.Result
-	var err error
-	if key == "ARC-Authentication-Results" {
-		_, id, results, err = authres.ParseARC(value)
-	} else {
-		id, results, err = authres.Parse(value)
+// The authres parser reads comments away, and servers write the DMARC
+// policy in one: `dmarc=pass (p=NONE sp=QUARANTINE dis=NONE)`, Gmail's
+// shape. Fixing that in the fork means republishing it, so one regex
+// reads the first p= or policy= after the dmarc token, within the
+// semicolon-separated result, never mistaking sp= for p=.
+var dmarcPolicies = regexp.MustCompile(`dmarc=[a-z]+\b[^;]*?\b(?:p|policy)\s*=\s*([a-z]+)`)
+
+func dmarcPolicy(value string) string {
+	m := dmarcPolicies.FindStringSubmatch(strings.ToLower(value))
+	if m == nil {
+		return ""
 	}
+	return m[1]
+}
+
+func parseAuthResults(value string) (string, *AuthResults, bool) {
+	id, results, err := authres.Parse(value)
 	if err != nil || id == "" {
 		return "", nil, false
 	}

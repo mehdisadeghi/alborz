@@ -1,6 +1,6 @@
 # ADR 106: Moving mail from contacts out of Junk
 
-Status: accepted. Amends ADR 45.
+Status: accepted. Amends ADR 45. Amended by ADR 110.
 
 ## Context
 
@@ -30,8 +30,10 @@ behind the delivery.
      recipients, or in Previous recipients when the account setting
      `JunkRescuePrevious` is on (off by default: a reply is not trust);
    - the account has a trusted authserv-id, and the topmost
-     Authentication-Results under it reports DMARC pass, or DKIM pass
-     with `header.d` aligned with the From domain;
+     Authentication-Results under it reports DMARC pass with a policy
+     other than none (RFC 7489 §6.6.1: `p=none` requests no action from
+     the receiver), or DKIM pass with `header.d` aligned with the From
+     domain while no DMARC pass is reported;
    - it is not `\Seen` and carries neither `$Junk` nor `Junk`.
 4. A moved message MUST get `$NotJunk` (RFC 5788) before the move where
    the folder's PERMANENTFLAGS hold `\*`, and MUST be moved with UID
@@ -60,14 +62,18 @@ behind the delivery.
 - Mail from someone the reader only wrote to stays in Junk unless
   `JunkRescuePrevious` is on.
 - A rescued message reaches INBOX as new mail and is pushed as such.
+- A contact whose domain publishes `p=none` and signs only with an
+  unaligned DKIM stays in Junk: a pass under no policy does not move
+  mail on the contact's name alone.
 - Older Junk content is never touched.
 
 ## References
 
 - RFC 8601, RFC 6154, RFC 6851, RFC 5788, RFC 5465, RFC 9051
-- ADR 18, ADR 45
+- ADR 18, ADR 45, ADR 110
 - `mail/junkrescue.go`, `mail/watch.go` (`follow`, `folderSweep`),
-  `mail/actions.go` (`markJunk`), `mail/authresults.go` (`Vouches`),
+  `mail/actions.go` (`markJunk`), `mail/authresults.go` (`Vouches`,
+  `Enforces`),
   `mail/settings.go` (`NoJunkRescue`, `JunkRescuePrevious`), `mail/mailboxes.go`
   (`ContactAddresses`), `pim/contacts/books.go` (`Addresses`),
   `cmd/alborz/app/routes.go`, `templates/pages/settings/account.html`

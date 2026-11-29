@@ -224,14 +224,16 @@ func junkCandidates(c *imapclient.Client, next, uidNext imap.UID, trusted string
 	return out, nil
 }
 
-// vouchedSender is the one From address, lower case, when the verdict vouches for its domain.
+// vouchedSender is the one From address, lower case, when the From domain
+// published a policy and the verdict carried it (ADR 106): a DMARC pass
+// under none proves alignment but asks receivers for nothing.
 func vouchedSender(from []imap.Address, results *AuthResults) (string, bool) {
 	if len(from) != 1 || results == nil {
 		return "", false
 	}
 	addr := strings.ToLower(from[0].Addr())
 	at := strings.LastIndexByte(addr, '@')
-	if at <= 0 || !results.Vouches(addr[at+1:]) {
+	if at <= 0 || !results.Enforces(addr[at+1:]) {
 		return "", false
 	}
 	return addr, true

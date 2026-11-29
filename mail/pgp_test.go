@@ -190,3 +190,28 @@ func TestWKDCacheStaysBounded(t *testing.T) {
 		t.Error("the newest author was evicted")
 	}
 }
+
+// A domain claim is confirmed by an aligned authentication, not by a policy of none.
+func TestADomainClaimNeedsAnEnforcedPolicy(t *testing.T) {
+	claim := Verification{State: SignatureGood, Signer: "gil@example.org", Source: KeyFromDomain}
+	for _, tc := range []struct {
+		name string
+		auth *AuthResults
+		want bool
+	}{
+		{"dmarc pass under reject", &AuthResults{DMARC: "pass", DMARCPolicy: "reject"}, true},
+		{"dmarc pass under none", &AuthResults{DMARC: "pass", DMARCPolicy: "none"}, false},
+		{"aligned dkim", &AuthResults{DKIM: "pass", DKIMDomain: "example.org"}, true},
+		{"no verdict", nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := withDelivery(claim, tc.auth)
+			if got.Confirmed != tc.want {
+				t.Errorf("Confirmed = %v, want %v", got.Confirmed, tc.want)
+			}
+			if tc.want && got.Claim != "pgp.claimverified" {
+				t.Errorf("Claim = %q", got.Claim)
+			}
+		})
+	}
+}

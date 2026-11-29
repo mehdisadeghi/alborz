@@ -15,6 +15,9 @@ func TestVouchedSender(t *testing.T) {
 		want    string
 	}{
 		{"dmarc pass", one, &AuthResults{DMARC: "pass"}, "ann@example.org"},
+		{"dmarc pass, policy none", one, &AuthResults{DMARC: "pass", DMARCPolicy: "none"}, ""},
+		{"dmarc pass, policy quarantine", one, &AuthResults{DMARC: "pass", DMARCPolicy: "quarantine"}, "ann@example.org"},
+		{"dmarc fail under none, aligned dkim", one, &AuthResults{DMARC: "fail", DMARCPolicy: "none", DKIM: "pass", DKIMDomain: "example.org"}, "ann@example.org"},
 		{"aligned dkim", one, &AuthResults{DKIM: "pass", DKIMDomain: "example.org"}, "ann@example.org"},
 		{"unaligned dkim", one, &AuthResults{DKIM: "pass", DKIMDomain: "other.net"}, ""},
 		{"no verdict", one, nil, ""},

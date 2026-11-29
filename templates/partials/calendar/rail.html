@@ -2,6 +2,7 @@
 {{ define "calendar-rail" }}
 {{ $g := .g }}
 {{ template "pim-rail" (dict "g" $g "urlaccount" $g.GlobalData.URLAccount "path" .path "keep" .keep "items" $g.Collections "field" "cal" "itemclass" "calendar-item" "action" .action "edit" "calendar.collection" "invitations" $g.Invitations "views" .views
-   "new" (dict "href" (printf "%s?next=%s%s" (url "calendar.calendars.create") ($g.GlobalData.URL.RequestURI | qv) (account "&" $g.GlobalData.Scope)) "label" ($g.T "calendar.newcalendar"))
-   "follow" (dict "href" (printf "%s?next=%s" (url "calendar.subscribe") ($g.GlobalData.URL.RequestURI | qv)) "label" ($g.T "calendar.subscribe"))) }}
+   "new" (dict "href" (printf "%s?next=%s%s" (url "calendar.calendars.create") ($g.GlobalData.URL.RequestURI | qv) (account "&" $g.GlobalData.Scope)) "label" ($g.T "calendar.newcalendar") "active" (eq $g.GlobalData.URL.Path (url "calendar.calendars.create")))
+   "follow" (dict "href" (printf "%s?next=%s" (url "calendar.subscribe") ($g.GlobalData.URL.RequestURI | qv)) "label" ($g.T "calendar.subscribe") "active" (eq $g.GlobalData.URL.Path (url "calendar.subscribe")))
+   "import" (dict "href" (url "calendar.import") "label" ($g.T "calendar.import") "active" (eq $g.GlobalData.URL.Path (url "calendar.import")))) }}
 {{ end }}

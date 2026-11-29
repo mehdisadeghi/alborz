@@ -1,6 +1,7 @@
 {{ define "rail" }}
   {{ template "pim-rail" (dict "g" $ "urlaccount" .GlobalData.URLAccount "path" (url "calendar.journal") "items" .Collections "field" "cal" "itemclass" "calendar-item" "action" (url "calendar.journal") "edit" "calendar.collection" "for" "journal" "invitations" .Invitations
-     "new" (dict "href" (printf "%s?for=journal&next=%s%s" (url "calendar.calendars.create") (.GlobalData.URL.RequestURI | qv) (account "&" .GlobalData.Scope)) "label" ($.T "journal.newjournal"))
+     "new" (dict "href" (printf "%s?for=journal&next=%s%s" (url "calendar.calendars.create") (.GlobalData.URL.RequestURI | qv) (account "&" .GlobalData.Scope)) "label" ($.T "journal.newjournal") "active" (eq .GlobalData.URL.Path (url "calendar.calendars.create")))
+     "import" (dict "href" (url "calendar.journal.import") "label" ($.T "journal.import") "active" (eq .GlobalData.URL.Path (url "calendar.journal.import")))
      "views" (dict "path" (url "calendar.journal") "view" .View "account" .GlobalData.URLAccount)) }}
 {{ end }}
 

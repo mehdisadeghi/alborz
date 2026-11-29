@@ -82,6 +82,8 @@ type Rail struct {
 	// Groups and Categories are the contact rail's narrowings, nil for other kinds.
 	Groups     []FilterRow
 	Categories []FilterRow
+	// GroupNew is the contact rail's new-group action, empty for other kinds.
+	GroupNew map[string]any
 	// Invitations are the section's open invitations, nil for none.
 	Invitations *RailInvitations
 }

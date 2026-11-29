@@ -139,5 +139,11 @@ func (p *plugin) bookRail(ctx *web.Context) (pimweb.Rail, error) {
 	}
 	rail.Groups = contactGroupRows(ctx, list.Groups, list.Group, ctx.URLAccount())
 	rail.Categories = contactCategoryRows(ctx, list.Categories, list.Category, ctx.URLAccount())
+	// The new-group action stays on the rail wherever it is drawn, as every action does.
+	q := "?"
+	if ctx.URLAccount() != "" {
+		q = "&account=" + web.QueryValue(ctx.URLAccount())
+	}
+	rail.GroupNew = map[string]any{"href": ctx.Path("contacts.contact.create") + q + "kind=group", "label": ctx.T("contacts.newgroup")}
 	return rail, nil
 }

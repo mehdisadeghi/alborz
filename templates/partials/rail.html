@@ -2,6 +2,8 @@
   <div class="rail-brand">{{ template "brand" (dict "g" .g "build" .g.GlobalData.Revision) }}</div>
   {{ with .homes }}{{ template "rail-rows" . }}{{ end }}
   {{ $narrowed := false }}{{ if eq .kind "dav" }}{{ range $.data.items }}{{ if .Only }}{{ $narrowed = true }}{{ end }}{{ end }}{{ end }}
+  {{/* A page one of the actions below is open on narrows the rail as a list does, so only that action is marked. */}}
+  {{ range tuple .new .follow .import }}{{ if and . .active }}{{ $narrowed = true }}{{ end }}{{ end }}
   {{ $merged := and (or (not .urlaccount) (eq (len .accounts) 1)) (not $narrowed) }}
   {{ if gt (len .accounts) 1 }}
   {{ if eq .kind "mail" }}
@@ -94,7 +96,7 @@
   </ul>
   {{ end }}
   {{/* The actions follow every item, as on mail's rail. */}}
-  {{ range $i, $a := tuple .new (and .groups .groups.new) .follow .import }}{{ if and $a (not $a.hidden) }}<a id="rail-create-{{$i}}" href="{{$a.href}}" class="aside-create{{ if $a.active }} active{{ end }}"{{ if $.g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>{{$a.label}}</a>{{ end }}{{ end }}
+  {{ range $i, $a := tuple .new (and .groups .groups.new) .follow .import }}{{ if and $a (not $a.hidden) }}<a id="rail-create-{{$i}}" href="{{$a.href}}" class="aside-create{{ if $a.active }} active{{ end }}"{{ if $a.active }} aria-current="page"{{ end }}{{ if $.g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>{{$a.label}}</a>{{ end }}{{ end }}
   <a href="{{url "auth.login"}}?add=1" class="aside-create rail-mobile rail-add-account">{{.g.T "nav.addaccount"}}</a>
   <div class="rail-mobile rail-mobile-footer">
     <a href="{{url "settings.profile"}}"{{ if eq (index .g.GlobalData.Path 0) "settings" }} class="active" aria-current="page"{{ end }}>{{.g.T "nav.settings"}}</a>
@@ -193,11 +195,13 @@
 {{/* dict: g rail. */}}
 {{ define "dav-rail" }}
 {{ $g := .g }}{{ $r := .rail }}
+{{/* The create form's route is the section's own: tasks and journal share the calendar's. */}}
+{{ $create := url "calendar.calendars.create" }}{{ if eq (index $g.GlobalData.Path 0) "address-books" }}{{ $create = url "contacts.books.create" }}{{ end }}
 {{ template "pim-rail" (dict "g" $g "urlaccount" $g.GlobalData.Scope "path" $r.Path "items" $r.Items "field" $r.Field "itemclass" $r.ItemClass "action" $r.Action "edit" $r.Edit "for" $r.For "invitations" $r.Invitations
-   "new" (dict "href" $r.NewHref "label" $r.NewLabel)
-   "follow" (dict "href" $r.FollowHref "label" $r.FollowLabel "hidden" (not $r.FollowHref))
+   "new" (dict "href" $r.NewHref "label" $r.NewLabel "active" (eq $g.GlobalData.URL.Path $create))
+   "follow" (dict "href" $r.FollowHref "label" $r.FollowLabel "hidden" (not $r.FollowHref) "active" (eq $g.GlobalData.URL.Path (url "calendar.subscribe")))
    "import" (dict "href" $r.ImportHref "label" $r.ImportLabel "hidden" (not $r.ImportHref) "active" (eq $g.GlobalData.URL.Path $r.ImportHref))
-   "groups" (dict "key" "groups" "label" ($g.T "aside.groups") "rows" $r.Groups "editlabel" ($g.T "common.edit"))
+   "groups" (dict "key" "groups" "label" ($g.T "aside.groups") "rows" $r.Groups "editlabel" ($g.T "common.edit") "new" $r.GroupNew)
    "categories" (dict "key" "categories" "label" ($g.T "aside.categories") "rows" $r.Categories)) }}
 {{ end }}
 

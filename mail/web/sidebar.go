@@ -28,7 +28,7 @@ func (p *plugin) handleSidebar(ctx *web.Context) error {
 	q.Del("path")
 	u.RawQuery = web.Query(q)
 	base.GlobalData.URL = &u
-	base.GlobalData.Path = strings.Split(at.EscapedPath(), "/")[1:]
+	base.GlobalData.Path = ctx.Server.PageSegments(at.EscapedPath())
 	_, values, _ := ctx.Server.Match(at)
 	folder := values["mbox"]
 	view, err := readViewValue(web.ReadListState(ctx).View)

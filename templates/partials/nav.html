@@ -122,7 +122,7 @@
 <div class="overflow nav-person">
   <button type="button" class="icon-button" popovertarget="menu-accounts" title="{{$title}}" aria-label="{{$title}}" data-tour="accounts settings">{{ template "icon" "person" }}</button>
   <div class="overflow-menu" popover id="menu-accounts">
-    {{ $section := printf "/%s" $page }}
+    {{ $section := printf "%s/%s" $g.GlobalData.Base $page }}
     {{ $merged := $section }}
     {{ if or (eq $page "mailbox") (eq $page "message") (eq $page "compose") }}{{ $section = url "mail.mailbox" "INBOX" }}{{ $merged = $section }}{{ end }}
     {{ if or (eq $page "settings") $g.GlobalData.Personal }}{{ $section = url "mail.account" }}{{ $merged = url "mail.signatures" }}{{ end }}

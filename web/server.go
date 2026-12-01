@@ -164,6 +164,29 @@ func (s *Server) Base() string {
 	return s.PublicURL.Path
 }
 
+// EscapedBase is Base as a served path spells it, for trimming and for hrefs a
+// template builds by hand: Base() is decoded, which a request path never matches
+// nor an attribute safely holds when the base holds a character that escapes.
+func (s *Server) EscapedBase() string {
+	if s.PublicURL == nil {
+		return ""
+	}
+	return s.PublicURL.EscapedPath()
+}
+
+// PageSegments is the request's path as the page sees it, below the base the server
+// sits at: a page served under /demo names the same segments as one at the root, so
+// the shell, the rail and every path-keyed choice do not read the prefix as a
+// section (ADR 111).
+func (s *Server) PageSegments(escapedPath string) []string {
+	path := strings.TrimPrefix(escapedPath, s.EscapedBase())
+	if path == "" {
+		// An empty Path would break every "index Path 0" the shell draws with.
+		path = "/"
+	}
+	return strings.Split(path, "/")[1:]
+}
+
 // TrustedProxies lists the proxies in front as configured, a lone address without its prefix length.
 func (s *Server) TrustedProxies() []string {
 	proxies := make([]string, len(s.trusted))

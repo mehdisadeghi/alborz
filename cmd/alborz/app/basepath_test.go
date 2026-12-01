@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -43,6 +44,30 @@ func TestAPublicURLBaseServesPagesBelowIt(t *testing.T) {
 	req, _ := http.NewRequest(http.MethodGet, a.URL+"/app/nope", nil)
 	if resp := c.Do(t, req); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("a signed-in GET /app/nope answered %d, want 404", resp.StatusCode)
+	}
+
+	// The shell reads the page's path below the base: the rail draws, its swap and the
+	// person menu's account switch stay within /app (ADR 111).
+	home := c.Page(t, "mail.home")
+	for _, missing := range []string{
+		`<aside id="page-rail"`,
+		`hx-boost="false" hx-target="#main"`,
+		`data-go="m" data-tour="sections" class="active" aria-current="page"`,
+	} {
+		if !strings.Contains(home, missing) {
+			t.Errorf("the mailbox page below the base draws no %s", missing)
+		}
+	}
+	if !strings.Contains(home, `href="/app/mailbox/INBOX?account=`) {
+		t.Errorf("the person menu's account switch leaves the base")
+	}
+	cal := c.Page(t, "calendar.month")
+	if !strings.Contains(cal, `href="/app/calendar?account=`) {
+		t.Errorf("the person menu's section switch leaves the base")
+	}
+	sb := c.Page(t, "mail.sidebar", url.Values{"path": {a.Path("mail.mailbox", "INBOX")}})
+	if !strings.Contains(sb, `hx-boost="false" hx-target="#main"`) || !strings.Contains(sb, "hx-get=") {
+		t.Errorf("the sidebar swap below the base degrades to a page load")
 	}
 }
 

@@ -26,6 +26,9 @@ import (
 type GlobalRenderData struct {
 	// Path holds the escaped path segments, so a "/" inside a segment stays one segment.
 	Path []string
+	// Base is the path under the host's root every route sits below, escaped as a
+	// served path spells it; empty at the root.
+	Base string
 	URL  *url.URL
 
 	LoggedIn bool
@@ -267,8 +270,10 @@ type RenderData interface {
 func NewBaseRenderData(ctx *Context) *BaseRenderData {
 	reader := ctx.Dates()
 	lang := reader.Lang
+	// Base is escaped, for the hrefs templates build by hand with it.
 	global := GlobalRenderData{
-		Path:           strings.Split(ctx.Request().URL.EscapedPath(), "/")[1:],
+		Path:           ctx.Server.PageSegments(ctx.Request().URL.EscapedPath()),
+		Base:           ctx.Server.EscapedBase(),
 		Title:          alborz.BrandName,
 		URL:            withoutTour(ctx.Request().URL),
 		FirstDayOfWeek: alborz.Reading{}.WeekStart(),

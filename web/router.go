@@ -259,11 +259,11 @@ func (s *Server) Path(name string, values ...any) (string, error) {
 		if strings.HasSuffix(w, "...}") {
 			parts := strings.Split(v, "/")
 			for j, p := range parts {
-				parts[j] = escapeSegment(p)
+				parts[j] = EscapeSegment(p)
 			}
 			return strings.Join(parts, "/")
 		}
-		return escapeSegment(v)
+		return EscapeSegment(v)
 	}), nil
 }
 
@@ -354,9 +354,10 @@ func wildcards(pattern, escaped string) (map[string]string, bool) {
 	return values, len(want) == len(have)
 }
 
-// A colon escaped too, or a segment after a dynamic prefix reads to the escaper as a scheme: a DAV path's
-// marker carries a host's port (ADR 28).
-func escapeSegment(s string) string { return strings.ReplaceAll(url.PathEscape(s), ":", "%3A") }
+// EscapeSegment escapes s as one path segment of a route wildcard value: a colon escaped too,
+// or a segment after a dynamic prefix reads to the escaper as a scheme — a DAV path's marker
+// carries a host's port (ADR 28). Every URL alborz writes with a dynamic segment escapes it this way.
+func EscapeSegment(s string) string { return strings.ReplaceAll(url.PathEscape(s), ":", "%3A") }
 
 func (s *Server) mustPath(name string, values ...any) string {
 	p, err := s.Path(name, values...)

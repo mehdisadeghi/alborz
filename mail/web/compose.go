@@ -278,6 +278,9 @@ func (p *plugin) handleCompose(ctx *web.Context, msg *mail.OutgoingMessage, opti
 			return fmt.Errorf("failed to parse form: %v", err)
 		}
 		_, saveAsDraft := formParams["save_as_draft"]
+		// An autosave saves the same draft without a notice: one saved in the background would meet the
+		// reader on whatever page they open next, away from the act.
+		_, autosave := formParams["autosave"]
 
 		// SMTP, Sent and settings follow the From account; the draft, the answered message and attachments stay on the request's.
 		sender := ctx.Login
@@ -469,6 +472,9 @@ func (p *plugin) handleCompose(ctx *web.Context, msg *mail.OutgoingMessage, opti
 				again := url.Values{"part": {"1"}}
 				if next := ctx.NextOr(""); next != "" {
 					again.Set("next", next)
+				}
+				if autosave {
+					return ctx.FoundRedirect(web.QueryPath(ctx.URL("mail.message.edit", drafts.Mailbox, uid), again))
 				}
 				return ctx.NoticeRedirect(ctx.T("notice.draftsaved"), web.QueryPath(ctx.URL("mail.message.edit", drafts.Mailbox, uid), again))
 			}

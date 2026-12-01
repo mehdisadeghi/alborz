@@ -19,6 +19,23 @@ composeForm.addEventListener("submit", ev => {
 	sendProgress.style.display = 'flex';
 });
 
+// A draft in the making saves itself a minute after the reader wrote; the send is never touched.
+let draftDirty = false, draftBusy = false;
+composeForm.addEventListener("input", () => { draftDirty = true; });
+const autosaveDraft = () => {
+	if (!draftDirty || draftBusy || sendProgress.style.display === "flex") return;
+	draftBusy = true;
+	const fields = new FormData(composeForm);
+	fields.set("save_as_draft", "");
+	fields.set("autosave", "");
+	fetch(composeForm.action || location.href, { method: "POST", body: fields, credentials: "same-origin", keepalive: true })
+		.then(() => { draftDirty = false; })
+		.catch(() => {})
+		.finally(() => { draftBusy = false; });
+};
+setInterval(autosaveDraft, 60000);
+addEventListener("pagehide", autosaveDraft);
+
 saveButton.addEventListener("click", () => {
 	const info = sendProgress.querySelector(".info");
 	info.textContent = info.dataset.draft;

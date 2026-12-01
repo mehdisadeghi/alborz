@@ -47,8 +47,6 @@ type GlobalRenderData struct {
 
 	Notice *Notice
 
-	// Version names the build.
-	Version string
 	// Shell is the digest of what the head loads.
 	Shell string
 	// LockSeconds is the idle time before the session locks, zero without a passkey.
@@ -68,7 +66,6 @@ type GlobalRenderData struct {
 	LanguageChoices []locale.Choice
 	// Languages are the header's language menu: Auto, then each language in its own name.
 	Languages []FilterRow
-	Year      int
 	// Primary is the calendar the page counts in, Secondary the one glossed beside it, empty for none.
 	Primary   string
 	Secondary string
@@ -194,6 +191,32 @@ func (g *GlobalRenderData) ShortDate(t time.Time) string { return g.dates().Shor
 
 func (g *GlobalRenderData) ShortDay(t time.Time) string { return g.dates().ShortDay(t) }
 
+// ThisYear is the year the reader's calendar counts now, in their digits.
+func (g *GlobalRenderData) ThisYear() string {
+	y, _, _ := g.dates().Calendar().Date(time.Now())
+	return locale.Year(g.Lang, y)
+}
+
+// upstreamProject is alborz's own repository, where a page points when the operator named none.
+const upstreamProject = "https://github.com/mehdisadeghi/alborz"
+
+// ProjectLink is where alborz's source is: the URL the operator named, else the upstream repository.
+func (g *GlobalRenderData) ProjectLink() string {
+	if g.ProjectURL != "" {
+		return g.ProjectURL
+	}
+	return upstreamProject
+}
+
+// ProjectHost is that link's host and path, as a page prints one.
+func (g *GlobalRenderData) ProjectHost() string {
+	u, err := url.Parse(g.ProjectLink())
+	if err != nil {
+		return g.ProjectLink()
+	}
+	return strings.TrimSuffix(u.Host+u.Path, "/")
+}
+
 func (g *GlobalRenderData) FormatTime(t time.Time) string { return g.dates().Clock(t) }
 
 func (g *GlobalRenderData) InTimezone(t time.Time) time.Time { return g.dates().In(t) }
@@ -283,7 +306,7 @@ func NewBaseRenderData(ctx *Context) *BaseRenderData {
 		Asset: ctx.Server.AssetURL,
 	}
 
-	global.Version, global.Revision = alborz.Build()
+	_, global.Revision = alborz.Build()
 	_, global.Shell = ctx.Server.shell()
 	if s := ctx.lookupSession(); s != nil {
 		global.SessionID = s.ID
@@ -304,7 +327,6 @@ func NewBaseRenderData(ctx *Context) *BaseRenderData {
 	for _, c := range global.LanguageChoices {
 		global.Languages = append(global.Languages, FilterRow{Label: c.Name, Value: c.Code, Lang: c.Code, Current: c.Code == global.Language})
 	}
-	global.Year = time.Now().Year()
 	global.Primary, global.Secondary, global.Timezone = reader.Primary, reader.Secondary, reader.Loc
 	if ctx.Login != nil {
 		_, named := userZone(ctx)

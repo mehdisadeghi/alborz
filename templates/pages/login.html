@@ -32,7 +32,7 @@
     </form>
 
     <p class="colophon">
-      {{ with .GlobalData.ProjectURL }}<a href="{{.}}">{{$.GlobalData.Brand}}</a>{{ else }}{{.GlobalData.Brand}}{{ end }} · {{.GlobalData.Year}}{{ with .GlobalData.Version }} · {{ . }}{{ end }}
+      {{ with .GlobalData.ProjectURL }}<a href="{{.}}">{{$.GlobalData.Brand}}</a>{{ else }}{{.GlobalData.Brand}}{{ end }} · {{.GlobalData.ThisYear}}{{ with .GlobalData.Revision }} · {{ template "ltr" . }}{{ end }}
     </p>
   </section>
 {{ end }}

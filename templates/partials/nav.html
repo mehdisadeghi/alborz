@@ -78,6 +78,11 @@
     </dl>
     <dl class="keys-page"></dl>
   </dialog>
+  <dialog id="about" class="about" closedby="any" aria-label="{{$.T "nav.about"}}">
+    <p class="about-product">{{.GlobalData.Brand}}</p>
+    <p class="about-attribution"><span class="about-author"><a href="{{$.T "nav.blog"}}" rel="noreferrer" dir="auto">{{$.T "nav.author"}}</a></span> <span class="about-copyright">© {{.GlobalData.ThisYear}}</span></p>
+    <p class="about-project"><a href="{{.GlobalData.ProjectLink}}" rel="noreferrer">{{ template "ltr" .GlobalData.ProjectHost }}</a></p>
+  </dialog>
   {{ end }}
 </header>
 {{ if .GlobalData.LoggedIn }}
@@ -139,6 +144,7 @@
     <hr>
     <a class="button-link{{ if eq $page "settings" }} is-current{{ end }}" href="{{url "settings.profile"}}"{{ if eq $page "settings" }} aria-current="page"{{ end }}>{{$g.T "nav.settings"}}</a>
     <button type="button" class="keys-open" commandfor="keys-help" command="show-modal">{{$g.T "keys.title"}}</button>
+    <button type="button" commandfor="about" command="show-modal">{{$g.T "nav.about"}}</button>
     <a class="button-link" href="{{ localhref $g.GlobalData.TourStart }}">{{$g.T "tour.take"}}</a>
     <hr>
     {{ template "signout-all" $g }}

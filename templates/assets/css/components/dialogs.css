@@ -1,4 +1,5 @@
 .keys-help,
+.about,
 .form-dialog,
 .tour {
   max-width: min(32rem, calc(100vw - 2 * var(--space-4)));
@@ -11,6 +12,7 @@
 }
 
 .keys-help::backdrop,
+.about::backdrop,
 .form-dialog::backdrop {
   background: var(--scrim);
 }
@@ -30,6 +32,41 @@
 
 .form-dialog button {
   justify-self: start;
+}
+
+.about {
+  width: 20rem;
+  overflow-wrap: anywhere;
+}
+
+.about p {
+  margin: 0;
+  color: var(--fg-dim);
+  text-align: center;
+}
+
+.about p + p {
+  margin-block-start: var(--space-3);
+}
+
+.about .about-product {
+  color: var(--fg);
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+.about-author,
+.about-copyright {
+  display: inline-block;
+}
+
+.about-copyright {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.about-project {
+  font-size: var(--text-sm);
 }
 
 .keys-help dl {

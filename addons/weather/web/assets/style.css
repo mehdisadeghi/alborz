@@ -68,3 +68,214 @@ main.calendar .date h3:has(.day-annotations) .day-secondary {
     font-size: min(0.65rem, max(calc(80cqi - 29px), 1px));
   }
 }
+
+/* One settings card: the hours of today as a strip, the days as comparable rows. */
+.weather-forecast {
+  color: var(--fg);
+  font-size: var(--text-md);
+}
+
+.weather-forecast h3,
+.weather-hour-group h4 {
+  margin: 0 0 var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
+.weather-hourly {
+  margin-block-end: var(--space-3);
+}
+
+.weather-hour-scroll {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-gutter: stable;
+  padding-block: var(--space-2);
+  border-block: 1px solid var(--border-light);
+}
+
+.weather-hour-scroll:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.weather-hour-groups {
+  display: flex;
+  align-items: start;
+  gap: var(--space-4);
+  inline-size: max-content;
+  min-inline-size: 100%;
+}
+
+.weather-hour-group {
+  flex: none;
+}
+
+.weather-hour-group h4 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-block-end: var(--space-1);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.weather-hour-group h4 time {
+  font-weight: 400;
+}
+
+.weather-hours {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 3.75rem;
+  gap: var(--space-1);
+}
+
+.weather-hour {
+  display: grid;
+  grid-template-rows: 1rem 1.5rem 1.25rem 1rem;
+  align-items: center;
+  justify-items: center;
+  gap: var(--space-1);
+  min-block-size: 5.5rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.weather-hour-time {
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  line-height: 1;
+}
+
+.weather-hour-glyph {
+  font-size: var(--text-xl);
+  line-height: 1;
+}
+
+.weather-hour-temp {
+  font-size: var(--text-md);
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.weather-hour-rain {
+  color: var(--fg-muted);
+  font-size: var(--text-2xs);
+  line-height: 1;
+}
+
+.weather-days .list-item,
+.weather-unavailable .list-item {
+  padding-inline: 0;
+}
+
+.weather-days .list-item:last-child,
+.weather-unavailable .list-item {
+  border-block-end: 0;
+}
+
+/* These rows are facts, not actions. */
+.weather-forecast .list-item:hover {
+  background: transparent;
+}
+
+.weather-day-row {
+  display: grid;
+  grid-template-columns:
+    minmax(7rem, .8fr)
+    var(--space-8)
+    minmax(0, 1.4fr)
+    minmax(2.75rem, auto);
+  align-items: center;
+  column-gap: var(--space-3);
+}
+
+.weather-day-label {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.weather-day-label .list-summary {
+  font-weight: 650;
+}
+
+.weather-day-glyph {
+  font-size: var(--text-xl);
+  line-height: 1;
+  text-align: center;
+}
+
+.weather-day-content {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.weather-forecast .weather-day-content .list-summary,
+.weather-forecast .weather-day-content .list-detail,
+.weather-unavailable .list-summary {
+  min-width: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.weather-day-content .list-detail {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.weather-day-temps {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: end;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.weather-day-high {
+  font-size: var(--text-md);
+  font-weight: 650;
+}
+
+.weather-day-low {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+@media (width <= 600px) {
+  .weather-day-row {
+    grid-template-columns: minmax(0, 1fr) var(--space-6) minmax(2.75rem, auto);
+    column-gap: var(--space-2);
+  }
+
+  .weather-day-label {
+    grid-column: 1 / 3;
+    grid-row: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .weather-day-content {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .weather-day-glyph {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+  }
+
+  .weather-day-temps {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+}

@@ -150,11 +150,16 @@ type Hour struct {
 	Kelvin, WW, Cover, Wind, Precip float64
 }
 
-// At is the step of the hour in progress: the first not before now. A forecast all in the past has none.
-func (f Forecast) At(now time.Time) (Hour, bool) {
+// Hours are the steps from now on, at most count of them, the hour in progress first; a forecast all
+// in the past has none.
+func (f Forecast) Hours(now time.Time, count int) []Hour {
+	var out []Hour
 	for i, t := range f.Steps {
 		if t.Before(now) {
 			continue
+		}
+		if len(out) == count {
+			break
 		}
 		v := func(e string) float64 {
 			if vs, ok := f.values[e]; ok {
@@ -162,7 +167,15 @@ func (f Forecast) At(now time.Time) (Hour, bool) {
 			}
 			return math.NaN()
 		}
-		return Hour{At: t, Kelvin: v(elemKelvin), WW: v(elemWW), Cover: v(elemCover), Wind: v(elemWind), Precip: v(elemPrecip)}, true
+		out = append(out, Hour{At: t, Kelvin: v(elemKelvin), WW: v(elemWW), Cover: v(elemCover), Wind: v(elemWind), Precip: v(elemPrecip)})
+	}
+	return out
+}
+
+// At is the step of the hour in progress: the first not before now. A forecast all in the past has none.
+func (f Forecast) At(now time.Time) (Hour, bool) {
+	if hours := f.Hours(now, 1); len(hours) == 1 {
+		return hours[0], true
 	}
 	return Hour{}, false
 }

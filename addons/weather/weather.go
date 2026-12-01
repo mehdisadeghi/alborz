@@ -193,6 +193,32 @@ func (s *Service) Now(lat, lon float64, now time.Time) (Report, error) {
 	return Report{Station: st, Km: km, Hour: h, Condition: c, Day: daylight(h.At, f.Lat, f.Lon)}, nil
 }
 
+// Step is one hour of a forecast as a page lists it: the hour, what the sky does, and whether it is day.
+type Step struct {
+	Hour
+	Condition Condition
+	Day       bool
+}
+
+// Hours are the steps at the point from now on, at most count of them, each with its condition.
+func (s *Service) Hours(lat, lon float64, now time.Time, count int) ([]Step, error) {
+	st, _, err := s.Near(lat, lon)
+	if err != nil {
+		return nil, err
+	}
+	f, err := s.forecast(st.ID)
+	if err != nil {
+		return nil, err
+	}
+	hours := f.Hours(now, count)
+	out := make([]Step, len(hours))
+	for i, h := range hours {
+		c, _ := condition(h.WW, h.Cover)
+		out[i] = Step{Hour: h, Condition: c, Day: daylight(h.At, f.Lat, f.Lon)}
+	}
+	return out, nil
+}
+
 type nominatimPlace struct {
 	Lat         string `json:"lat"`
 	Lon         string `json:"lon"`

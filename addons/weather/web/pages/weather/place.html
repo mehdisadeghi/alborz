@@ -23,6 +23,83 @@
         <p class="hint">{{$.T "weather.source"}}</p>
       </form>
 
+      {{ with .Forecast }}
+      <section class="info-card weather-forecast" aria-labelledby="weather-forecast-title">
+        <h2 class="record-label" id="weather-forecast-title">{{$.T "weather.forecast"}}</h2>
+
+        {{ if .Message }}
+        <div class="list-items weather-unavailable">
+          <div class="list-item">
+            <div class="list-content">
+              <span class="list-summary">{{ .Message }}</span>
+            </div>
+          </div>
+        </div>
+        {{ else }}
+        <section class="weather-hourly" aria-labelledby="weather-hours-title">
+          <h3 id="weather-hours-title">{{$.T "weather.hours"}}</h3>
+          <div class="weather-hour-scroll"
+               role="region"
+               tabindex="0"
+               aria-label="{{$.T "weather.hours"}}">
+            <ol class="weather-hour-groups">
+              {{ range .HourGroups }}
+              <li class="weather-hour-group">
+                <h4>
+                  <span>{{ .Label }}</span>
+                  <time class="list-meta" datetime="{{ .At.Format "2006-01-02" }}">{{ $.GlobalData.ShortDate .At }}</time>
+                </h4>
+                <ol class="weather-hours">
+                  {{ range .Hours }}
+                  <li class="weather-hour" title="{{ .Title }}" aria-label="{{ .Title }}">
+                    <time class="weather-hour-time" datetime="{{ .At.Format "2006-01-02T15:04:05Z07:00" }}">{{ template "ltr" .Clock }}</time>
+                    <span class="weather-hour-glyph" aria-hidden="true">{{ if .Glyph }}{{ .Glyph }}{{ else }}&mdash;{{ end }}</span>
+                    <strong class="weather-hour-temp">{{ if .Temp }}{{ template "ltr" .Temp }}{{ else }}&mdash;{{ end }}</strong>
+                    <span class="weather-hour-rain">{{ if .Rain }}{{ template "ltr" .Rain }}{{ else }}&mdash;{{ end }}</span>
+                  </li>
+                  {{ end }}
+                </ol>
+              </li>
+              {{ end }}
+            </ol>
+          </div>
+        </section>
+
+        <section class="weather-daily" aria-labelledby="weather-days-title">
+          <h3 id="weather-days-title">{{$.T "weather.days"}}</h3>
+          <div class="list-items weather-days">
+            {{ range .Days }}
+            <div class="list-item weather-day-row" title="{{ .Title }}">
+              <div class="weather-day-label">
+                <span class="list-summary">{{ .Label }}</span>
+                <time class="list-meta" datetime="{{ .At.Format "2006-01-02" }}">{{ $.GlobalData.ShortDate .At }}</time>
+              </div>
+
+              <span class="weather-day-glyph" aria-hidden="true">{{ if .Glyph }}{{ .Glyph }}{{ else }}&mdash;{{ end }}</span>
+
+              <div class="list-content weather-day-content">
+                <span class="list-summary">{{ if .Condition }}{{ .Condition }}{{ else }}&mdash;{{ end }}</span>
+                <span class="list-detail">{{ if .Detail }}{{ .Detail }}{{ else }}&mdash;{{ end }}</span>
+              </div>
+
+              <span class="weather-day-temps">
+                <strong class="weather-day-high">
+                  <span class="visually-hidden">{{ $.T "weather.high" }} </span>
+                  {{ if .High }}{{ template "ltr" .High }}{{ else }}&mdash;{{ end }}
+                </strong>
+                <span class="weather-day-low">
+                  <span class="visually-hidden">{{ $.T "weather.low" }} </span>
+                  {{ if .Low }}{{ template "ltr" .Low }}{{ else }}&mdash;{{ end }}
+                </span>
+              </span>
+            </div>
+            {{ end }}
+          </div>
+        </section>
+        {{ end }}
+      </section>
+      {{ end }}
+
       <form method="get" action="{{url "weather.place"}}">
         {{ if .Places }}
         {{ template "field" (dict "label" ($.T "weather.find") "name" "query" "type" "search" "value" .Query "required" true "hint" ($.T "weather.searches") "example" .Places "link" .Policy "linklabel" ($.T "weather.policy")) }}
@@ -50,6 +127,12 @@
 {{ define "weather-choice" }}
             <div class="list-content">
               <span class="list-summary" dir="auto">{{.choice.Name}}</span>
-              <span class="list-detail">{{ if .choice.Far }}{{ .g.GlobalData.Tf "weather.far" .g.FarKm }}{{ else }}{{ .g.GlobalData.T "weather.station" }} {{ template "ltr" .choice.Station }} · {{ .g.GlobalData.Tf "weather.km" .choice.Km }}{{ end }}</span>
+              <span class="list-detail">
+                {{ with .choice.Detail }}
+                  {{ . }}
+                {{ else }}
+                  {{ if .choice.Far }}{{ .g.GlobalData.Tf "weather.far" .g.FarKm }}{{ else }}{{ .g.GlobalData.T "weather.station" }} {{ template "ltr" .choice.Station }} · {{ .g.GlobalData.Tf "weather.km" .choice.Km }}{{ end }}
+                {{ end }}
+              </span>
             </div>
 {{ end }}

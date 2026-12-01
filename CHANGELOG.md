@@ -17,6 +17,8 @@
   the keys of those collections only, not the account's key.
 - Contacts' birthdays, anniversaries and labelled dates appear as a read-only
   Birthdays calendar.
+- A collection can be copied to another place or account from its own page:
+  into an existing collection or a new one.
 
 ### Fixed
 

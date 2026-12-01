@@ -1,0 +1,29 @@
+{{ define "main-class" }} class="create-update"{{ end }}
+
+{{ define "main" }}
+      <form method="post">
+        <input type="hidden" name="next" value="{{.Next}}">
+        {{ template "section-crumb" (dict "g" $ "section" .BackLabel "home" .ListHref "chooses" true) }}
+        <h1>{{.Title}}</h1>
+        {{ template "hint" (dict "text" .Hint) }}
+
+        <div class="field">
+          <label for="to">{{$.T "common.saveto"}}</label>
+          <select name="to" id="to" required>
+            {{ range .Destinations }}
+            {{ $acct := .Account }}
+            {{ if gt (len $.Destinations) 1 }}<optgroup label="{{$acct}}">{{ end }}
+            {{ range .Collections }}
+            <option value="{{.Path}}"{{ if eq $.To .Path }} selected{{ end }}>{{.Name}}</option>
+            {{ end }}
+            {{ if gt (len $.Destinations) 1 }}</optgroup>{{ end }}
+            {{ end }}
+          </select>
+        </div>
+
+        {{ template "field" (dict "label" ($.T "common.name") "name" "name" "value" .Name "dir" "auto" "hint" ($.T "collection.copynewonly")) }}
+        {{ template "field" (dict "label" ($.T "common.color") "name" "color" "type" "color" "value" .Color "hint" ($.T "collection.copynewonly")) }}
+
+        {{ template "form-actions" (dict "save" ($.T "collection.copydo") "cancel" (or .GlobalData.Back .ListHref) "cancelLabel" ($.T "common.cancel")) }}
+      </form>
+{{ end }}

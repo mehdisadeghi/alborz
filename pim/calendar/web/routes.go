@@ -124,6 +124,7 @@ func registerRoutes(p *plugin, g *web.Group) {
 		method("journal.exportall", "/journal/export-all", page.HandleExportAll("calendar.journal", "journals.zip"))
 	}
 	Page("collection", "/calendars/{path}", p.datesOr(page.Handle(p.DAV)))
+	Page("collection.copy", "/calendars/{path}/copy", page.HandleCopy(p.DAV))
 	POST("collection.delete", "/calendars/{path}/delete", page.HandleDelete(p.DAV))
 	upload("collection.import", "/calendars/{path}/import", pimweb.ImportBodySize, page.HandleImport, page.HandleImportTooLarge)
 	download("collection.export", "/calendars/{path}/export", page.HandleExport)

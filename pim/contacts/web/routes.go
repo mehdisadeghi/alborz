@@ -37,6 +37,7 @@ func registerRoutes(p *plugin, g *web.Group) {
 	GET("import", "/contacts/import", contactsImport)
 	upload("import", "/contacts/import", pimweb.ImportBodySize, contactsImport, contactsOver)
 	Page("book", "/address-books/{path}", page.Handle(p.DAV))
+	Page("book.copy", "/address-books/{path}/copy", page.HandleCopy(p.DAV))
 	POST("book.delete", "/address-books/{path}/delete", page.HandleDelete(p.DAV))
 	upload("book.import", "/address-books/{path}/import", pimweb.ImportBodySize, page.HandleImport, page.HandleImportTooLarge)
 	download("book.export", "/address-books/{path}/export", page.HandleExport)

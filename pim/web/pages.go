@@ -256,6 +256,213 @@ func (pg Page) HandleCreate(p *dav.Provider, form func(*web.Context) (CreateForm
 	}
 }
 
+// CopyRenderData renders collection-copy.html: where a copy of a collection goes, and what it is called.
+type CopyRenderData struct {
+	web.PageData[Rail]
+	Title, BackLabel, ListHref, Hint string
+	// Destinations are the form's choices, grouped by account; each collection's Path is the form value.
+	Destinations []dav.Group
+	// To is the choice the form opens on; Name and Colour the new collection is made with.
+	To, Name, Color string
+	Next            string
+}
+
+// HandleCopy copies the collection to a destination the form names: an existing collection of
+// the kinds it holds, or a new one, named and coloured by the form, on any place an account has.
+// The source stays as it was; the notice after a whole copy offers its page, where deleting it stays
+// the reader's own step.
+func (pg Page) HandleCopy(p *dav.Provider) func(*web.Context) error {
+	return func(ctx *web.Context) error {
+		collPath := pg.collectionPath(ctx)
+		info, err := pg.Lookup(ctx, collPath)
+		if err != nil {
+			return err
+		}
+		source := ctx.Login
+		back := pg.pageOf(ctx, collPath)
+		rail, err := pg.Rail(ctx, ctx.Path(pg.section(ctx, info.Components).List))
+		if err != nil {
+			return err
+		}
+		// A destination takes every kind the source holds, or the copy's objects find no home there.
+		holds := func(c dav.Collection) bool {
+			for _, comp := range info.Components {
+				if !slices.Contains(c.Components, comp) {
+					return false
+				}
+			}
+			return true
+		}
+		data := &CopyRenderData{
+			PageData:  *web.NewPageData(ctx, ctx.T("collection.copytitle"), rail),
+			Title:     ctx.T("collection.copytitle"),
+			BackLabel: ctx.T(pg.section(ctx, info.Components).Label),
+			ListHref:  ctx.Path(pg.section(ctx, info.Components).List),
+			Hint:      ctx.T("collection.copyhint"),
+			Name:      info.Name,
+			Color:     info.Color,
+			Next:      ctx.NextOr(""),
+		}
+		if data.Color == "" {
+			data.Color = dav.DefaultColor
+		}
+		// The choices: every writable collection of the kinds, then a new one on each place.
+		places := Places(ctx, p)
+		for _, login := range ctx.Logins() {
+			group := dav.Group{Account: login.Username()}
+			for _, item := range rail.Items {
+				acct := item.Account
+				if acct == "" {
+					// The rail names the reader's own account by none.
+					acct = source.Username()
+				}
+				if acct != login.Username() {
+					continue
+				}
+				if !item.Writable || !holds(item) || item.Path == info.Path {
+					continue
+				}
+				group.Collections = append(group.Collections, dav.Collection{Path: login.Username() + "|" + item.Path, Name: item.Name})
+			}
+			for _, place := range places {
+				if place.Account != login.Username() {
+					continue
+				}
+				for _, at := range place.Collections {
+					group.Collections = append(group.Collections, dav.Collection{Path: newPrefix + login.Username() + "|" + at.Path, Name: fmt.Sprintf(ctx.T("import.newon"), at.Name)})
+				}
+			}
+			if len(group.Collections) > 0 {
+				data.Destinations = append(data.Destinations, group)
+			}
+		}
+		// The form opens on the reader's own account, on its first choice.
+		for _, group := range data.Destinations {
+			if group.Account == source.Username() && len(group.Collections) > 0 {
+				data.To = group.Collections[0].Path
+				break
+			}
+		}
+		if data.To == "" && len(data.Destinations) > 0 {
+			data.To = data.Destinations[0].Collections[0].Path
+		}
+		page := func(status int, refusal string) error {
+			data.Refused(refusal)
+			return ctx.Render(status, "pim/collection-copy", data)
+		}
+		if ctx.Request().Method != http.MethodPost {
+			return page(http.StatusOK, "")
+		}
+		data.To = ctx.FormValue("to")
+		data.Name = strings.TrimSpace(ctx.FormValue("name"))
+		data.Color = ctx.FormValue("color")
+		// The form's answer is read before the source is buffered, so a bad form costs no export.
+		place, isNew := strings.CutPrefix(data.To, newPrefix)
+		acct, at, ok := strings.Cut(place, "|")
+		dest := ctx.LoginFor(acct)
+		if data.To == "" || !ok || dest == nil {
+			return page(http.StatusUnprocessableEntity, ctx.T("form.destinationneeded"))
+		}
+		if isNew {
+			if data.Name == "" {
+				return page(http.StatusUnprocessableEntity, ctx.T("form.nameneeded"))
+			}
+			if at == dav.SourceHere && !dav.ValidLocalCollectionName(data.Name) {
+				return page(http.StatusUnprocessableEntity, ctx.T("form.localcollectionname"))
+			}
+			if data.Color == "" {
+				data.Color = dav.DefaultColor
+			}
+		}
+		// The copy is read as the source's reader and written as the destination's, as an import is.
+		raw, exportErr := pg.Export(ctx, collPath, time.Time{}, time.Time{})
+		var left *pim.LeftOutError
+		if errors.As(exportErr, &left) {
+			// What was left out is told with the copy's own notice, not replaced by it.
+			ctx.Logger().Printf("export: %v", left)
+		} else if exportErr != nil && !errors.Is(exportErr, pim.ErrNothingToExport) {
+			return ctx.NotifyRedirect(Refused(ctx, exportErr), back)
+		}
+		// An empty source, whichever kind says it of nothing, is no copy and no failed save;
+		// a source whose every object failed to read says that, not the empty warning.
+		if len(raw) == 0 {
+			text := ctx.T("export.empty")
+			if left != nil {
+				text = ctx.Tf("export.leftout", left.Left, left.Err)
+			}
+			return ctx.NotifyRedirect(web.Notice{Kind: web.NoticeWarning, Text: text}, back)
+		}
+		// A copy is an import by another door, and no import reads past the limit.
+		if len(raw) > pim.MaxImportSize {
+			return ctx.NotifyRedirect(web.Notice{Kind: web.NoticeFailed, Text: importTooLarge(ctx)}, back)
+		}
+		var destPath, destName, destAccount string
+		if isNew {
+			path, err := p.Create(ctx.Request().Context(), dest, data.Name, data.Color, at, info.Components)
+			if err != nil {
+				message := err.Error()
+				if errors.Is(err, dav.ErrNameTaken) {
+					message = ctx.Tf("form.nametaken", data.Name)
+				} else if errors.Is(err, dav.ErrPlaceDown) {
+					message = placeDown(ctx, err)
+				}
+				return page(http.StatusUnprocessableEntity, message)
+			}
+			destPath = path
+			destName = data.Name
+			if err := pg.Show(ctx.Request().Context(), dest, path); err != nil {
+				return ctx.NotifyRedirect(Refused(ctx, err), back)
+			}
+		} else {
+			colls, err := p.Collections(ctx.Request().Context(), dest)
+			if err != nil {
+				return ctx.NotifyRedirect(Refused(ctx, err), back)
+			}
+			coll := dav.At(colls, at)
+			// The guard compares paths, so it also refuses another account's identically-named
+			// collection. A shared collection's alias spelling (store.PathOf's "~owner") is another
+			// path for one physical collection and so slips past: copying through it rewrites the
+			// same objects under the same UIDs and changes nothing.
+			if coll == nil || !coll.Writable || !holds(*coll) || at == info.Path {
+				return page(http.StatusUnprocessableEntity, ctx.T("form.destinationneeded"))
+			}
+			destPath, destName = at, coll.Name
+		}
+		destAccount = dest.Username()
+		// The copy's page in the destination's account, left unnamed when it is the reader's own.
+		object := ctx.Path(pg.Collection, destPath)
+		if destAccount != source.Username() {
+			object = web.AccountURL(object, destAccount)
+		}
+		// The hooks read the account off the context, so the destination's becomes the context's.
+		ctx.Login = dest
+		n, err := pg.Import(ctx, destPath, raw)
+		pg.Forget(destAccount)
+		if pim.ImportAnswered(err) {
+			// What was written before a refusal stays written, and the source is still there.
+			return ctx.NotifyRedirect(ImportRefused(ctx, err), object)
+		} else if err != nil {
+			return err
+		}
+		// The copy lands on its own page, named and counted; the source's page is one step away.
+		g := web.GlobalRenderData{Lang: ctx.PageLanguage()}
+		kind, key := web.NoticeDone, "notice.collectioncopied"
+		args, marked := []any{g.Num(n), destName}, []any{g.Num(n), web.NoticeLink(destName, object)}
+		if left != nil {
+			kind, key = web.NoticeWarning, "notice.collectioncopiedleft"
+			args = append(args, left.Left, left.Err)
+			marked = append(marked, left.Left, template.HTMLEscapeString(left.Err.Error()))
+		}
+		ctx.Notify(web.Notice{
+			Kind:    kind,
+			Text:    ctx.Tf(key, args...),
+			Markup:  template.HTML(ctx.Tf(key, marked...)),
+			Actions: []*web.NoticeAction{{Label: ctx.T("collection.deleteafter"), Path: back}},
+		})
+		return ctx.FoundRedirect(object)
+	}
+}
+
 // Section is one of a kind's lists: a calendar's events, its tasks or its journal, or the contacts.
 type Section struct {
 	// For names the section on a link to a collection's page; the kind's first has none.

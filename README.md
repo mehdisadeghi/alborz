@@ -46,6 +46,7 @@ anything a server cannot store.
 - mbox and .eml import and export
 - Drag-and-drop mail import
 - Calendar and address book archive import/export
+- Copy a calendar or address book to another place or one of the signed-in accounts
 - Multiple mail domains per instance
 - No-JavaScript baseline
 

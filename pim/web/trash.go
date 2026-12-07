@@ -83,11 +83,13 @@ func RegisterTrash(g *web.Group, st *store.Store, s TrashSection) {
 		return ctx.Render(http.StatusOK, "pim/trash", data)
 	})
 	g.POST(s.Name+".restore", s.Path+"/restore", func(ctx *web.Context) error {
-		owner := ctx.FormValue("account")
-		if ctx.LoginFor(owner) == nil {
+		// The entry is written back as its owner, who the form names: the session's first login is not
+		// the one the page is in, and cannot write in a collection it does not own.
+		login := ctx.LoginFor(ctx.FormValue("account"))
+		if login == nil {
 			return alborz.NotFound("notfound.trash")
 		}
-		_, err := st.RestoreFromTrash(owner, ctx.FormValue("id"), ctx.Login.Username(), time.Now().UTC())
+		_, err := st.RestoreFromTrash(login.Username(), ctx.FormValue("id"), login.Username(), time.Now().UTC())
 		switch {
 		case errors.Is(err, store.ErrNoCollection):
 			return ctx.SaveRedirect(errors.New(ctx.T("pim.trash.held")), ctx.T("notice.restored"), back(ctx))

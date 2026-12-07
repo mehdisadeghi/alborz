@@ -213,6 +213,76 @@ func TestAFormOpensOnTheListCollection(t *testing.T) {
 	}
 }
 
+// A deleted object of an account the page is in, which is not the session's first, is written back as
+// its owner: the first login cannot write in a collection it does not own.
+func TestRestoringInAnotherAccountPutsTheObjectBack(t *testing.T) {
+	a := Alborz(t)
+	c := a.Client()
+	c.SignIn(t, User)
+	c.SignIn(t, User2)
+	book := BooksOf(User2) + "friends/"
+	if resp := c.Post(t, "contacts.books.create", url.Values{"place": {User2 + "|here"}, "name": {"Friends"}}); resp.StatusCode != http.StatusFound {
+		t.Fatalf("making the address book answered %s", resp.Status)
+	}
+	vcard := "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:ada\r\nFN:Ada Lovelace\r\nEND:VCARD\r\n"
+	if resp := a.DAVAs(t, User2, http.MethodPut, book+"ada.vcf", "text/vcard", vcard); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("writing the contact answered %s", resp.Status)
+	}
+	if resp := a.DAVAs(t, User2, http.MethodDelete, book+"ada.vcf", "", ""); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("deleting the contact answered %s", resp.Status)
+	}
+	trash := a.Path("contacts.trash", url.Values{"account": {User2}})
+	page := c.Follow(t, trash)
+	id := Between(page, `name="id" value="`, `"`)
+	if id == "" {
+		t.Fatalf("the second account's deleted contact is not on its trash page:\n%s", page)
+	}
+	resp := c.Post(t, "contacts.trash.restore", url.Values{"id": {id}, "account": {User2}, "next": {trash}})
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("restoring answered %s", resp.Status)
+	}
+	if at := resp.Header.Get("Location"); at != trash {
+		t.Errorf("restoring lands on %s, want the trash page in the account it is in", at)
+	}
+	if page := c.Follow(t, resp.Header.Get("Location")); !Says(t, page, "pim.trash.none") {
+		t.Errorf("the restored contact is still on the trash page: %q", NoticeBar(page))
+	}
+	if resp := a.DAVAs(t, User2, http.MethodGet, book+"ada.vcf", "", ""); resp.StatusCode != http.StatusOK {
+		t.Errorf("the restored contact answers %s", resp.Status)
+	}
+}
+
+// A deleted collection of an account the page is in comes back with its objects, written as its owner.
+func TestRestoringABookInAnotherAccountPutsItsContactsBack(t *testing.T) {
+	a := Alborz(t)
+	c := a.Client()
+	c.SignIn(t, User)
+	c.SignIn(t, User2)
+	book := BooksOf(User2) + "friends/"
+	if resp := c.Post(t, "contacts.books.create", url.Values{"place": {User2 + "|here"}, "name": {"Friends"}}); resp.StatusCode != http.StatusFound {
+		t.Fatalf("making the address book answered %s", resp.Status)
+	}
+	vcard := "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:ada\r\nFN:Ada Lovelace\r\nEND:VCARD\r\n"
+	if resp := a.DAVAs(t, User2, http.MethodPut, book+"ada.vcf", "text/vcard", vcard); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("writing the contact answered %s", resp.Status)
+	}
+	if resp := a.DAVAs(t, User2, http.MethodDelete, book, "", ""); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("deleting the address book answered %s", resp.Status)
+	}
+	trash := a.Path("contacts.trash", url.Values{"account": {User2}})
+	page := c.Follow(t, trash)
+	id := Between(page, `name="id" value="`, `"`)
+	if id == "" {
+		t.Fatalf("the second account's deleted address book is not on its trash page:\n%s", page)
+	}
+	if resp := c.Post(t, "contacts.trash.restore", url.Values{"id": {id}, "account": {User2}, "next": {trash}}); resp.StatusCode != http.StatusFound {
+		t.Fatalf("restoring answered %s", resp.Status)
+	}
+	if resp := a.DAVAs(t, User2, http.MethodGet, book+"ada.vcf", "", ""); resp.StatusCode != http.StatusOK {
+		t.Errorf("the restored contact answers %s", resp.Status)
+	}
+}
+
 // One marked row at a time: an open group leaves the account heading unmarked.
 func TestAGroupMarksOnlyItsRow(t *testing.T) {
 	a := Alborz(t)

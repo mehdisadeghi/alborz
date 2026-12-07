@@ -109,6 +109,10 @@
 - After a password change the old password no longer opens alborz's own
   calendar and contacts server; it did for up to five minutes.
 - The contact page shows a birthday on its day in every time zone.
+- Restoring a deleted object from the trash of an account the page is in,
+  which is not the session's first, writes it back as that account; the
+  first login cannot write in a collection it does not own, and the restore
+  answered that it was not saved.
 
 ## [0.20.0] - 2026-10-31
 

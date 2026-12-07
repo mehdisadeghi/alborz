@@ -52,15 +52,31 @@ func (c *Client) CreateBook(t *testing.T, name string) string {
 // DAV sends a DAV request as User, as a phone would.
 func (a *App) DAV(t *testing.T, method, path string, header map[string]string, body string) *Response {
 	t.Helper()
-	req, err := http.NewRequest(method, a.URL+path, strings.NewReader(body))
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.SetBasicAuth(User, Password)
+	req := a.davRequest(t, User, method, path, body)
 	for k, v := range header {
 		req.Header.Set(k, v)
 	}
 	return a.Client().Do(t, req)
+}
+
+// DAVAs sends a DAV request as the named account, which is signed in.
+func (a *App) DAVAs(t *testing.T, user, method, path, contentType, body string) *Response {
+	t.Helper()
+	req := a.davRequest(t, user, method, path, body)
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	return a.Client().Do(t, req)
+}
+
+func (a *App) davRequest(t *testing.T, user, method, path, body string) *http.Request {
+	t.Helper()
+	req, err := http.NewRequest(method, a.URL+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.SetBasicAuth(user, Password)
+	return req
 }
 
 // Put writes an object over DAV, which must make it.

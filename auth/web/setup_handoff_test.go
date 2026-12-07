@@ -104,6 +104,14 @@ func TestSetupRedirectsToLogin(t *testing.T) {
 			if action == "discover" {
 				posted.Set("username", form.Get("username"))
 			} else {
+				if partial && action == "finish" {
+					// The second domain sits on another server, so setup keeps domain mode.
+					imap2, smtp2 := setupTLSProxy(t, secure, IMAP(t).Addr), setupTLSProxy(t, secure, SMTP(t).Addr)
+					form.Set("imap-host", hostOnly(imap2))
+					form.Set("imap-port", portOnly(imap2))
+					form.Set("smtp-host", hostOnly(smtp2))
+					form.Set("smtp-port", portOnly(smtp2))
+				}
 				form.Set("action", action)
 				posted = form
 			}
@@ -123,6 +131,23 @@ func TestSetupRedirectsToLogin(t *testing.T) {
 			case "add":
 				if resp.StatusCode != http.StatusOK || len(a.Server.Domains()) != 0 {
 					t.Fatalf("adding another domain did not keep the first domain pending: %s", resp.Status)
+				}
+				// The next-address step offers discovery alone, without the site fields.
+				if strings.Count(resp.Text, `name="action"`) != 1 || !strings.Contains(resp.Text, `value="discover"`) {
+					t.Fatalf("the next-address step does not offer discovery alone: %s", resp.Text)
+				}
+				for _, hidden := range []string{`name="public-url"`, `name="public-url-prefill"`, `name="trust-proxy"`, `name="trusted-proxy"`} {
+					if strings.Contains(resp.Text, hidden) {
+						t.Fatalf("the next-address step exposes the site field %s", hidden)
+					}
+				}
+				// Discovery returns to the review step, with both actions and the site fields.
+				resp = c.Post(t, "auth.setup", url.Values{"action": {"discover"}, "setup-code": {a.Server.SetupCode()}, "username": {User2}})
+				if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusUnprocessableEntity {
+					t.Fatalf("discovery after adding another domain answered %s", resp.Status)
+				}
+				if !strings.Contains(resp.Text, `name="public-url"`) || !strings.Contains(resp.Text, `value="finish"`) || !strings.Contains(resp.Text, `value="add"`) {
+					t.Fatalf("discovery did not return to the review step: %s", resp.Text)
 				}
 				a.Client().Get(t, "auth.setup")
 				if len(a.Server.SetupDomains(a.Server.SetupCode())) != 1 {
@@ -158,6 +183,50 @@ func TestSetupRedirectsToLogin(t *testing.T) {
 		c.SignIn(t, User)
 		if resp := c.Get(t, "settings.profile"); resp.StatusCode != http.StatusOK {
 			t.Fatalf("configured provider cannot sign in normally: %s", resp.Status)
+		}
+	}
+}
+
+func hostOnly(addr string) string { host, _, _ := net.SplitHostPort(addr); return host }
+
+func portOnly(addr string) string { _, port, _ := net.SplitHostPort(addr); return port }
+
+// Setup saves one provider when every account the operator staged sits on the
+// same server, and that provider then signs in a username with no domain.
+func TestSetupSavesOneProviderAndSignsInWithoutADomain(t *testing.T) {
+	secure := setupTrust(t)
+	if secure == nil {
+		return
+	}
+	path := filepath.Join(t.TempDir(), "config.toml")
+	fs := flag.NewFlagSet("alborz", flag.ContinueOnError)
+	fs.String("config", path, "")
+	cfg, err := config.Load(fs, func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := Alborz(t, Unconfigured(), SaveSetup(cfg.SaveSetup))
+	form := setupTLSForm(t, secure)
+	form.Set("setup-code", a.Server.SetupCode())
+	if resp := a.Client().Post(t, "auth.setup", form); resp.StatusCode != http.StatusFound {
+		t.Fatalf("setup answered %s: %s", resp.Status, NoticeBar(resp.Text))
+	}
+	var saved struct {
+		Provider struct{ IMAP, SMTP string } `toml:"provider"`
+	}
+	if _, err := toml.DecodeFile(path, &saved); err != nil {
+		t.Fatal(err)
+	}
+	imap := "imaps://" + form.Get("imap-host") + ":" + form.Get("imap-port")
+	smtp := "smtps://" + form.Get("smtp-host") + ":" + form.Get("smtp-port")
+	if saved.Provider.IMAP != imap || saved.Provider.SMTP != smtp {
+		t.Fatalf("saved provider %v, want %s and %s", saved.Provider, imap, smtp)
+	}
+	for _, user := range []string{ProviderUser, User} {
+		c := a.Client()
+		c.SignIn(t, user)
+		if resp := c.Get(t, "settings.profile"); resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s cannot sign in to the provider: %s", user, resp.Status)
 		}
 	}
 }

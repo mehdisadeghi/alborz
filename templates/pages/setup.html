@@ -65,7 +65,7 @@
       {{ end }}
 
       {{/* The site fields belong to the review step only; public-url-prefill marks it. */}}
-      {{ if or .ShowServers .Domains }}
+      {{ if and (or .ShowServers .Domains) (not .AddAnother) }}
       {{ template "hidden-field" (dict "name" "public-url-prefill" "value" .PublicPrefill) }}
       {{ if .PublicFixed }}
       {{ template "field" (dict "class" "action-group" "label" ($.T "setup.publicurl") "name" "public-url" "value" .PublicURL "dir" "ltr" "readonly" true "hint" ($.T "setup.configured")) }}
@@ -92,6 +92,10 @@
       </div>
       <div class="action-group">
         <button type="submit" name="action" value="add">{{$.T "setup.adddomain"}}</button>
+      </div>
+      {{ else if .AddAnother }}
+      <div class="action-group">
+        <button type="submit" name="action" value="discover" class="button-primary">{{$.T "setup.discover"}}</button>
       </div>
       {{ else }}
       {{ if .Domains }}

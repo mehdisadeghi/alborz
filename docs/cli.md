@@ -32,6 +32,11 @@ Alternatively, one or more upstream server URLs can be specified:
 
     alborz imaps://mail.example.org:993 smtps://mail.example.org:465
 
+Such URLs configure one provider: any login is accepted and the username is
+passed to it as typed, so a username without a domain signs in too. The two
+forms may be combined — a domain's logins go to that domain's own servers,
+and every other address goes to the provider.
+
 The following URL schemes are supported:
 
 * `imaps` (IMAP with TLS), `imap` (IMAP with STARTTLS), `imap+insecure`

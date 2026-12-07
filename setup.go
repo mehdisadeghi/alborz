@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/mail"
 	"net/netip"
@@ -44,6 +45,13 @@ func (p SetupProvider) Services() DomainConfig {
 		}
 	}
 	return services
+}
+
+// SetupConfig is what finishing setup saves: a table per domain, or, when setup
+// staged one domain, one provider for every address.
+type SetupConfig struct {
+	Domains  map[string]DomainConfig
+	Provider DomainConfig
 }
 
 // SetupSite is where readers reach alborz and the proxies in front, saved beside the domains; empty is unset.
@@ -225,8 +233,10 @@ func (s *Server) SetupDomains(code string) []string {
 	return domains
 }
 
-// FinishSetup saves all checked domains and site together; a failed save leaves setup open.
-// The site takes effect at the next start.
+// FinishSetup saves all staged accounts and site together; a failed save leaves setup open.
+// A single staged domain becomes one provider, so a username without a domain still
+// reaches it; more than one domain is saved as a table each. The site takes effect at
+// the next start.
 func (s *Server) FinishSetup(code string, site SetupSite) error {
 	s.setupMu.Lock()
 	defer s.setupMu.Unlock()
@@ -242,38 +252,34 @@ func (s *Server) FinishSetup(code string, site SetupSite) error {
 			return err
 		}
 	}
-	config := make(map[string]DomainConfig, len(s.setupProviders))
-	for domain, p := range s.setupProviders {
-		config[domain] = p.Services()
-	}
 	if s.Options.SaveSetup == nil {
 		return &SetupError{"storage", errors.New("no configuration file is available")}
 	}
-	if err := s.Options.SaveSetup(config, site); err != nil {
-		return &SetupError{"storage", err}
+	one := len(s.setupProviders) == 1
+	if one {
+		var p SetupProvider
+		for _, p = range s.setupProviders {
+		}
+		if err := s.Options.SaveSetup(SetupConfig{Provider: p.Services()}, site); err != nil {
+			return &SetupError{"storage", err}
+		}
+	} else {
+		config := make(map[string]DomainConfig, len(s.setupProviders))
+		for domain, p := range s.setupProviders {
+			config[domain] = p.Services()
+		}
+		if err := s.Options.SaveSetup(SetupConfig{Domains: config}, site); err != nil {
+			return &SetupError{"storage", err}
+		}
 	}
 	domains := make(map[string]*domainUpstreams, len(s.setupProviders))
-	for domain, p := range s.setupProviders {
-		imap, _ := url.Parse(p.IMAP)
-		smtp, _ := url.Parse(p.SMTP)
-		d, _ := parseDomainConfig(domain, p.Services())
-		d.imap.host, d.imap.tls = imap.Host, imap.Scheme == "imaps"
-		d.smtp.host, d.smtp.tls = smtp.Host, smtp.Scheme == "smtps"
-		var sieveURL *url.URL
-		if p.Sieve == "" {
-			var err error
-			sieveURL, _, err = discoverSieve(domain)
-			if err != nil {
-				s.log.Printf("Domain %q: failed to discover ManageSieve server: %v", domain, err)
-			}
-		} else {
-			sieveURL, _ = serviceURL("sieve", p.Sieve)
+	if one {
+		first := slices.Sorted(maps.Keys(s.setupProviders))[0]
+		domains[""] = s.setupUpstreams("", s.setupProviders[first], s.setupProviders[first].Services())
+	} else {
+		for domain, p := range s.setupProviders {
+			domains[domain] = s.setupUpstreams(domain, p, p.Services())
 		}
-		if sieveURL != nil {
-			d.sieve.host = hostWithDefaultPort(sieveURL.Host, false, "4190", "4190")
-			d.sieve.insecure = sieveURL.Scheme == "sieve+insecure"
-		}
-		domains[domain] = d
 	}
 	s.domainsMu.Lock()
 	s.domains = domains
@@ -283,6 +289,32 @@ func (s *Server) FinishSetup(code string, site SetupSite) error {
 	}
 	s.setupCode, s.setupProviders = "", nil
 	return nil
+}
+
+// setupUpstreams builds the live upstreams a staged provider verified: its mail
+// hosts and sieve, with SRV discovery keyed on domain where the provider left it
+// unset.
+func (s *Server) setupUpstreams(domain string, p SetupProvider, services DomainConfig) *domainUpstreams {
+	imap, _ := url.Parse(p.IMAP)
+	smtp, _ := url.Parse(p.SMTP)
+	d, _ := parseDomainConfig(domain, services)
+	d.imap.host, d.imap.tls = imap.Host, imap.Scheme == "imaps"
+	d.smtp.host, d.smtp.tls = smtp.Host, smtp.Scheme == "smtps"
+	var sieveURL *url.URL
+	if p.Sieve == "" {
+		var err error
+		sieveURL, _, err = discoverSieve(domain)
+		if err != nil {
+			s.log.Printf("Domain %q: failed to discover ManageSieve server: %v", domain, err)
+		}
+	} else {
+		sieveURL, _ = serviceURL("sieve", p.Sieve)
+	}
+	if sieveURL != nil {
+		d.sieve.host = hostWithDefaultPort(sieveURL.Host, false, "4190", "4190")
+		d.sieve.insecure = sieveURL.Scheme == "sieve+insecure"
+	}
+	return d
 }
 
 // DiscoverSetup reuses mail SRV discovery after checking the operator's setup code.

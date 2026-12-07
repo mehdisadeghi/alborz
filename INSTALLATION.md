@@ -50,9 +50,11 @@ An unconfigured instance prints a local setup address and a one-time setup
 code. Open `/setup`, enter the code and an email address, and review the
 discovered IMAP and SMTP servers (or enter them manually, along with optional
 DAV and Sieve URLs). “Add another domain” verifies TLS connections and queues
-the domain while you add another; “Finish setup” writes all domains to the
+the domain while you add another; “Finish setup” writes the servers to the
 configuration file and opens sign-in without asking for a mail password.
-Reopening `/setup` before finishing discards unsaved domains.
+A single queued domain is saved as one provider, so a username without a
+domain signs in too; each further domain is saved on its own. Reopening
+`/setup` before finishing discards unsaved domains.
 Before finishing, setup also asks for the public address, saved as
 `public-url`, and, behind a proxy on the same machine, offers `trusted-proxy`;
 restart alborz to apply them.
@@ -128,8 +130,10 @@ Domains may live on unrelated providers. Features follow the domain:
 without a sieve server Filters is empty, and without DAV servers
 calendars and contacts are kept in alborz. Accounts across domains can be signed in
 side by side and switched from the account menu. Plain URL arguments
-without a domain keep the upstream behavior instead: one provider,
-any login accepted; the two forms cannot be mixed.
+without a domain configure one provider instead: any login is accepted and
+the username is passed to it as typed. The two forms may be combined — a
+domain's logins go to that domain's own servers, and every other address,
+including a username without a domain, goes to the provider.
 
 ## Passwords
 

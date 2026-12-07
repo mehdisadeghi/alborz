@@ -21,6 +21,12 @@ Deployment configuration must remain editable independently of application data.
    completion, save their server settings together, then redirect
    to login. It MUST NOT request a mail password or create an authenticated login.
    After completion, domain changes MUST use configuration, environment or CLI.
+   When setup staged one domain, it MUST save it as one provider
+   (`[provider]`), which serves every address and receives the
+   username as typed; with more than one staged domain it saves a table
+   each (`[domains."…"]`). A provider table MAY be combined with domain
+   tables at start: a domain's logins go to its own servers, every other
+   address to the provider.
 4. Configuration writes MUST preserve comments and refuse concurrent edits.
 5. The fields of rules 6–8 MUST appear only on the review step, the one
    offering to finish setup, and MUST work without JavaScript.
@@ -44,6 +50,8 @@ Deployment configuration must remain editable independently of application data.
   to recover encrypted data.
 - Environment-only deployments need no configuration writes.
 - Optional DAV/Sieve endpoints can be entered during setup.
+- A provider names no domain, so its servers MUST be given explicitly: SRV
+  discovery is keyed on the mail domain and has nothing to look up for it.
 - Until the restart after setup, links use each request's own origin and a
   local proxy's forwarded headers are ignored.
 

@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net"
@@ -34,7 +35,7 @@ func newSetupServer(t *testing.T, options Options) *Server {
 		options.DataDir = t.TempDir()
 	}
 	if options.SaveSetup == nil {
-		options.SaveSetup = func(map[string]DomainConfig, SetupSite) error { return nil }
+		options.SaveSetup = func(SetupConfig, SetupSite) error { return nil }
 	}
 	s, err := New(log.New(io.Discard, "", 0), options)
 	if err != nil {
@@ -49,17 +50,19 @@ func setupTestProvider(domain string) SetupProvider {
 }
 
 func TestSetupFinishPersistsDomainsAndClosesSetup(t *testing.T) {
-	var saved map[string]DomainConfig
-	s := newSetupServer(t, Options{SaveSetup: func(domains map[string]DomainConfig, _ SetupSite) error { saved = domains; return nil }})
+	var saved SetupConfig
+	s := newSetupServer(t, Options{SaveSetup: func(cfg SetupConfig, _ SetupSite) error { saved = cfg; return nil }})
 	code := s.SetupCode()
 	p := setupTestProvider("example.org")
 	other := setupTestProvider("other.example")
+	// Different ports keep the two domains on different servers, so setup keeps domain mode.
+	other.IMAP, other.SMTP = "imaps://127.0.0.1:2", "smtps://127.0.0.1:3"
 	for _, provider := range []SetupProvider{p, other} {
 		if err := s.stageSetup(code, provider); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if saved != nil || !s.NeedsSetup() || len(s.Domains()) != 0 || !slices.Equal(s.SetupDomains(code), []string{p.Domain, other.Domain}) {
+	if (saved.Domains != nil || saved.Provider != nil) || !s.NeedsSetup() || len(s.Domains()) != 0 || !slices.Equal(s.SetupDomains(code), []string{p.Domain, other.Domain}) {
 		t.Fatal("staging saved or published domains")
 	}
 	if err := s.FinishSetup(code, SetupSite{}); err != nil {
@@ -71,7 +74,7 @@ func TestSetupFinishPersistsDomainsAndClosesSetup(t *testing.T) {
 	if _, ok := s.upstreamsFor("unknown.example"); ok {
 		t.Fatal("setup bypassed the domain allowlist")
 	}
-	if !reflect.DeepEqual(saved, map[string]DomainConfig{p.Domain: p.Services(), other.Domain: other.Services()}) {
+	if !reflect.DeepEqual(saved.Domains, map[string]DomainConfig{p.Domain: p.Services(), other.Domain: other.Services()}) {
 		t.Fatalf("saved domains differ: %v", saved)
 	}
 	if err := s.AddSetup(context.Background(), code, "me@example.org", p); !errors.Is(err, ErrSetupClosed) {
@@ -85,9 +88,60 @@ func TestSetupFinishPersistsDomainsAndClosesSetup(t *testing.T) {
 	}
 }
 
+func TestSetupFinishSavesOneProviderForOneDomain(t *testing.T) {
+	var saved SetupConfig
+	s := newSetupServer(t, Options{SaveSetup: func(cfg SetupConfig, _ SetupSite) error { saved = cfg; return nil }})
+	code := s.SetupCode()
+	p := setupTestProvider("example.org")
+	if err := s.stageSetup(code, p); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.FinishSetup(code, SetupSite{}); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(saved, SetupConfig{Provider: p.Services()}) {
+		t.Fatalf("saved provider differs: %v", saved)
+	}
+	if !slices.Equal(s.Domains(), []string{""}) {
+		t.Fatalf("the provider was not published: %v", s.Domains())
+	}
+	for _, domain := range []string{"", "example.org", "anything.example", "john"} {
+		d, ok := s.upstreamsFor(domain)
+		if !ok || d.imap.host != "127.0.0.1:1" {
+			t.Fatalf("login at %q does not reach the provider", domain)
+		}
+	}
+	if err := s.FinishSetup(code, SetupSite{}); !errors.Is(err, ErrSetupClosed) {
+		t.Fatalf("completed setup accepted another finish: %v", err)
+	}
+}
+
+// Two domains on the same host stay two tables, not a provider that hides one.
+func TestSetupFinishKeepsEachDomainEvenOnOneHost(t *testing.T) {
+	var saved SetupConfig
+	s := newSetupServer(t, Options{SaveSetup: func(cfg SetupConfig, _ SetupSite) error { saved = cfg; return nil }})
+	code := s.SetupCode()
+	p := setupTestProvider("example.org")
+	other := setupTestProvider("other.example")
+	for _, provider := range []SetupProvider{p, other} {
+		if err := s.stageSetup(code, provider); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.FinishSetup(code, SetupSite{}); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(saved, SetupConfig{Domains: map[string]DomainConfig{p.Domain: p.Services(), other.Domain: other.Services()}}) {
+		t.Fatalf("saved domains differ: %v", saved)
+	}
+	if !slices.Equal(s.Domains(), []string{p.Domain, other.Domain}) {
+		t.Fatalf("each domain was not published: %v", s.Domains())
+	}
+}
+
 func TestSetupSaveFailureKeepsOwnerCodeAndDomainsUnchanged(t *testing.T) {
 	failure := errors.New("disk full")
-	s := newSetupServer(t, Options{SaveSetup: func(map[string]DomainConfig, SetupSite) error { return failure }})
+	s := newSetupServer(t, Options{SaveSetup: func(SetupConfig, SetupSite) error { return failure }})
 	code := s.SetupCode()
 	if err := s.stageSetup(code, setupTestProvider("example.org")); err != nil {
 		t.Fatal(err)
@@ -103,19 +157,23 @@ func TestSetupSaveFailureKeepsOwnerCodeAndDomainsUnchanged(t *testing.T) {
 	if err := s.FinishSetup(code, SetupSite{}); err != nil {
 		t.Fatalf("retry lost pending domains: %v", err)
 	}
-	if !slices.Equal(s.Domains(), []string{"example.org"}) {
-		t.Fatal("retry did not publish the pending domain")
+	// One staged domain on one server is saved provider-wide, and serves any address.
+	if !slices.Equal(s.Domains(), []string{""}) || func() bool { _, ok := s.upstreamsFor("unknown.example"); return !ok }() {
+		t.Fatal("retry did not publish the pending provider")
 	}
 }
 
 func TestSetupConcurrentCompletionPublishesDomainsOnce(t *testing.T) {
-	var saved map[string]DomainConfig
+	var saved SetupConfig
 	var writes int
-	s := newSetupServer(t, Options{SaveSetup: func(domains map[string]DomainConfig, _ SetupSite) error { saved = domains; writes++; return nil }})
+	s := newSetupServer(t, Options{SaveSetup: func(cfg SetupConfig, _ SetupSite) error { saved = cfg; writes++; return nil }})
 	code := s.SetupCode()
 	domains := []string{"one.example", "two.example"}
-	for _, domain := range domains {
-		if err := s.stageSetup(code, setupTestProvider(domain)); err != nil {
+	for i, domain := range domains {
+		p := setupTestProvider(domain)
+		// Distinct ports keep the two domains on different servers, so setup keeps domain mode.
+		p.IMAP, p.SMTP = fmt.Sprintf("imaps://127.0.0.1:%d", 2*i+1), fmt.Sprintf("smtps://127.0.0.1:%d", 2*i+2)
+		if err := s.stageSetup(code, p); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -139,7 +197,7 @@ func TestSetupConcurrentCompletionPublishesDomainsOnce(t *testing.T) {
 	if success != 1 || closed != 1 {
 		t.Fatalf("got %d winners, %d rejected attempts", success, closed)
 	}
-	if writes != 1 || len(saved) != 2 || !slices.Equal(s.Domains(), domains) {
+	if writes != 1 || len(saved.Domains) != 2 || !slices.Equal(s.Domains(), domains) {
 		t.Fatalf("published and saved providers differ: %v (%d writes)", saved, writes)
 	}
 }

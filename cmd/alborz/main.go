@@ -109,12 +109,16 @@ Without mail servers, open the setup address and enter the owner code printed
 after startup. Setup saves server settings to the configuration file.
 
 Plain imap[s]://, smtp[s]://, sieve://, https://, poppassd:// or +insecure URLs
-configure a single provider accepting logins of any domain. Alternatively,
-each argument serves one mail domain and logins are only accepted for the
-listed domains: a bare domain uses SRV auto-discovery, and explicit
-upstreams are given as repeated domain=url arguments, e.g.:
+configure a single provider accepting logins of any domain, the username
+passed through as typed. Each domain argument serves one mail domain and
+logins are only accepted for the listed domains there: a bare domain uses
+SRV auto-discovery, and explicit upstreams are given as repeated domain=url
+arguments. The two forms may be combined: a domain's logins go to its own
+servers, every other address goes to the provider, e.g.:
 
   alborz example.org example.com=imaps://mail.example.com
+
+
 
 `)
 		fs.PrintDefaults()

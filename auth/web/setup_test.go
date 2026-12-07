@@ -109,6 +109,28 @@ func TestSetupDiscoveryFailureHidesResolverInternals(t *testing.T) {
 	}
 }
 
+// Finishing with a new address after one was already staged must ask for that
+// address's servers, not stage an empty one and fail on it.
+func TestSetupWithAnAddressButNoServersAsksForDiscovery(t *testing.T) {
+	previous := net.DefaultResolver
+	net.DefaultResolver = &net.Resolver{PreferGo: true, Dial: func(context.Context, string, string) (net.Conn, error) {
+		return nil, errors.New("no discovery in this test")
+	}}
+	t.Cleanup(func() { net.DefaultResolver = previous })
+	a := Alborz(t, Unconfigured())
+	form := url.Values{"action": {"finish"}, "setup-code": {a.Server.SetupCode()}, "username": {"owner@example.invalid"}}
+	resp := a.Client().Post(t, "auth.setup", form)
+	if resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Fatalf("an address without servers did not go to discovery: %s", resp.Status)
+	}
+	if strings.Contains(resp.Text, "use a server URL with only a host and optional port") {
+		t.Fatal("setup staged an address with empty servers instead of discovering them")
+	}
+	if !a.Server.NeedsSetup() {
+		t.Fatal("setup finished on an address it could not discover")
+	}
+}
+
 // A configured public URL is shown whole on the setup page's review step, path and all,
 // not as the request's origin.
 func TestSetupShowsTheConfiguredAddressWhole(t *testing.T) {

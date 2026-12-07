@@ -40,6 +40,8 @@ type setupData struct {
 	CalDAV, CardDAV, Sieve string
 	ShowServers, Manual    bool
 	Domains                []string
+	// AddAnother is the email-only step after staging a domain: it offers discovery alone.
+	AddAnother bool
 	// PublicURL is offered prefilled with PublicPrefill, or shown read-only when PublicFixed by the configuration.
 	PublicURL, PublicPrefill string
 	PublicFixed              bool
@@ -172,6 +174,17 @@ func handleSetup(ctx *web.Context) error {
 					Port: strings.TrimSpace(ctx.FormValue(prefix + "-port")), Security: ctx.FormValue(prefix + "-security")}
 			}
 			d.IMAP, d.SMTP = read("imap"), read("smtp")
+			// The staged list carries no server fields: finishing with a new address
+			// must find its servers, not stage an empty one.
+			if d.IMAP.Host == "" && d.SMTP.Host == "" {
+				provider, err := ctx.Server.DiscoverSetup(ctx.Request().Context(), d.Code, d.Username)
+				d.IMAP.discovered(provider.IMAP)
+				d.SMTP.discovered(provider.SMTP)
+				if err != nil {
+					return refused(err)
+				}
+				return render(http.StatusOK)
+			}
 			provider := alborz.SetupProvider{IMAP: d.IMAP.URL(), SMTP: d.SMTP.URL(), CalDAV: d.CalDAV, CardDAV: d.CardDAV, Sieve: d.Sieve}
 			if err := ctx.Server.AddSetup(ctx.Request().Context(), d.Code, d.Username, provider); err != nil {
 				return refused(err)
@@ -200,6 +213,7 @@ func handleSetup(ctx *web.Context) error {
 		d.Username, d.CalDAV, d.CardDAV, d.Sieve = "", "", "", ""
 		d.IMAP, d.SMTP = setupEndpoint{Port: "993", Security: "imaps"}, setupEndpoint{Port: "465", Security: "smtps"}
 		d.ShowServers = false
+		d.AddAnother = true
 		return render(http.StatusOK)
 	default:
 		return ctx.NoContent(http.StatusBadRequest)

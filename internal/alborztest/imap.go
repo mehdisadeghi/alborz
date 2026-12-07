@@ -122,6 +122,8 @@ func IMAP(t *testing.T, opts ...IMAPOption) *IMAPServer {
 	mem.AddUser(s.user)
 	mem.AddUser(seedSecond(t))
 	mem.AddUser(seedElsewhere(t))
+	// ProviderUser signs in with no domain, as a provider-wide setup serves him.
+	mem.AddUser(newUser(t, ProviderUser, rigFolders))
 
 	ln := listen(t)
 	s.srv = imapserver.New(&imapserver.Options{

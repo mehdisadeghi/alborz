@@ -23,13 +23,15 @@ import (
 )
 
 // The rig's mail domain and accounts; Elsewhere is on a domain of its own.
+// ProviderUser signs in with no domain, for the provider-wide setup tests.
 const (
-	Domain    = "test.localdomain"
-	User      = "a@test.localdomain"
-	User2     = "b@test.localdomain"
-	Elsewhere = "c@elsewhere.local"
-	Password  = "x"
-	loginKey  = "YLZFnivEgqo-9cIJcqU6wOS7LhhCrXtgxRvYHoQ6NmA="
+	Domain       = "test.localdomain"
+	User         = "a@test.localdomain"
+	User2        = "b@test.localdomain"
+	Elsewhere    = "c@elsewhere.local"
+	ProviderUser = "john"
+	Password     = "x"
+	loginKey     = "YLZFnivEgqo-9cIJcqU6wOS7LhhCrXtgxRvYHoQ6NmA="
 )
 
 // App is alborz served as cmd/alborz serves it.
@@ -56,12 +58,12 @@ type Option func(*config)
 func Unconfigured() Option {
 	return func(c *config) {
 		c.unconfigured = true
-		c.options.SaveSetup = func(map[string]alborz.DomainConfig, alborz.SetupSite) error { return nil }
+		c.options.SaveSetup = func(alborz.SetupConfig, alborz.SetupSite) error { return nil }
 	}
 }
 
 // SaveSetup has setup save with save, after Unconfigured.
-func SaveSetup(save func(map[string]alborz.DomainConfig, alborz.SetupSite) error) Option {
+func SaveSetup(save func(alborz.SetupConfig, alborz.SetupSite) error) Option {
 	return func(c *config) { c.options.SaveSetup = save }
 }
 

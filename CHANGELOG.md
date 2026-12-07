@@ -4,6 +4,14 @@
 
 ### Added
 
+- First-run setup saves one provider for a single account, so a username
+  without a domain signs in; further accounts are saved per domain as before.
+  A provider table may be combined with domain tables: a domain's logins go
+  to its own servers, and every other address goes to the provider.
+- Finishing setup with an address but no servers looks that address up
+  instead of refusing it with a host error. The next-address step offers
+  only Find servers; the public address and proxy choices stay on the
+  review step.
 - A default outgoing account in Settings: a new message started under All
   accounts is written from it.
 - Collection pickers show the chosen collection's colour.

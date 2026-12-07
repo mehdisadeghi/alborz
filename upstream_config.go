@@ -83,7 +83,9 @@ func (s *Server) ServiceDisabled(domain, service string) bool {
 	return set && u == nil
 }
 
-// ParseUpstreams applies command-line endpoints to the selected domains or provider.
+// ParseUpstreams applies command-line endpoints to the named domains and the
+// provider. A bare URL names the provider, which serves every address no domain
+// argument claims; both forms may be combined.
 func (options *Options) ParseUpstreams(args []string) error {
 	if len(args) == 0 {
 		return nil
@@ -133,13 +135,19 @@ func (options *Options) ParseUpstreams(args []string) error {
 			services[field] = endpoint
 		}
 	}
+	domains := maps.Clone(options.Domains)
 	if provider, exists := selected[""]; exists {
-		if len(selected) != 1 {
-			return errors.New("cannot mix provider-wide servers with domain-specific servers")
-		}
-		options.Domains, options.Provider = nil, provider
-	} else {
-		options.Domains, options.Provider = selected, nil
+		options.Provider = provider
 	}
+	for domain, services := range selected {
+		if domain == "" {
+			continue
+		}
+		if domains == nil {
+			domains = make(map[string]DomainConfig)
+		}
+		domains[domain] = services
+	}
+	options.Domains = domains
 	return nil
 }

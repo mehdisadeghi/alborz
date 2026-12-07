@@ -124,7 +124,6 @@ func (c *File) Servers(options *alborz.Options, upstreams []string, lookup func(
 	domainList, domainListSet := lookup("LBRZ_DOMAINS")
 	if domainListSet {
 		previous := options.Domains
-		options.Provider = nil
 		options.Domains = make(map[string]alborz.DomainConfig)
 		for _, domain := range strings.FieldsFunc(domainList, func(r rune) bool { return r == ',' || r == ' ' }) {
 			options.Domains[domain] = previous[domain]
@@ -137,10 +136,6 @@ func (c *File) Servers(options *alborz.Options, upstreams []string, lookup func(
 		}
 	}
 	if len(provider) > 0 {
-		if domainListSet && len(options.Domains) > 0 {
-			return errors.New("cannot mix LBRZ_DOMAINS with LBRZ_PROVIDER_* servers")
-		}
-		options.Domains = nil
 		if options.Provider == nil {
 			options.Provider = alborz.DomainConfig{}
 		}
@@ -226,8 +221,13 @@ func (c *File) EnsureKey(options *alborz.Options) error {
 	return nil
 }
 
-func (c *File) SaveSetup(domains map[string]alborz.DomainConfig, site alborz.SetupSite) error {
-	values := map[string]any{"domains": domains}
+func (c *File) SaveSetup(cfg alborz.SetupConfig, site alborz.SetupSite) error {
+	var servers any = cfg.Domains
+	key := "domains"
+	if cfg.Provider != nil {
+		servers, key = cfg.Provider, "provider"
+	}
+	values := map[string]any{key: servers}
 	if site.PublicURL != "" {
 		values["public-url"] = site.PublicURL
 	}
@@ -236,11 +236,11 @@ func (c *File) SaveSetup(domains map[string]alborz.DomainConfig, site alborz.Set
 	}
 	// A key the file names already wins, even empty; writing it twice is invalid TOML.
 	for name := range values {
-		if _, set := c.values[name]; set && name != "domains" {
+		if _, set := c.values[name]; set && name != key {
 			delete(values, name)
 		}
 	}
-	// The encoder writes the bare keys before the [domains] tables, as TOML needs.
+	// The encoder writes the bare keys before the server tables, as TOML needs.
 	var section bytes.Buffer
 	if err := toml.NewEncoder(&section).Encode(values); err != nil {
 		return err

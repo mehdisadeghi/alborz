@@ -214,9 +214,6 @@ func New(log *log.Logger, options Options) (*Server, error) {
 	settings := openSettingsRecords(s.data, settingsKey, s.LoginKey.Names(), s.Keys)
 
 	s.domains = make(map[string]*domainUpstreams)
-	if len(options.Domains) > 0 && options.Provider != nil {
-		return nil, errors.New("cannot mix provider-wide servers with domain-specific servers")
-	}
 	for domain, config := range options.Domains {
 		if domain == "" {
 			return nil, errors.New("domain name must not be empty; use provider for all domains")
@@ -498,7 +495,7 @@ type Options struct {
 	Domains  map[string]DomainConfig
 	Provider DomainConfig
 	// SaveSetup persists verified first-run configuration before it becomes active.
-	SaveSetup func(map[string]DomainConfig, SetupSite) error
+	SaveSetup func(SetupConfig, SetupSite) error
 	// Debug logs more, and reads templates and assets from ./templates.
 	Debug bool
 	// LoginKey is the key, as base64 text, every key sealing what alborz keeps is derived from.

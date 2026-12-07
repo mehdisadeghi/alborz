@@ -36,7 +36,10 @@
 # An empty domain table requests discovery for that domain.
 # [domains."example.net"]
 
-# Alternatively, [provider] accepts any email domain; do not mix it with [domains].
+# Alternatively, [provider] serves every other address beside any [domains]
+# tables: any login is accepted and the username is passed to it as typed, so
+# a username without a domain signs in too. Its servers must be named; a
+# provider cannot be found by discovery.
 # [provider]
 # imap = "imaps://imap.example.org"
 # smtp = "smtps://smtp.example.org"
@@ -44,4 +47,5 @@
 # Environment-only deployments: LBRZ_DOMAINS=example.org,example.net
 # Override one service: LBRZ_DOMAIN_EXAMPLE_ORG_IMAP=imaps://imap.example.org
 # Domain dots/hyphens become underscores; ambiguous names are rejected when overridden.
-# Provider-wide services: LBRZ_PROVIDER_IMAP, LBRZ_PROVIDER_SMTP, etc.
+# Provider-wide services: LBRZ_PROVIDER_IMAP, LBRZ_PROVIDER_SMTP, etc.; they
+# may be combined with LBRZ_DOMAINS and the domain overrides.

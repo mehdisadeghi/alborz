@@ -113,6 +113,8 @@
   which is not the session's first, writes it back as that account; the
   first login cannot write in a collection it does not own, and the restore
   answered that it was not saved.
+- New on a list narrowed to one collection opens its form on that collection,
+  as the list shows it, not on the first of the account.
 
 ## [0.20.0] - 2026-10-31
 

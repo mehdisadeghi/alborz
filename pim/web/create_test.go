@@ -135,3 +135,39 @@ func TestANewCollectionShowsWhereTheReaderLands(t *testing.T) {
 		})
 	}
 }
+
+// The list's New hands the list to the form as next, so the form opens on the collection the reader was
+// looking at, not on the first of the account.
+func TestANewFormOpensOnTheCollectionTheListIsNarrowedTo(t *testing.T) {
+	for _, k := range []struct {
+		list, label, field, picker, home, holds string
+	}{
+		{"contacts.list", "contacts.new", "book", "addressbook", BooksOf(User), ""},
+		{"calendar.month", "calendar.new", "cal", "calendar", CalendarsOf(User), "events"},
+		{"calendar.tasks", "tasks.new", "cal", "calendar", CalendarsOf(User), "tasks"},
+		{"calendar.journal", "journal.new", "cal", "calendar", CalendarsOf(User), "journal"},
+	} {
+		t.Run(k.list, func(t *testing.T) {
+			a, c := SignedIn(t, User)
+			made := func(name string) string {
+				t.Helper()
+				if k.holds == "" {
+					return c.CreateBook(t, name)
+				}
+				return c.CreateCalendar(t, name, k.holds)
+			}
+			made("Aaa")
+			second := made("Zzz")
+
+			list := a.Path(k.list, url.Values{k.field: {Here + second}})
+			link := regexp.MustCompile(`<a class="icon-button" href="([^"]+)" title="` + regexp.QuoteMeta(T(t, k.label)) + `"`).FindStringSubmatch(c.Follow(t, list))
+			if link == nil {
+				t.Fatalf("the toolbar of %s has no New link", k.list)
+			}
+			form := html.UnescapeString(link[1])
+			if chosen := SelectedValue(c.Follow(t, form), k.picker); chosen != User+"|"+Here+second {
+				t.Fatalf("the form opens on %q, want the collection the list is narrowed to %q", chosen, User+"|"+Here+second)
+			}
+		})
+	}
+}

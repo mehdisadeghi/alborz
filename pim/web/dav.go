@@ -62,13 +62,11 @@ func ReadPlace(ctx *web.Context, p *dav.Provider, account string) (string, strin
 // Preselected is where a new object goes unless the reader chooses: the collection the list is narrowed
 // to, else the account in view's first, else the first of all. A new object opens where the reader is.
 func Preselected(ctx *web.Context, groups []dav.Group) *dav.Collection {
-	for _, field := range []string{"book", "cal"} {
-		for _, only := range ctx.QueryParams()[field] {
-			for _, g := range groups {
-				for i := range g.Collections {
-					if g.Collections[i].Path == dav.CanonicalCollectionPath(only) {
-						return &g.Collections[i]
-					}
+	for _, only := range narrowedCollections(ctx) {
+		for _, g := range groups {
+			for i := range g.Collections {
+				if g.Collections[i].Path == dav.CanonicalCollectionPath(only) {
+					return &g.Collections[i]
 				}
 			}
 		}
@@ -82,6 +80,23 @@ func Preselected(ctx *web.Context, groups []dav.Group) *dav.Collection {
 		return &groups[0].Collections[0]
 	}
 	return &dav.Collection{}
+}
+
+// narrowedCollections are the collections in view on the list the reader came from: on the request's own
+// address, and on the page the form is asked to return to, which the list's New hands over as next.
+func narrowedCollections(ctx *web.Context) []string {
+	next := url.Values{}
+	if raw := ctx.NextOr(""); raw != "" {
+		if u, err := url.Parse(raw); err == nil {
+			next = u.Query()
+		}
+	}
+	var out []string
+	for _, field := range []string{"book", "cal"} {
+		out = append(out, ctx.QueryParams()[field]...)
+		out = append(out, next[field]...)
+	}
+	return out
 }
 
 // HandleRefresh asks every signed-in account's server again and lands on list, a route.

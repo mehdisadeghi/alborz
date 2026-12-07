@@ -6,6 +6,7 @@ import (
 	"git.mehdix.org/alborz/pim/store"
 	pimweb "git.mehdix.org/alborz/pim/web"
 	"git.mehdix.org/alborz/web"
+	"github.com/emersion/go-ical"
 )
 
 type plugin struct{ *calendar.Calendars }
@@ -20,6 +21,16 @@ func Mount(g *web.Group, st *store.Store) (*calendar.Calendars, error) {
 	p := &plugin{c}
 
 	registerRoutes(p, g)
+	for _, s := range []pimweb.TrashSection{
+		{Name: "trash", Route: "calendar.trash", Path: "/calendar/trash", Section: "nav.calendar", Home: "calendar.month",
+			Match: pimweb.TrashComponent(store.Calendar, ical.CompEvent), Rail: p.eventRail},
+		{Name: "tasks.trash", Route: "calendar.tasks.trash", Path: "/tasks/trash", Section: "nav.tasks", Home: "calendar.tasks",
+			Match: pimweb.TrashComponent(store.Calendar, ical.CompToDo), Rail: p.taskRail},
+		{Name: "journal.trash", Route: "calendar.journal.trash", Path: "/journal/trash", Section: "nav.journal", Home: "calendar.journal",
+			Match: pimweb.TrashComponent(store.Calendar, ical.CompJournal), Rail: p.journalRail},
+	} {
+		pimweb.RegisterTrash(g, p.DAV.Store, s)
+	}
 	srv.Searchers = append(srv.Searchers,
 		web.Searcher{Kind: "events", Answers: []string{web.StarKey}, Rows: "events-found", Search: p.foundEvents},
 		web.Searcher{Kind: "tasks", Answers: []string{web.StarKey}, Rows: "tasks-found", Search: p.foundTasks},

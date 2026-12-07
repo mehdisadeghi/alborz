@@ -346,6 +346,14 @@ func (p *plugin) updateEvent(ctx *web.Context) error {
 			ctx.PutNotice(ctx.T("invite.sent"))
 		}
 
+		if quick {
+			// A quick add's line is already where it lands (ADR 30); the calendar it names is a choice made.
+			return pimweb.Made(ctx, ctx.T("notice.eventcreated"), summary, ctx.Path("calendar.event", e.object.Path), "", to.Account)
+		}
+		if creating {
+			target := pimweb.Narrowed(ctx, "calendar.month", "cal", to.Account, to.Path)
+			return pimweb.Landed(ctx, ctx.T("notice.eventcreated"), summary, ctx.Path("calendar.event", e.object.Path), target, to.Account)
+		}
 		return pimweb.Saved(ctx, creating, ctx.T("notice.eventcreated"), summary, ctx.Path("calendar.event", e.object.Path), ctx.Path("calendar.month"), to.Account)
 	}
 

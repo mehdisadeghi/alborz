@@ -5,6 +5,24 @@
   {{/* A page one of the actions below is open on narrows the rail as a list does, so only that action is marked. */}}
   {{ range tuple .new .follow .import }}{{ if and . .active }}{{ $narrowed = true }}{{ end }}{{ end }}
   {{ $merged := and (or (not .urlaccount) (eq (len .accounts) 1)) (not $narrowed) }}
+  {{/* A section's trash, where this rail is a section's: the URL says which section. */}}
+  {{ $trash := "" }}
+  {{/* A trash holds only what this alborz keeps, so only a section with a collection kept here offers one. */}}
+  {{ $local := false }}
+  {{ if eq .kind "dav" }}{{ range .data.items }}{{ if .Here }}{{ $local = true }}{{ end }}{{ end }}{{ end }}
+  {{ if and (eq .kind "dav") $local }}
+    {{ $root := index .g.GlobalData.Path 0 }}
+    {{ if or (eq $root "calendar") (eq $root "calendars") }}{{ $trash = url "calendar.trash" }}
+    {{ else if eq $root "tasks" }}{{ $trash = url "calendar.tasks.trash" }}
+    {{ else if eq $root "journal" }}{{ $trash = url "calendar.journal.trash" }}
+    {{ else if or (eq $root "contacts") (eq $root "address-books") }}{{ $trash = url "contacts.trash" }}
+    {{ end }}
+  {{ end }}
+  {{/* A view or the trash is one row of the account, not the account's own heading. */}}
+  {{ $inRow := and (ne $trash "") (eq .g.GlobalData.URL.Path $trash) }}
+  {{ if and .views (ne .views.view "") }}{{ $inRow = true }}{{ end }}
+  {{ with .groups }}{{ range .rows }}{{ if .Active }}{{ $inRow = true }}{{ end }}{{ end }}{{ end }}
+  {{ with .categories }}{{ range .rows }}{{ if .Active }}{{ $inRow = true }}{{ end }}{{ end }}{{ end }}
   {{ if gt (len .accounts) 1 }}
   {{ if eq .kind "mail" }}
   {{ template "rail-mail-merged" .data }}
@@ -13,6 +31,7 @@
   <details id="rail-all" class="acct-folders aggregate-folders" data-rail-key="__merged" open{{ if $.g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>
     <summary class="aside-account{{ if $merged }} active{{ end }}"><a href="{{$.path}}"{{ if $merged }} aria-current="true"{{ end }}>{{$.g.T "nav.allaccounts"}}</a></summary>
     {{ template "rail-colors" (dict "g" $.g "path" .views.path "view" (or (and $merged .views.view) "") "account" "") }}
+    {{ if $trash }}{{ template "rail-trash" (dict "g" $.g "path" $trash "account" "") }}{{ end }}
   </details>
   {{ else if .allrows }}
   {{/* As an account's rows: the lists that merge every account. */}}
@@ -23,6 +42,7 @@
   </details>
   {{ else if eq .kind "dav" }}
   <a id="rail-all" class="aside-account{{ if $merged }} active{{ end }}" href="{{$.path}}"{{ if $merged }} aria-current="true"{{ end }}{{ if $.g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>{{$.g.T "nav.allaccounts"}}</a>
+  {{ if $trash }}{{ template "rail-trash" (dict "g" $.g "path" $trash "account" "") }}{{ end }}
   {{ end }}
   {{ range .accounts }}
   {{ $acct := .Username }}
@@ -31,7 +51,7 @@
   {{ if eq $.kind "dav" }}{{ range $.data.items }}{{ if eq .Account $acct }}{{ $has = true }}{{ break }}{{ end }}{{ end }}{{ end }}
   {{ if $has }}
   {{/* A DAV account's heading is its whole set of collections: it is current only while no single collection is open. */}}
-  {{ $on := and (eq $acct $.urlaccount) (not $narrowed) }}{{ if ne $.kind "dav" }}{{ $on = eq $acct $.urlaccount }}{{ end }}
+  {{ $on := and (eq $acct $.urlaccount) (not $narrowed) (not $inRow) }}{{ if ne $.kind "dav" }}{{ $on = eq $acct $.urlaccount }}{{ end }}
   <details class="acct-folders" data-rail-key="{{$acct}}"{{ if eq $acct $.urlaccount }} open{{ end }}>
     <summary id="rail-head-{{$acct}}" class="aside-account{{ if $on }} active{{ end }}"{{ if and (eq $.kind "dav") $.g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>{{ template "account-legend" (dict "g" $.g "account" $acct) }}<a href="{{$.path}}{{ account (qsep $.path) $acct }}" title="{{$acct}}" dir="ltr"{{ if $on }} aria-current="true"{{ end }}>{{ template "ltr" $acct }}</a></summary>
     {{ if eq $.kind "mail" }}
@@ -39,6 +59,7 @@
     {{ else if eq $.kind "dav" }}
     {{ template "rail-dav-account" (dict "account" $acct "data" $.data "g" $.g) }}
     {{ with $.views }}{{ $view := "" }}{{ if eq $acct $.urlaccount }}{{ $view = .view }}{{ end }}{{ template "rail-colors" (dict "g" $.g "path" .path "view" $view "account" $acct) }}{{ end }}
+    {{ if $trash }}{{ template "rail-trash" (dict "g" $.g "path" $trash "account" $acct) }}{{ end }}
     {{ else }}
     {{ template "rail-rows" (index $.data.rows $acct) }}
     {{ end }}
@@ -52,7 +73,7 @@
   {{ range .accounts }}
   {{ if $davrows }}
   {{/* The heading opens every collection, as an account heading does among several. */}}
-  <a id="rail-head-{{.Username}}" class="aside-account rail-account-empty{{ if $merged }} active{{ end }}" href="{{$.path}}" title="{{.Username}}"{{ if $merged }} aria-current="true"{{ end }}{{ if $.g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>{{ template "account-legend" (dict "g" $.g "account" .Username) }}{{ template "ltr" .Username }}</a>
+  <a id="rail-head-{{.Username}}" class="aside-account rail-account-empty{{ if and $merged (not $inRow) }} active{{ end }}" href="{{$.path}}" title="{{.Username}}"{{ if and $merged (not $inRow) }} aria-current="true"{{ end }}{{ if $.g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>{{ template "account-legend" (dict "g" $.g "account" .Username) }}{{ template "ltr" .Username }}</a>
   {{ else }}
   <a class="aside-account rail-mobile rail-account-settings" href="{{url "mail.account"}}{{ account "?" .Username }}" title="{{$.g.T "settings.account"}}: {{.Username}}" dir="ltr">{{ template "account-legend" (dict "g" $.g "account" .Username) }}{{ template "ltr" .Username }}</a>
   {{ end }}
@@ -65,6 +86,7 @@
   {{ template "rail-dav-account" (dict "account" (index .accounts 0).Username "data" .data "single" true "g" .g) }}
   {{ end }}
   {{ with .views }}{{ template "rail-colors" (dict "g" $.g "path" .path "view" .view "account" .account) }}{{ end }}
+  {{ if $trash }}{{ template "rail-trash" (dict "g" $.g "path" $trash "account" (index .accounts 0).Username) }}{{ end }}
   {{ end }}
   {{ with .groups }}{{ template "rail-filter-list" . }}{{ end }}
   {{ with .categories }}{{ template "rail-filter-list" . }}{{ end }}
@@ -104,6 +126,13 @@
   </div>
 {{ end }}
 
+{{/* dict: g path account. A section's trash, as a rail row. */}}
+{{ define "rail-trash" }}
+<ul id="rail-trash{{ with .account }}-{{ . }}{{ end }}" class="rail-views"{{ if .g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>
+  <li{{ if eq .g.GlobalData.URL.Path .path }} class="active"{{ end }}><a href="{{.path}}{{ account "?" .account }}"{{ if eq .g.GlobalData.URL.Path .path }} aria-current="true"{{ end }}>{{.g.T "aside.trash"}}</a></li>
+</ul>
+{{ end }}
+
 {{ define "rail-rows" }}
 <ul>
   {{ range . }}
@@ -119,7 +148,7 @@
   <li class="folder-li">
     <details class="folder-branch" data-rail-key="colors:{{.account}}"{{ if .view }} open{{ end }}>
       <summary{{ if eq .view "starred" }} class="active"{{ end }}><a href="{{$base}}{{qsep $base}}view=starred">{{.g.T "aside.starred"}}</a></summary>
-      <ul>
+      <ul id="rail-colors{{ with .account }}-{{ . }}{{ end }}"{{ if .g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>
         {{ range flagcolors .g }}
         <li{{ if eq $.view .Name }} class="active"{{ end }}><a href="{{$base}}{{qsep $base}}view={{.Name}}"><span class="flag-star flag-{{.Name}}">&#9733;</span> {{.Label}}</a></li>
         {{ end }}
@@ -131,12 +160,12 @@
 
 {{/* dict: key label open rows (each Label Href Active) [new, drawn among the rail's actions]. */}}
 {{ define "rail-filter-list" }}
-{{ if .rows }}
+{{ if or .rows .g.GlobalData.Swap }}
 <ul class="rail-views">
   <li class="folder-li">
     <details class="folder-branch" data-rail-key="{{.key}}"{{ if .open }} open{{ end }}>
       <summary>{{.label}}</summary>
-      <ul>
+      <ul id="rail-{{.key}}"{{ if .g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}{{ if not .rows }} hidden{{ end }}>
         {{ $d := . }}
         {{ range .rows }}
         <li{{ if .Active }} class="active"{{ end }}><a href="{{.Href}}" dir="auto">{{.Label}}</a>{{ with .Edit }}<a class="filter-edit icon-button" href="{{.}}" title="{{$d.editlabel}}" aria-label="{{$d.editlabel}}">{{ template "icon" "edit" }}</a>{{ end }}</li>
@@ -198,12 +227,12 @@
 {{ $g := .g }}{{ $r := .rail }}
 {{/* The create form's route is the section's own: tasks and journal share the calendar's. */}}
 {{ $create := url "calendar.calendars.create" }}{{ if eq (index $g.GlobalData.Path 0) "address-books" }}{{ $create = url "contacts.books.create" }}{{ end }}
-{{ template "pim-rail" (dict "g" $g "urlaccount" $g.GlobalData.Scope "path" $r.Path "items" $r.Items "field" $r.Field "itemclass" $r.ItemClass "action" $r.Action "edit" $r.Edit "for" $r.For "invitations" $r.Invitations
+{{ template "pim-rail" (dict "g" $g "urlaccount" $g.GlobalData.Scope "path" $r.Path "items" $r.Items "field" $r.Field "itemclass" $r.ItemClass "action" $r.Action "edit" $r.Edit "for" $r.For "invitations" $r.Invitations "views" $r.Views
    "new" (dict "href" $r.NewHref "label" $r.NewLabel "active" (eq $g.GlobalData.URL.Path $create))
    "follow" (dict "href" $r.FollowHref "label" $r.FollowLabel "hidden" (not $r.FollowHref) "active" (eq $g.GlobalData.URL.Path (url "calendar.subscribe")))
    "import" (dict "href" $r.ImportHref "label" $r.ImportLabel "hidden" (not $r.ImportHref) "active" (eq $g.GlobalData.URL.Path $r.ImportHref))
-   "groups" (dict "key" "groups" "label" ($g.T "aside.groups") "rows" $r.Groups "editlabel" ($g.T "common.edit") "new" $r.GroupNew)
-   "categories" (dict "key" "categories" "label" ($g.T "aside.categories") "rows" $r.Categories)) }}
+   "groups" (dict "g" $g "key" "groups" "label" ($g.T "aside.groups") "rows" $r.Groups "editlabel" ($g.T "common.edit") "new" $r.GroupNew)
+   "categories" (dict "g" $g "key" "categories" "label" ($g.T "aside.categories") "rows" $r.Categories)) }}
 {{ end }}
 
 {{/* The ordinary page frame chooses the rail from the URL. Pages with a

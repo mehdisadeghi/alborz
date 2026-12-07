@@ -86,6 +86,8 @@ type Rail struct {
 	GroupNew map[string]any
 	// Invitations are the section's open invitations, nil for none.
 	Invitations *RailInvitations
+	// Views is the section's starred views, for a page that is not its list; nil keeps the rail as it was.
+	Views map[string]any
 }
 
 // EditRenderData is the common frame for forms that edit one DAV object.

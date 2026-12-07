@@ -28,9 +28,15 @@ func TestTheRailKeepsItsActionsOnThePagesTheyOpen(t *testing.T) {
 		"the tasks":    {"calendar.tasks", "New task list", "Import tasks"},
 		"the journal":  {"calendar.journal", "New journal", "Import entries"},
 		"the contacts": {"contacts.list", "New address book", "Import contacts"},
+		"the filters":  {"filters.list", "New filter", "Import script"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, c := SignedIn(t, User)
+			opts := []Option{}
+			if tc.list == "filters.list" {
+				// The filters' actions stand on a Sieve account; without its server the section holds none.
+				opts = append(opts, WithSieve(Sieve(t)))
+			}
+			_, c := SignedIn(t, User, opts...)
 			list := c.Page(t, tc.list)
 			want := railActions(list)
 			if len(want) < 2 {

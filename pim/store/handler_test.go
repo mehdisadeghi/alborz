@@ -21,6 +21,12 @@ const event = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//EN\r\nBEGIN:VEV
 
 func open(t *testing.T) *Store {
 	t.Helper()
+	s, _ := openRing(t)
+	return s
+}
+
+func openRing(t *testing.T) (*Store, *keyring.Ring) {
+	t.Helper()
 	db, err := bolt.Open(filepath.Join(t.TempDir(), "alborz.db"), time.Second)
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +40,7 @@ func open(t *testing.T) *Store {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return New(db, root, ring)
+	return New(db, root, ring), ring
 }
 
 func serve(t *testing.T, h http.Handler, account, method, path, body string) int {

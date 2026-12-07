@@ -1,0 +1,35 @@
+{{ define "before-main" }}
+    {{ template "next-form" (dict "id" "trash-form" "action" (url .Empty) "next" .Back) }}
+    {{ with .GlobalData.URLAccount }}<input type="hidden" form="trash-form" name="account" value="{{ . }}">{{ end }}
+{{ end }}
+
+{{ define "main-class" }} class="list trash-list"{{ end }}
+
+{{ define "main" }}
+      {{ template "toolbar-head" (dict "g" $ "back" .Back) }}
+        <span class="icon-group">
+          {{/* The slot stays when empty: the control is disabled, not gone, as on the other lists. */}}
+          {{ template "action-icon" (dict "icon" "trash" "label" ($.T "pim.trash.empty") "class" "icon-danger" "form" "trash-form" "formaction" (and .Entries (url $.Empty)) "priority" 11) }}
+        </span>
+      {{ template "toolbar-end" }}
+      {{ template "toolbar-foot" }}
+
+      {{ template "section-crumb" (dict "g" $ "section" .Section "home" .Home "steps" (tuple (dict "Label" ($.T "aside.trash"))) "heading" true) }}
+  {{ if .Entries }}
+  <section class="list-items whole">
+    {{ range .Entries }}
+    <div class="list-item">
+      <div class="list-content">
+        <span class="list-summary" dir="auto">{{ if .Whole }}{{ .CollectionName }}{{ else }}{{ .Name }}{{ end }}</span>
+        <span class="list-detail">{{ if .Whole }}{{ $.Tf "pim.trash.objectcount" .Count }}{{ else }}{{ .CollectionName }}{{ end }} · {{ $.Tf "pim.trash.deleted" (printf "%s %s" ($.GlobalData.ShortDate .DeletedAt) ($.GlobalData.FormatTime .DeletedAt)) }}{{ if .Guest }} · {{ $.Tf "pim.trash.guest" .DeletedBy }}{{ end }}</span>
+      </div>
+      {{ template "filter-action" (dict "g" $ "action" (url $.Restore) "fields" (tuple (dict "name" "id" "value" .ID) (dict "name" "account" "value" .Account) (dict "name" "next" "value" $.Back)) "button" "pim.trash.restore") }}
+      {{ template "filter-action" (dict "g" $ "action" (url $.Drop) "fields" (tuple (dict "name" "id" "value" .ID) (dict "name" "account" "value" .Account) (dict "name" "next" "value" $.Back)) "button" "pim.trash.drop" "class" "button-danger") }}
+    </div>
+    {{ end }}
+  </section>
+  {{ else }}
+  <p class="empty-list">{{ $.T "pim.trash.none" }}</p>
+  {{ end }}
+  {{ with .Hint }}{{ template "hint-list" (dict "items" (list .)) }}{{ end }}
+{{ end }}

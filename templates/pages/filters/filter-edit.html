@@ -1,5 +1,5 @@
 {{ define "rail" }}
-  {{ template "filters-rail" (dict "g" $ "accounts" .GlobalData.Accounts "newactive" (not .Name) "import" true) }}
+  {{ template "filters-rail" (dict "g" $ "accounts" .GlobalData.Accounts "newactive" (not .Name)) }}
 {{ end }}
 
 {{ define "main-class" }} class="create-update"{{ end }}

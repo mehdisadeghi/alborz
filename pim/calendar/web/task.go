@@ -181,6 +181,10 @@ func (p *plugin) updateTask(ctx *web.Context) error {
 			return reject("")
 		}
 
+		if creating {
+			target := pimweb.Narrowed(ctx, "calendar.tasks", "cal", to.Account, to.Path)
+			return pimweb.Landed(ctx, ctx.T("notice.taskcreated"), summary, ctx.Path("calendar.task", e.object.Path), target, to.Account)
+		}
 		return pimweb.Saved(ctx, creating, ctx.T("notice.taskcreated"), summary, ctx.Path("calendar.task", e.object.Path), ctx.Path("calendar.tasks"), to.Account)
 	}
 

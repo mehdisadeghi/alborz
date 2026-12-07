@@ -178,6 +178,20 @@ func (k keys) receivedBy(to string) string {
 
 func (k keys) droppedKey(ref Ref) string { return k.droppedOf(ref.Owner) + k.names.Of(ref.ID) }
 
+// Trash entries sort by their deletion time, so the sweep and the room's eviction read the oldest first.
+func (k keys) trashKey(owner string, at time.Time, id string) string {
+	// Twenty digits keep the order the same as the numbers: the oldest entry reads first.
+	return k.trashOf(owner) + fmt.Sprintf("%020d", at.UnixNano()) + "-" + id
+}
+
+func (k keys) settingsKey(owner string) string {
+	return Name + "/settings/" + k.names.Of(strings.ToLower(owner))
+}
+
+func (k keys) trashOf(owner string) string {
+	return Name + "/trash/" + k.names.Of(strings.ToLower(owner)) + "/"
+}
+
 func (k keys) droppedOf(owner string) string {
 	return Name + "/dropped/" + k.names.Of(strings.ToLower(owner)) + "/"
 }
@@ -192,6 +206,8 @@ type Store struct {
 	ring *keyring.Ring
 	keys
 	watchers []func(accounts []string)
+	// trashBytes and trashEntries are the room an account's trash may take (ADR 112); zero is the default.
+	trashBytes, trashEntries int
 }
 
 type viewDB interface {
@@ -342,28 +358,36 @@ func (s *Store) Create(c Collection) (*Collection, error) {
 		c.ID = uuid.New().String()
 	}
 	c.Owner = strings.ToLower(c.Owner)
+	made := &c
 	err := s.change(c.Ref(), func(tx kv.Tx) error {
-		if tx.Get(s.collectionKey(c.Ref())) != nil {
-			return ErrExists
-		}
-		if owner := s.ring.Name(c.Owner); s.ring.On(owner) {
-			if err := keyed(tx).encrypt(s.ref(c.Ref()), []string{owner}); err != nil {
-				return err
-			}
-		}
-		if err := stamp(tx, &c); err != nil {
-			return err
-		}
-		c.Made = c.CTag
-		if err := put(tx, s.collectionKey(c.Ref()), &c); err != nil {
-			return err
-		}
-		if err := tx.Delete(s.droppedKey(c.Ref())); err != nil {
-			return err
-		}
-		return s.publish(tx, "", c)
+		var err error
+		made, err = s.createCollection(tx, c)
+		return err
 	})
-	return &c, err
+	return made, err
+}
+
+// createCollection keeps c in the transaction given; a collection of the same reference is refused.
+func (s *Store) createCollection(tx kv.Tx, c Collection) (*Collection, error) {
+	if tx.Get(s.collectionKey(c.Ref())) != nil {
+		return nil, ErrExists
+	}
+	if owner := s.ring.Name(c.Owner); s.ring.On(owner) {
+		if err := keyed(tx).encrypt(s.ref(c.Ref()), []string{owner}); err != nil {
+			return nil, err
+		}
+	}
+	if err := stamp(tx, &c); err != nil {
+		return nil, err
+	}
+	c.Made = c.CTag
+	if err := put(tx, s.collectionKey(c.Ref()), &c); err != nil {
+		return nil, err
+	}
+	if err := tx.Delete(s.droppedKey(c.Ref())); err != nil {
+		return nil, err
+	}
+	return &c, s.publish(tx, "", c)
 }
 
 func (s *Store) Collection(ref Ref) (*Collection, error) {
@@ -396,11 +420,20 @@ func (s *Store) Update(ref Ref, change func(*Collection)) error {
 	})
 }
 
-// Delete removes a collection with its objects and its shares; a fed calendar leaves a Dropped behind.
+// Delete moves a collection with its objects and its shares to the owner's trash, where it may be put
+// back (ADR 112); a fed calendar leaves a Dropped behind and is not kept.
 func (s *Store) Delete(ref Ref) error {
+	return s.DeleteBy(ref, ref.Owner)
+}
+
+// DeleteBy is Delete, naming who deleted it.
+func (s *Store) DeleteBy(ref Ref, by string) error {
 	return s.change(ref, func(tx kv.Tx) error {
 		c, err := get[Collection](tx, s.collectionKey(ref))
 		if err != nil {
+			return err
+		}
+		if err := s.collectionToTrash(tx, *c, by, time.Now().UTC()); err != nil {
 			return err
 		}
 		if err := s.publish(tx, c.Public, Collection{}); err != nil {
@@ -564,50 +597,57 @@ type Unless func(held string) error
 
 // PutObject writes an object as the account by.
 func (s *Store) PutObject(ref Ref, name, uid string, data []byte, unless Unless, by string) (*Object, error) {
-	now := time.Now().UTC()
-	o := &Object{Name: name, UID: uid, Data: data, ETag: ETagOf(data), Modified: now, Creator: by, Created: now, Editor: by}
+	var o *Object
 	err := s.db.Update(func(tx kv.Tx) error {
-		if err := s.writable(tx, ref, by, now); err != nil {
-			return err
-		}
-		old, err := get[Object](tx, s.objectKey(ref, name))
-		if err != nil && !errors.Is(err, ErrNotFound) {
-			return err
-		}
-		held := ""
-		if old != nil {
-			held = old.ETag
-			o.Creator, o.Created = old.Creator, old.Created
-		}
-		if unless != nil {
-			if err := unless(held); err != nil {
-				return err
-			}
-		}
-		if old != nil && old.UID != uid {
-			return ErrUIDConflict
-		}
-		if uid != "" {
-			if holder := tx.Get(s.uidKey(ref, uid)); holder != nil && string(holder) != name {
-				// An index entry is believed only where its object agrees.
-				other, err := get[Object](tx, s.objectKey(ref, string(holder)))
-				if err != nil && !errors.Is(err, ErrNotFound) {
-					return err
-				}
-				if other != nil && other.UID == uid {
-					return ErrUIDConflict
-				}
-			}
-			if err := tx.Put(s.uidKey(ref, uid), []byte(name)); err != nil {
-				return err
-			}
-		}
-		if err := put(tx, s.objectKey(ref, name), o); err != nil {
-			return err
-		}
-		return s.touch(tx, ref)
+		var err error
+		o, err = s.putObject(tx, ref, name, uid, data, unless, by, time.Now().UTC())
+		return err
 	})
 	return o, err
+}
+
+// putObject keeps an object in the transaction given, stamping the collection it lands in.
+func (s *Store) putObject(tx kv.Tx, ref Ref, name, uid string, data []byte, unless Unless, by string, now time.Time) (*Object, error) {
+	o := &Object{Name: name, UID: uid, Data: data, ETag: ETagOf(data), Modified: now, Creator: by, Created: now, Editor: by}
+	if err := s.writable(tx, ref, by, now); err != nil {
+		return nil, err
+	}
+	old, err := get[Object](tx, s.objectKey(ref, name))
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return nil, err
+	}
+	held := ""
+	if old != nil {
+		held = old.ETag
+		o.Creator, o.Created = old.Creator, old.Created
+	}
+	if unless != nil {
+		if err := unless(held); err != nil {
+			return nil, err
+		}
+	}
+	if old != nil && old.UID != uid {
+		return nil, ErrUIDConflict
+	}
+	if uid != "" {
+		if holder := tx.Get(s.uidKey(ref, uid)); holder != nil && string(holder) != name {
+			// An index entry is believed only where its object agrees.
+			other, err := get[Object](tx, s.objectKey(ref, string(holder)))
+			if err != nil && !errors.Is(err, ErrNotFound) {
+				return nil, err
+			}
+			if other != nil && other.UID == uid {
+				return nil, ErrUIDConflict
+			}
+		}
+		if err := tx.Put(s.uidKey(ref, uid), []byte(name)); err != nil {
+			return nil, err
+		}
+	}
+	if err := put(tx, s.objectKey(ref, name), o); err != nil {
+		return nil, err
+	}
+	return o, s.touch(tx, ref)
 }
 
 func (s *Store) writable(tx kv.Tx, ref Ref, by string, now time.Time) error {
@@ -719,6 +759,9 @@ func (s *Store) RemoveObject(ref Ref, name string, unless Unless, by string) err
 			if err := unless(old.ETag); err != nil {
 				return err
 			}
+		}
+		if err := s.toTrash(tx, ref, old, by, time.Now().UTC()); err != nil {
+			return err
 		}
 		if old.UID != "" {
 			if err := tx.Delete(s.uidKey(ref, old.UID)); err != nil {

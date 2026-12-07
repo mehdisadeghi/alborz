@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -30,6 +31,37 @@ func places(t *testing.T, form string) []string {
 
 // A collection made from a rail goes where the form's one picker says and shows where the reader lands; a
 // form sent without a place it had to ask for comes back saying so, the name kept.
+// landsOn checks a made collection lands on the list narrowed to it, in the account that keeps it, and
+// returns the address the reader lands on.
+func landsOn(t *testing.T, resp *Response, list, account, coll string) string {
+	t.Helper()
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("making answered %s", resp.Status)
+	}
+	at := resp.Header.Get("Location")
+	u, err := url.Parse(at)
+	if err != nil || u.Path != list || u.Query().Get("account") != account {
+		t.Fatalf("lands on %s, want %s in %s", at, list, account)
+	}
+	if !slices.ContainsFunc(u.Query()["book"], func(v string) bool { return v == coll }) &&
+		!slices.ContainsFunc(u.Query()["cal"], func(v string) bool { return v == coll }) {
+		t.Fatalf("lands on %s, which does not narrow to %s", at, coll)
+	}
+	return at
+}
+
+// marked says the rail marks the collection, the row a narrowed list marks.
+func marked(t *testing.T, page, coll string) bool {
+	t.Helper()
+	rail := Between(page, `<aside id="page-rail">`, `</aside>`)
+	for _, row := range strings.Split(rail, `class="filter-row active"`) {
+		if strings.Contains(row, coll+"&quot;") || strings.Contains(row, coll+`"`) {
+			return true
+		}
+	}
+	return false
+}
+
 func TestANewCollectionShowsWhereTheReaderLands(t *testing.T) {
 	for _, k := range []struct {
 		name, list, link, page string
@@ -57,9 +89,6 @@ func TestANewCollectionShowsWhereTheReaderLands(t *testing.T) {
 				}
 				return list, html.UnescapeString(link[1])
 			}
-			listed := func(page, path string) bool {
-				return strings.Contains(Between(page, `<aside id="page-rail">`, `</aside>`), a.Path(k.page, path))
-			}
 
 			list, form := open(nil)
 			page := c.Follow(t, form)
@@ -77,11 +106,9 @@ func TestANewCollectionShowsWhereTheReaderLands(t *testing.T) {
 				t.Errorf("sent with no place the form answered %s, notice %q", resp.Status, NoticeBar(resp.Text))
 			}
 			resp = c.PostTo(t, form, url.Values{"name": {"Groceries"}, "color": {"#22aa55"}, "place": {User2 + "|here"}})
-			if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != list {
-				t.Fatalf("made among every account it answered %s to %s, want %s", resp.Status, resp.Header.Get("Location"), list)
-			}
-			if page := c.Follow(t, list); !strings.Contains(NoticeBar(page), "Groceries") || !listed(page, Here+k.home+"groceries/") {
-				t.Errorf("the second account's new %s is not on the page the reader lands on: %q", k.name, NoticeBar(page))
+			landed := landsOn(t, resp, list, User2, Here+k.home+"groceries/")
+			if page := c.Follow(t, landed); !strings.Contains(NoticeBar(page), "Groceries") || !marked(t, page, Here+k.home+"groceries/") {
+				t.Errorf("the second account's new %s is not marked where the reader lands: %q", k.name, NoticeBar(page))
 			}
 
 			// In one account's list the picker starts on that account's default place, and what is made lands there.
@@ -97,22 +124,14 @@ func TestANewCollectionShowsWhereTheReaderLands(t *testing.T) {
 				}
 				return
 			}
-			want := a.Path(k.shown, url.Values{"account": {User2}})
-			if k.shown == k.list {
-				want = list
-			}
-			if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != want {
-				t.Fatalf("made in one account's list it answered %s to %s, want %s", resp.Status, resp.Header.Get("Location"), want)
-			}
-			if page := c.Follow(t, want); !strings.Contains(NoticeBar(page), "Errands") || !listed(page, d.At()+k.remote+"errands/") {
-				t.Errorf("the new %s is not on the page the reader lands on: %q", k.name, NoticeBar(page))
+			at := landsOn(t, resp, a.Path(k.shown), User2, d.At()+k.remote+"errands/")
+			if page := c.Follow(t, at); !strings.Contains(NoticeBar(page), "Errands") || !marked(t, page, d.At()+k.remote+"errands/") {
+				t.Errorf("the new %s is not marked where the reader lands: %q", k.name, NoticeBar(page))
 			}
 
 			// Another account's place chosen in one account's list lands in the other's, where it shows.
 			resp = c.PostTo(t, form, url.Values{"name": {"Away"}, "color": {"#22aa55"}, "place": {User + "|here"}})
-			if want := a.Path(k.list, url.Values{"account": {User}}); resp.Header.Get("Location") != want {
-				t.Errorf("made in the other account it answered %s to %s, want %s", resp.Status, resp.Header.Get("Location"), want)
-			}
+			landsOn(t, resp, a.Path(k.list), User, Here+strings.ReplaceAll(k.home, User2, User)+"away/")
 		})
 	}
 }

@@ -457,7 +457,68 @@ func (s *Store) Reseal(account string) error {
 	}
 	// What the account sees may have changed with the keys at hand.
 	s.told(owner)
+	errs = append(errs, s.resealTrash(owner))
 	return errors.Join(errs...)
+}
+
+// resealTrash brings the account's trash under the key its encryption asks for, as its collections are:
+// sealed to the account's pair while encryption is on, under the instance's key while it is off.
+func (s *Store) resealTrash(owner string) error {
+	name := s.ring.Name(owner)
+	return s.db.Update(func(tx kv.Tx) error {
+		t := keyed(tx)
+		type change struct {
+			key string
+			raw []byte
+		}
+		var changes []change
+		err := t.tx.Scan(s.trashOf(owner), func(k string, raw []byte) error {
+			var rec trashRecord
+			if json.Unmarshal(raw, &rec) != nil {
+				return nil
+			}
+			changes = append(changes, change{k, raw})
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		for _, c := range changes {
+			var rec trashRecord
+			if err := json.Unmarshal(c.raw, &rec); err != nil {
+				continue
+			}
+			plain, err := s.openTrash(tx, owner, rec)
+			if err != nil {
+				continue
+			}
+			payload, err := json.Marshal(plain)
+			if err != nil {
+				return err
+			}
+			next := trashRecord{Guest: rec.Guest, Size: rec.Size}
+			if s.ring.On(name) {
+				w, ok, err := s.ring.Wrap(name, payload, trashInfo)
+				if err != nil {
+					return err
+				}
+				if ok {
+					next.To = w
+				}
+			}
+			if next.To.Key == nil {
+				next.Key = t.key.Seal(payload)
+			}
+			raw, err := json.Marshal(next)
+			if err != nil {
+				return err
+			}
+			if err := t.tx.Put(c.key, raw); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // Drop deletes the account's collections whose key nothing at hand opens, with their shares and

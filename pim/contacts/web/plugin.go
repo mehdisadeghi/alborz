@@ -37,6 +37,8 @@ func Mount(g *web.Group, st *store.Store) (*contacts.Books, error) {
 	p := &plugin{b}
 
 	registerRoutes(p, g)
+	pimweb.RegisterTrash(g, p.DAV.Store, pimweb.TrashSection{Name: "trash", Route: "contacts.trash", Path: "/contacts/trash",
+		Section: "nav.contacts", Home: "contacts.list", Match: pimweb.TrashComponent(store.AddressBook, ""), Rail: p.bookRail})
 	srv.Searchers = append(srv.Searchers, web.Searcher{Kind: "contacts", Answers: []string{web.StarKey}, Rows: "contacts-found", Search: p.found})
 	web.Extend(srv, p.collectionPage().ShowOffer(p.DAV))
 	// Calendar registers first, so the collections on alborz come last.

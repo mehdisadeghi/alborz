@@ -59,8 +59,20 @@ func ReadPlace(ctx *web.Context, p *dav.Provider, account string) (string, strin
 	return account, p.DefaultPlace(ctx.Request().Context(), s)
 }
 
-// Preselected is where a new object goes unless the reader chooses: the account in view's first collection, else the first of all.
+// Preselected is where a new object goes unless the reader chooses: the collection the list is narrowed
+// to, else the account in view's first, else the first of all. A new object opens where the reader is.
 func Preselected(ctx *web.Context, groups []dav.Group) *dav.Collection {
+	for _, field := range []string{"book", "cal"} {
+		for _, only := range ctx.QueryParams()[field] {
+			for _, g := range groups {
+				for i := range g.Collections {
+					if g.Collections[i].Path == dav.CanonicalCollectionPath(only) {
+						return &g.Collections[i]
+					}
+				}
+			}
+		}
+	}
 	for i := range groups {
 		if groups[i].Account == ctx.URLAccount() && len(groups[i].Collections) > 0 {
 			return &groups[i].Collections[0]

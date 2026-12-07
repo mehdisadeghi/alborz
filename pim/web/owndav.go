@@ -47,6 +47,7 @@ func Mount(dav, app *web.Group) (*store.Store, error) {
 		},
 	})
 	serveOwn(dav, srv, st)
+	srv.Trash = st
 	srv.DeviceChoices, srv.CollectionKey = deviceChoices(st), st.Key
 	app.GET("server", "/settings/servers/"+web.ServerDAV, web.Scoped(handleServer))
 	app.POST("server", "/settings/servers/"+web.ServerDAV, web.Scoped(handleServer))

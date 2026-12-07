@@ -7,19 +7,24 @@
   {{$page := (index .GlobalData.Path 0)}}
   {{ $section := $page }}
   {{ range tuple "message" "compose" "mail" "import" "new-mailbox" "rename-mailbox" "delete-mailbox" }}{{ if eq $page . }}{{ $section = "mailbox" }}{{ end }}{{ end }}
-  <nav>
+  {{/* The collection forms and their trash sit under their section's path, and its pages under the section's. */}}
+  {{ if eq $page "calendars" }}{{ $section = "calendar" }}{{ end }}
+  {{ if eq $page "address-books" }}{{ $section = "contacts" }}{{ end }}
+  {{/* The shared collection form names the section it makes one for. */}}
+  {{ if eq $page "calendars" }}{{ with .GlobalData.URL.Query.Get "for" }}{{ $section = . }}{{ end }}{{ end }}
+  <nav id="prime-nav">
     {{ if .GlobalData.LoggedIn }}
     <label for="sidebar" class="sidebar-button" aria-hidden="true" data-tour="rail accounts settings">{{ template "icon" "menu" }}</label>
     {{ template "rail-toggle" $ }}
     <span class="header-brand">{{ template "brand" (dict "g" $ "build" .GlobalData.Revision) }}</span>
     {{ end }}
-    {{$q := account "?" .GlobalData.Scope}}
+      {{$q := account "?" .GlobalData.Scope}}
     {{ template "nav-section" (dict "href" (printf "%s%s" (url "mail.mailbox" "INBOX") $q) "go" "m" "tour" "sections" "active" (eq $section "mailbox") "icon" "mail" "label" ($.T "nav.email")) }}
-    {{ template "nav-section" (dict "href" (printf "%s%s" (url "calendar.month") $q) "go" "l" "active" (eq $page "calendar") "icon" "month" "label" ($.T "nav.calendar")) }}
-    {{ template "nav-section" (dict "href" (printf "%s%s" (url "contacts.list") $q) "go" "c" "active" (eq $page "contacts") "icon" "users" "label" ($.T "nav.contacts")) }}
-    {{ template "nav-section" (dict "href" (printf "%s%s" (url "calendar.tasks") $q) "go" "k" "active" (eq $page "tasks") "icon" "tasks" "label" ($.T "nav.tasks")) }}
-    {{ template "nav-section" (dict "href" (printf "%s%s" (url "calendar.journal") $q) "go" "j" "active" (eq $page "journal") "icon" "journal" "label" ($.T "nav.journal")) }}
-    {{ template "nav-section" (dict "href" (printf "%s%s" (url "filters.list") $q) "go" "f" "active" (eq $page "filters") "icon" "filter" "label" ($.T "nav.filters")) }}
+    {{ template "nav-section" (dict "href" (printf "%s%s" (url "calendar.month") $q) "go" "l" "active" (eq $section "calendar") "icon" "month" "label" ($.T "nav.calendar")) }}
+    {{ template "nav-section" (dict "href" (printf "%s%s" (url "contacts.list") $q) "go" "c" "active" (eq $section "contacts") "icon" "users" "label" ($.T "nav.contacts")) }}
+    {{ template "nav-section" (dict "href" (printf "%s%s" (url "calendar.tasks") $q) "go" "k" "active" (eq $section "tasks") "icon" "tasks" "label" ($.T "nav.tasks")) }}
+    {{ template "nav-section" (dict "href" (printf "%s%s" (url "calendar.journal") $q) "go" "j" "active" (eq $section "journal") "icon" "journal" "label" ($.T "nav.journal")) }}
+    {{ template "nav-section" (dict "href" (printf "%s%s" (url "filters.list") $q) "go" "f" "active" (eq $section "filters") "icon" "filter" "label" ($.T "nav.filters")) }}
     {{ if .GlobalData.LoggedIn }}
     <button type="button" class="nav-search-open" data-tour="search" commandfor="search-dialog" command="show-modal" title="{{$.T "search.title"}}" aria-label="{{$.T "search.title"}}">{{ template "icon" "search" }}<span class="label">{{$.T "search.placeholder"}}</span><kbd aria-hidden="true">/</kbd></button>
     {{/* Icons of one width each, so nothing moves when the scope changes. */}}
@@ -91,12 +96,12 @@
 <div class="phone-bar-shell">
 <nav class="phone-bar" aria-label="{{$.T "a11y.sections"}}">
   {{ template "nav-section" (dict "href" (printf "%s%s" (url "mail.mailbox" "INBOX") $q) "active" (eq $section "mailbox") "icon" "mail" "label" ($.T "nav.email")) }}
-  {{ template "nav-section" (dict "href" (printf "%s%s" (url "calendar.month") $q) "active" (eq $page "calendar") "icon" "month" "label" ($.T "nav.calendar")) }}
-  {{ template "nav-section" (dict "href" (printf "%s%s" (url "contacts.list") $q) "class" "phone-bar-extra" "active" (eq $page "contacts") "icon" "users" "label" ($.T "nav.contacts")) }}
+  {{ template "nav-section" (dict "href" (printf "%s%s" (url "calendar.month") $q) "active" (eq $section "calendar") "icon" "month" "label" ($.T "nav.calendar")) }}
+  {{ template "nav-section" (dict "href" (printf "%s%s" (url "contacts.list") $q) "class" "phone-bar-extra" "active" (eq $section "contacts") "icon" "users" "label" ($.T "nav.contacts")) }}
   <span class="phone-bar-slot" aria-hidden="true"></span>
-  {{ template "nav-section" (dict "href" (printf "%s%s" (url "calendar.tasks") $q) "active" (eq $page "tasks") "icon" "tasks" "label" ($.T "nav.tasks")) }}
-  {{ template "nav-section" (dict "href" (printf "%s%s" (url "calendar.journal") $q) "class" "phone-bar-extra" "active" (eq $page "journal") "icon" "journal" "label" ($.T "nav.journal")) }}
-  {{ template "nav-section" (dict "href" (printf "%s%s" (url "filters.list") $q) "class" "phone-bar-extra" "active" (eq $page "filters") "icon" "filter" "label" ($.T "nav.filters")) }}
+  {{ template "nav-section" (dict "href" (printf "%s%s" (url "calendar.tasks") $q) "active" (eq $section "tasks") "icon" "tasks" "label" ($.T "nav.tasks")) }}
+  {{ template "nav-section" (dict "href" (printf "%s%s" (url "calendar.journal") $q) "class" "phone-bar-extra" "active" (eq $section "journal") "icon" "journal" "label" ($.T "nav.journal")) }}
+  {{ template "nav-section" (dict "href" (printf "%s%s" (url "filters.list") $q) "class" "phone-bar-extra" "active" (eq $section "filters") "icon" "filter" "label" ($.T "nav.filters")) }}
   {{ $more := $.T "common.more" }}
   {{ $child := "" }}
   {{ if eq $page "contacts" }}{{ $child = $.T "nav.contacts" }}{{ end }}
@@ -104,9 +109,9 @@
   {{ if eq $page "filters" }}{{ $child = $.T "nav.filters" }}{{ end }}
   <button type="button" class="phone-bar-more{{ if $child }} active{{ end }}" popovertarget="phone-sections" title="{{$more}}{{ with $child }}: {{.}}{{ end }}" aria-label="{{$more}}{{ with $child }}: {{.}}{{ end }}">{{ template "icon" "more" }}<span class="label">{{ if $child }}{{$child}}{{ else }}{{$more}}{{ end }}</span></button>
   <div id="phone-sections" class="overflow-menu phone-sections" popover aria-label="{{$more}}">
-    {{ template "nav-section" (dict "href" (printf "%s%s" (url "contacts.list") $q) "active" (eq $page "contacts") "icon" "users" "label" ($.T "nav.contacts")) }}
-    {{ template "nav-section" (dict "href" (printf "%s%s" (url "calendar.journal") $q) "active" (eq $page "journal") "icon" "journal" "label" ($.T "nav.journal")) }}
-    {{ template "nav-section" (dict "href" (printf "%s%s" (url "filters.list") $q) "active" (eq $page "filters") "icon" "filter" "label" ($.T "nav.filters")) }}
+    {{ template "nav-section" (dict "href" (printf "%s%s" (url "contacts.list") $q) "active" (eq $section "contacts") "icon" "users" "label" ($.T "nav.contacts")) }}
+    {{ template "nav-section" (dict "href" (printf "%s%s" (url "calendar.journal") $q) "active" (eq $section "journal") "icon" "journal" "label" ($.T "nav.journal")) }}
+    {{ template "nav-section" (dict "href" (printf "%s%s" (url "filters.list") $q) "active" (eq $section "filters") "icon" "filter" "label" ($.T "nav.filters")) }}
   </div>
 </nav>
 </div>

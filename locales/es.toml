@@ -84,6 +84,7 @@
 "notfound.part" = "El mensaje %s no tiene esa parte."
 "notfound.signature" = "No hay ninguna firma llamada %s."
 "notfound.collection" = "No existe esa colección."
+"notfound.trash" = "No existe ese elemento eliminado."
 "notfound.event" = "No existe ese evento."
 "notfound.task" = "No existe esa tarea."
 "unreadable" = "El servidor envió este elemento en una forma que no se puede leer."
@@ -618,6 +619,8 @@
 "settings.forgotten" = "Ajustes olvidados."
 "settings.account" = "Cuenta"
 "settings.general" = "General"
+"settings.deleted" = "Elementos eliminados"
+"settings.keeptrash" = "Guardar lo eliminado"
 "settings.appearance" = "Apariencia y navegación"
 "settings.reading" = "Lectura de correo"
 "settings.writing" = "Redacción de correo"
@@ -1371,6 +1374,20 @@
 "share.kindjournal" = "Diario"
 "share.kindjournalmail" = "%s quiere compartir el diario «%s» contigo"
 "form.notdate" = "Eso no es una fecha."
+"pim.trash.none" = "No hay nada eliminado."
+"pim.trash.deleted" = "Eliminado el %s"
+"pim.trash.guest" = "eliminado por %s"
+"pim.trash.restore" = "Restaurar"
+"pim.trash.drop" = "Eliminar para siempre"
+"pim.trash.empty" = "Vaciar la papelera"
+"pim.trash.held" = "Ya hay una colección con ese nombre; cámbiale el nombre primero."
+"pim.trash.taken" = "Otro objeto tiene este identificador."
+"notice.restored" = "Restaurado."
+"notice.trashdropped" = "Eliminado para siempre."
+
+
+"pim.trash.elsewhere" = "Lo que borras en otro servidor es definitivo allí."
+
 ["calendar.more"]
 one = "%d más"
 other = "%d más"
@@ -1632,3 +1649,11 @@ other = "%d libretas de direcciones"
 ["devices.gone"]
 one = "%d colección ya no existe"
 other = "%d colecciones ya no existen"
+
+["pim.trash.objectcount"]
+one = "%d objeto"
+other = "%d objetos"
+
+["pim.trash.dropped"]
+one = "Un elemento eliminado para siempre."
+other = "%d elementos eliminados para siempre."

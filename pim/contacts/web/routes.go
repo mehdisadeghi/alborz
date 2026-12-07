@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"net/url"
 	"time"
 
 	"git.mehdix.org/alborz"
@@ -130,6 +131,8 @@ func (p *plugin) bookRail(ctx *web.Context) (pimweb.Rail, error) {
 	}
 	infos, _, err := contacts.Visible(ctx.Request().Context(), accounts, ctx.URLAccount(), nil)
 	rail.Items = infos
+	// Starred stays beside the collections on every page of the section, forms included.
+	rail.Views = map[string]any{"path": ctx.Path("contacts.list"), "view": ctx.QueryParam("view"), "account": ctx.URLAccount()}
 	if err != nil {
 		return rail, err
 	}
@@ -141,10 +144,11 @@ func (p *plugin) bookRail(ctx *web.Context) (pimweb.Rail, error) {
 	rail.Groups = contactGroupRows(ctx, list.Groups, list.Group, ctx.URLAccount())
 	rail.Categories = contactCategoryRows(ctx, list.Categories, list.Category, ctx.URLAccount())
 	// The new-group action stays on the rail wherever it is drawn, as every action does.
-	q := "?"
-	if ctx.URLAccount() != "" {
-		q = "&account=" + web.QueryValue(ctx.URLAccount())
+	q := url.Values{"kind": {"group"}}
+	if account := ctx.URLAccount(); account != "" {
+		q.Set("account", account)
 	}
-	rail.GroupNew = map[string]any{"href": ctx.Path("contacts.contact.create") + q + "kind=group", "label": ctx.T("contacts.newgroup")}
+	rail.GroupNew = map[string]any{"href": web.QueryPath(ctx.Path("contacts.contact.create"), q),
+		"label": ctx.T("contacts.newgroup")}
 	return rail, nil
 }

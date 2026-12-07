@@ -199,6 +199,9 @@ func (p *plugin) updateContact(ctx *web.Context) error {
 			return err
 		}
 		card = make(vcard.Card)
+		if ctx.QueryParam("kind") == "group" {
+			card.SetKind(vcard.KindGroup)
+		}
 		currentAddressBook = pimweb.Preselected(ctx, groups)
 	}
 
@@ -336,6 +339,14 @@ func (p *plugin) updateContact(ctx *web.Context) error {
 		}
 		// The PUT answer carries only the path, so the card as written names the contact.
 		named := contacts.AddressObject{AddressObject: &carddav.AddressObject{Path: made.Path, Card: card}}
+		if creating {
+			// A new contact opens its book, narrowed to it; a new group the group on the rail.
+			target := pimweb.Narrowed(ctx, "contacts.list", "book", to.Account, to.Path)
+			if named.IsGroup() {
+				target = pimweb.Narrowed(ctx, "contacts.list", "group", to.Account, named.UID())
+			}
+			return pimweb.Landed(ctx, ctx.T("notice.contactcreated"), named.DisplayName(), ctx.Path("contacts.contact", named.Path), target, to.Account)
+		}
 		return pimweb.Saved(ctx, creating, ctx.T("notice.contactcreated"), named.DisplayName(), ctx.Path("contacts.contact", named.Path), ctx.Path("contacts.list"), to.Account)
 	}
 

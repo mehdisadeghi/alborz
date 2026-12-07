@@ -34,6 +34,7 @@ var (
 	chrome = flag.String("chrome", "", "Chrome or chrome-headless-shell binary; default: found on PATH or in /Applications")
 	port   = flag.Int("port", 9233, "Chrome's remote debugging port")
 	plain  = flag.Bool("noscript", false, "load pages with scripting disabled; -js still runs, as DevTools does")
+	theme  = flag.String("theme", "", "theme cookie to render with, as glass, ink, solarized or sublime")
 )
 
 func TestPreview(t *testing.T) {
@@ -95,6 +96,15 @@ func TestPreview(t *testing.T) {
 		c.Post(t, "settings.devices.create", form)
 	}
 	a.DAV(t, http.MethodDelete, gone, nil, "")
+	// One event too, so the trash shows both an object and a collection.
+	a.Put(t, calendar+"gone.ics", "text/calendar", Event("gone", "Old event"))
+	a.DAV(t, http.MethodDelete, calendar+"gone.ics", nil, "")
+	if *theme != "" {
+		// The scheme is the profile's, not a cookie the harness can set before the page renders.
+		if resp := c.Post(t, "settings.profile", url.Values{"theme": {*theme}}); resp.StatusCode != http.StatusFound {
+			t.Fatalf("choosing the theme answered %s", resp.Status)
+		}
+	}
 	devices, _, err := a.Server.Devices.List(User)
 	if err != nil {
 		t.Fatal(err)
@@ -114,6 +124,7 @@ func TestPreview(t *testing.T) {
 		"copy": a.Path("calendar.event.copy", Here+calendar+"record.ics"), "create": a.Path("calendar.event.create"), "import": a.Path("calendar.import"),
 		"devices": a.Path("settings.devices", url.Values{"account": {User}}), "devicecreate": a.Path("settings.devices.create", url.Values{"account": {User}}),
 		"device":    a.Path("settings.device", devices[0].ID, url.Values{"account": {User}}),
+		"trash":     a.Path("calendar.trash", url.Values{"account": {User}}),
 		"monthlist": a.Path("calendar.month", url.Values{"view": {"list"}, "span": {"month"}}), "monthday": a.Path("calendar.month", url.Values{"view": {"list"}, "span": {"month"}, "group": {"day"}}), "search": a.Path("calendar.search", url.Values{"query": {"proposal"}}),
 	}
 	var js string
@@ -224,6 +235,9 @@ func (b browser) shot(t *testing.T, base, path string, cookie *http.Cookie, widt
 		// A browser signs in through a page whose helpers.js writes its zone; signed in by cookie, the tab writes it here.
 		zone, _ := cdp.eval(t, "Intl.DateTimeFormat().resolvedOptions().timeZone").(string)
 		cdp.call(t, "Network.setCookie", map[string]any{"name": "alborz_tz", "value": zone, "url": base, "path": "/"})
+	}
+	if *theme != "" {
+		cdp.call(t, "Network.setCookie", map[string]any{"name": "alborz_theme", "value": *theme, "url": base, "path": "/"})
 	}
 	cdp.call(t, "Emulation.setDeviceMetricsOverride", map[string]any{"width": width, "height": *height, "deviceScaleFactor": 1, "mobile": phone})
 	cdp.call(t, "Emulation.setTouchEmulationEnabled", map[string]any{"enabled": phone, "maxTouchPoints": 1})

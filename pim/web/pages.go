@@ -242,17 +242,9 @@ func (pg Page) HandleCreate(p *dav.Provider, form func(*web.Context) (CreateForm
 			return web.RenderRefused(ctx, "pim/collection-create", data, ctx.Tf("form.collectionnotlisted", data.Name))
 		}
 		object := ctx.Path(pg.Collection, path)
-		// The page the form was opened from shows it only in its own account and section.
-		shown := ctx.Path(pg.section(ctx, info.Components).List)
-		if scope := ctx.URLAccount(); shown != list || scope != "" && scope != data.Account {
-			ctx.Made(sentence, data.Name, web.AccountURL(object, data.Account), "")
-			return ctx.FoundRedirect(web.AccountURL(shown, data.Account))
-		}
-		account := ""
-		if data.Account != ctx.Login.Username() {
-			account = data.Account
-		}
-		return Made(ctx, sentence, data.Name, object, list, account)
+		// The new collection's own section, narrowed to it, so the rail marks what was made.
+		shown := pg.narrowed(ctx.Path(pg.section(ctx, info.Components).List), data.Account, path)
+		return Landed(ctx, sentence, data.Name, object, shown, data.Account)
 	}
 }
 
@@ -534,6 +526,15 @@ func (pg Page) query(ctx *web.Context) string {
 
 // listOf is the section's list as the page was opened from it, no longer narrowed to the collection; opened
 // from elsewhere, the list in the collection's account.
+// narrowed is list with one collection in view, in the account that keeps it, so the rail marks that row.
+func (pg Page) narrowed(list, account, path string) string {
+	q := url.Values{pg.Field: {dav.CanonicalCollectionPath(path)}}
+	if account != "" {
+		q.Set("account", account)
+	}
+	return web.QueryPath(list, q)
+}
+
 func (pg Page) listOf(ctx *web.Context, s Section) string {
 	list, next := ctx.Path(s.List), ctx.NextOr("")
 	for _, from := range []string{next, web.ReturnOf(next)} {
@@ -833,29 +834,29 @@ func collectionName(f importFile) string {
 }
 
 // importMany brings each file into a new collection in place, or all into the chosen one, with one notice.
-func (pg Page) importMany(ctx *web.Context, list string, files []importFile, place string, isNew bool, collPath string) error {
+func (pg Page) importMany(ctx *web.Context, list string, files []importFile, place string, isNew bool, collPath string) (string, error) {
 	// Every file is checked before anything is made, so a bad one leaves no empty collection behind.
 	begins := map[string]string{".ics": "BEGIN:VCALENDAR", ".vcf": "BEGIN:VCARD"}[pg.Ext]
 	for _, f := range files {
 		if !strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(string(f.raw), "\ufeff")), begins) {
-			return &pim.UnreadableError{Err: fmt.Errorf(ctx.T("import.notkind"), f.name, pg.Ext)}
+			return "", &pim.UnreadableError{Err: fmt.Errorf(ctx.T("import.notkind"), f.name, pg.Ext)}
 		}
 	}
-	objects, collections := 0, 0
+	objects, collections, written := 0, 0, ""
 	for _, f := range files {
 		target := collPath
 		if isNew {
 			var err error
 			if target, err = pg.createFree(ctx, list, collectionName(f), place); err != nil {
-				return err
+				return "", err
 			}
 			collections++
 		}
 		n, err := pg.Import(ctx, target, f.raw)
 		if err != nil {
-			return &fileError{f.name, err}
+			return "", &fileError{f.name, err}
 		}
-		objects += n
+		objects, written = objects+n, target
 	}
 	pg.Forget(ctx.Login.Username())
 	if !isNew {
@@ -863,7 +864,11 @@ func (pg Page) importMany(ctx *web.Context, list string, files []importFile, pla
 	}
 	g := web.GlobalRenderData{Lang: ctx.PageLanguage()}
 	ctx.PutNotice(fmt.Sprintf(ctx.T("import.bundle"+strings.TrimPrefix(pg.Ext, ".")), g.Num(collections), g.Num(objects)))
-	return nil
+	// One collection written is the one the reader wants to see; several leave the list to show them.
+	if collections > 1 {
+		return "", nil
+	}
+	return written, nil
 }
 
 // createFree makes the collection under name, or the first free "name 2", "name 3".
@@ -1137,15 +1142,21 @@ func (pg Page) HandleImportPage(p *dav.Provider, list, section, title, hint, key
 			data.Refused(err.Error())
 			return ctx.Render(http.StatusUnprocessableEntity, "pim/import", data)
 		}
-		redirectList := func() error { return ctx.FoundRedirect(ctx.URL(list)) }
+		narrowed := func(target string) error {
+			if target == "" {
+				return ctx.FoundRedirect(ctx.URL(list))
+			}
+			return ctx.FoundRedirect(pg.narrowed(ctx.Path(list), acct, target))
+		}
 		if place, isNew := strings.CutPrefix(collPath, newPrefix); isNew || len(files) > 1 {
-			if err := pg.importMany(ctx, ctx.Path(list), files, place, isNew, collPath); pim.ImportAnswered(err) {
+			written, err := pg.importMany(ctx, ctx.Path(list), files, place, isNew, collPath)
+			if pim.ImportAnswered(err) {
 				data.Refused(ImportRefusal(ctx, err))
 				return ctx.Render(http.StatusUnprocessableEntity, "pim/import", data)
 			} else if err != nil {
 				return err
 			}
-			return redirectList()
+			return narrowed(written)
 		}
 		if err := pg.importRaw(ctx, collPath, raw); pim.ImportAnswered(err) {
 			// A file that is not what it claims answers on the form, where another can be picked.
@@ -1154,7 +1165,7 @@ func (pg Page) HandleImportPage(p *dav.Provider, list, section, title, hint, key
 		} else if err != nil {
 			return err
 		}
-		return redirectList()
+		return narrowed(collPath)
 	}
 	return page, over
 }

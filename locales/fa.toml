@@ -84,6 +84,7 @@
 "notfound.part" = "نامهٔ %s چنین بخشی ندارد."
 "notfound.signature" = "امضایی به نام %s نیست."
 "notfound.collection" = "چنین مجموعه‌ای نیست."
+"notfound.trash" = "چنین حذف‌شده‌ای نیست."
 "notfound.event" = "چنین رویدادی نیست."
 "notfound.task" = "چنین کاری نیست."
 "unreadable" = "سرور این مورد را به شکلی فرستاد که خوانده نمی‌شود."
@@ -615,6 +616,8 @@
 "settings.forgotten" = "تنظیمات فراموش شد."
 "settings.account" = "حساب"
 "settings.general" = "عمومی"
+"settings.deleted" = "حذف‌شده‌ها"
+"settings.keeptrash" = "نگه‌داشتن حذف‌شده‌ها"
 "settings.appearance" = "ظاهر و ناوبری"
 "settings.reading" = "خواندن ایمیل"
 "settings.writing" = "نوشتن ایمیل"
@@ -1371,6 +1374,20 @@
 "share.kindjournal" = "دفتر یادداشت"
 "share.kindjournalmail" = "%s می‌خواهد دفتر یادداشت «%s» را با شما به اشتراک بگذارد"
 "form.notdate" = "این تاریخ نیست."
+"pim.trash.none" = "چیزی حذف نشده."
+"pim.trash.deleted" = "حذف‌شده در %s"
+"pim.trash.guest" = "حذف‌شده به دست %s"
+"pim.trash.restore" = "بازگرداندن"
+"pim.trash.drop" = "حذف همیشگی"
+"pim.trash.empty" = "خالی کردن سطل زباله"
+"pim.trash.held" = "مجموعه‌ای با این نام هست؛ نخست نامش را عوض کن."
+"pim.trash.taken" = "شیء دیگری این شناسه را دارد."
+"notice.restored" = "بازگردانده شد."
+"notice.trashdropped" = "برای همیشه حذف شد."
+
+
+"pim.trash.elsewhere" = "حذف روی سرور دیگر همان‌جا قطعی است."
+
 ["calendar.more"]
 one = "%d مورد دیگر"
 other = "%d مورد دیگر"
@@ -1632,3 +1649,11 @@ other = "%d دفترچهٔ نشانی"
 ["devices.gone"]
 one = "%d مجموعه دیگر وجود ندارد"
 other = "%d مجموعه دیگر وجود ندارد"
+
+["pim.trash.objectcount"]
+one = "%d مورد"
+other = "%d مورد"
+
+["pim.trash.dropped"]
+one = "%d مورد برای همیشه حذف شد."
+other = "%d مورد برای همیشه حذف شد."

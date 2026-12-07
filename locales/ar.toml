@@ -83,6 +83,7 @@
 "notfound.part" = "ليس في الرسالة %s هذا الجزء."
 "notfound.signature" = "لا يوجد توقيع باسم %s."
 "notfound.collection" = "لا توجد هذه المجموعة."
+"notfound.trash" = "لا يوجد عنصر محذوف بهذا الشكل."
 "notfound.event" = "لا يوجد هذا الحدث."
 "notfound.task" = "لا توجد هذه المهمة."
 "unreadable" = "أرسل الخادم هذا العنصر بصيغة لا يمكن قراءتها."
@@ -605,6 +606,8 @@
 "settings.forgotten" = "تم نسيان الإعدادات."
 "settings.account" = "الحساب"
 "settings.general" = "عام"
+"settings.deleted" = "العناصر المحذوفة"
+"settings.keeptrash" = "الاحتفاظ بالمحذوفات"
 "settings.appearance" = "المظهر والتنقّل"
 "settings.reading" = "قراءة البريد"
 "settings.writing" = "كتابة البريد"
@@ -1371,6 +1374,20 @@
 "settings.phonebarhint" = "تظهر الأقسام والإجراء الرئيسي أسفل الشاشة."
 "a11y.sections" = "الأقسام"
 
+"pim.trash.none" = "لا شيء محذوف."
+"pim.trash.deleted" = "حُذف في %s"
+"pim.trash.guest" = "حذفه %s"
+"pim.trash.restore" = "استعادة"
+"pim.trash.drop" = "حذف نهائي"
+"pim.trash.empty" = "إفراغ المحذوفات"
+"pim.trash.held" = "توجد مجموعة بهذا الاسم؛ أعد تسميتها أولاً."
+"pim.trash.taken" = "ثمة عنصر آخر يحمل هذا المعرّف."
+"notice.restored" = "تمت الاستعادة."
+"notice.trashdropped" = "حُذف نهائياً."
+
+
+"pim.trash.elsewhere" = "الحذف على خادم آخر نهائي هناك."
+
 ["calendar.more"]
 one = "%d آخر"
 other = "%d أخرى"
@@ -1630,3 +1647,11 @@ other = "%d دفاتر عناوين"
 ["devices.gone"]
 one = "%d مجموعة لم تعد موجودة"
 other = "%d مجموعات لم تعد موجودة"
+
+["pim.trash.objectcount"]
+one = "عنصر واحد (%d)"
+other = "%d عناصر"
+
+["pim.trash.dropped"]
+one = "حُذف عنصر واحد نهائياً."
+other = "حُذفت %d عناصر نهائياً."

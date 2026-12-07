@@ -140,3 +140,19 @@ func TestAnImportSkipsTheEventItCannotWrite(t *testing.T) {
 		t.Error("the event go-ical refused was written")
 	}
 }
+
+// An import lands on the list narrowed to the collection it wrote, so the rail marks it.
+func TestAnImportLandsOnTheCollectionItWrote(t *testing.T) {
+	a := Alborz(t)
+	c := a.SignIn(t, User)
+	book := Here + c.CreateBook(t, "Friends")
+	resp := c.Upload(t, "contacts.import", url.Values{"collection": {User + "|" + book}},
+		[]File{{Field: "file", Name: "ada.vcf", Body: strings.NewReader("BEGIN:VCARD\r\nVERSION:4.0\r\nUID:ada\r\nFN:Ada\r\nEND:VCARD\r\n")}})
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("the import answered %s", resp.Status)
+	}
+	u, err := url.Parse(resp.Header.Get("Location"))
+	if err != nil || u.Path != a.Path("contacts.list") || u.Query().Get("book") != book {
+		t.Fatalf("lands on %s, want the contacts' list narrowed to %s", resp.Header.Get("Location"), book)
+	}
+}

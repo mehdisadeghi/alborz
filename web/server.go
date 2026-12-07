@@ -65,6 +65,9 @@ type Server struct {
 	// OnSent hears of a message that left, from the account that sent it, with everyone it went to.
 	OnSent []func(*Context, *alborz.Login, []*mail.Address) error
 
+	// Trash is the collections' trash, whose account choice the General page keeps (ADR 112).
+	Trash TrashSwitch
+
 	assetsMu sync.Mutex
 	assets   map[string]assetStamp
 
@@ -86,6 +89,12 @@ type loaded struct {
 	// custom is the deployment's own stylesheet, loaded last so it can override the theme without forking it.
 	custom      []byte
 	customStamp string
+}
+
+// TrashSwitch is the trash choice an account keeps with its collections.
+type TrashSwitch interface {
+	TrashOff(account string) (bool, error)
+	SetTrashOff(account string, off bool) error
 }
 
 // Options are alborz's, and what the web adds.

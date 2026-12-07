@@ -84,6 +84,7 @@
 "notfound.part" = "Nachricht %s hat keinen solchen Teil."
 "notfound.signature" = "Es gibt keine Signatur namens %s."
 "notfound.collection" = "Diese Sammlung gibt es nicht."
+"notfound.trash" = "So ein gelöschter Eintrag ist nicht da."
 "notfound.event" = "Diesen Termin gibt es nicht."
 "notfound.task" = "Diese Aufgabe gibt es nicht."
 "unreadable" = "Der Server hat diesen Eintrag in einer Form geschickt, die nicht gelesen werden kann."
@@ -618,6 +619,8 @@
 "settings.forgotten" = "Einstellungen vergessen."
 "settings.account" = "Konto"
 "settings.general" = "Allgemein"
+"settings.deleted" = "Gelöschtes"
+"settings.keeptrash" = "Gelöschtes aufbewahren"
 "settings.appearance" = "Darstellung und Navigation"
 "settings.reading" = "E-Mails lesen"
 "settings.writing" = "E-Mails verfassen"
@@ -1371,6 +1374,20 @@
 "share.kindjournal" = "Journal"
 "share.kindjournalmail" = "%s möchte das Journal „%s“ mit dir teilen"
 "form.notdate" = "Das ist kein Datum."
+"pim.trash.none" = "Nichts ist gelöscht."
+"pim.trash.deleted" = "Gelöscht am %s"
+"pim.trash.guest" = "gelöscht von %s"
+"pim.trash.restore" = "Wiederherstellen"
+"pim.trash.drop" = "Endgültig löschen"
+"pim.trash.empty" = "Papierkorb leeren"
+"pim.trash.held" = "Eine Sammlung dieses Namens ist da; benenne sie zuerst um."
+"pim.trash.taken" = "Ein anderes Objekt hat diese Kennung."
+"notice.restored" = "Wiederhergestellt."
+"notice.trashdropped" = "Endgültig gelöscht."
+
+
+"pim.trash.elsewhere" = "Löschungen auf einem anderen Server sind dort endgültig."
+
 ["calendar.more"]
 one = "%d weiterer Termin"
 other = "%d weitere Termine"
@@ -1633,3 +1650,11 @@ other = "%d Adressbücher"
 ["devices.gone"]
 one = "%d Sammlung existiert nicht mehr"
 other = "%d Sammlungen existieren nicht mehr"
+
+["pim.trash.objectcount"]
+one = "%d Objekt"
+other = "%d Objekte"
+
+["pim.trash.dropped"]
+one = "Ein Eintrag endgültig gelöscht."
+other = "%d Einträge endgültig gelöscht."

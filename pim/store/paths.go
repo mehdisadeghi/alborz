@@ -366,7 +366,7 @@ func (s *Store) removeWithOptions(ctx context.Context, p string, kind Kind, opts
 	case at.object == "" && limited:
 		return errForbidden
 	case at.object == "" && may == own:
-		return storeError(s.Delete(at.ref))
+		return storeError(s.DeleteBy(at.ref, userOf(ctx)))
 	case at.object == "":
 		return storeError(s.Answer(at.ref, userOf(ctx), false))
 	case may < write:
@@ -390,6 +390,10 @@ func httpError(code int, cause error) error {
 
 func storeError(err error) error {
 	switch {
+	case errors.Is(err, ErrTrashGone):
+		return errNotFound
+	case errors.Is(err, ErrNoCollection), errors.Is(err, ErrUIDConflict):
+		return httpError(http.StatusConflict, err)
 	case errors.Is(err, ErrNotFound):
 		return errNotFound
 	case errors.Is(err, ErrForbidden):

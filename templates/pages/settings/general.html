@@ -87,6 +87,19 @@
           </div>
         </section>
 
+        {{ if .Trash }}
+        <section class="settings-section" aria-labelledby="deleted">
+          <h2 id="deleted">{{$.T "settings.deleted"}}</h2>
+          <div class="action-group">
+            <input type="hidden" name="trash_preferences" value="1">
+            <label for="keep_deleted" class="checkbox">
+              <input type="checkbox" name="keep_deleted" id="keep_deleted" value="1"{{if not .NoTrash}} checked{{end}}>
+              {{$.T "settings.keeptrash"}}
+            </label>
+          </div>
+        </section>
+        {{ end }}
+
         <section class="settings-section" aria-labelledby="writing">
           <h2 id="writing">{{$.T "settings.writing"}}</h2>
           <input type="hidden" name="writing_preferences" value="1">

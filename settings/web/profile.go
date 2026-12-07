@@ -43,6 +43,9 @@ type ProfileRenderData struct {
 	// Shown is the profile the form was drawn from, which a save compares the form against.
 	Shown    string
 	Gestures []GestureSetting
+	// Trash says the account keeps deleted items, and NoTrash that it does not.
+	Trash   bool
+	NoTrash bool
 }
 
 // GestureSetting offers the two physical swipe directions for one section.
@@ -77,6 +80,16 @@ func handleProfile(ctx *web.Context) error {
 			return err
 		}
 		accounts := ctx.Accounts()
+		keep := true
+		if ctx.Server.Trash != nil {
+			for _, login := range ctx.Logins() {
+				off, err := ctx.Server.Trash.TrashOff(login.Username())
+				if err != nil {
+					return err
+				}
+				keep = keep && !off
+			}
+		}
 		// The picker marks the account the stored address names (ADR 108).
 		if login := ctx.LoginFor(p.Writing.DefaultAccount); login != nil {
 			p.Writing.DefaultAccount = login.Username()
@@ -103,6 +116,8 @@ func handleProfile(ctx *web.Context) error {
 			LockMinutes:      lockMinutes(ctx.Session().Lock()),
 			Shown:            string(shown),
 			Gestures:         gestureSettings(ctx, p.Gestures),
+			Trash:            ctx.Server.Trash != nil,
+			NoTrash:          !keep,
 		})
 	}
 	shown := ctx.Profile()
@@ -225,6 +240,17 @@ func handleProfile(ctx *web.Context) error {
 		lockAfter = time.Duration(minutes) * time.Minute
 		if err != nil || lockAfter < alborz.MinLockAfter {
 			return render(http.StatusUnprocessableEntity, ctx.T("form.lockminutes"), shown)
+		}
+	}
+	// The trash is kept with each account's collections, so the one choice goes to every account.
+	if ctx.Server.Trash != nil {
+		if _, ok := sent["keep_deleted"]; ok || sent["trash_preferences"] != nil {
+			off := ctx.FormValue("keep_deleted") != "1"
+			for _, login := range ctx.Logins() {
+				if err := ctx.Server.Trash.SetTrashOff(login.Username(), off); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	if err := ctx.UpdateProfile(func(stored *alborz.Profile) {

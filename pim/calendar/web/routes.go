@@ -63,6 +63,8 @@ func (p *plugin) calendarRail(ctx *web.Context, kind func([]string) bool, chosen
 	}
 	infos, _, err := calendar.Visible(ctx.Request().Context(), accounts, ctx.URLAccount(), nil, kind, chosen)
 	rail.Items = infos
+	// Starred stays beside the collections on every page of the section, forms included.
+	rail.Views = map[string]any{"path": ctx.Path(list), "view": ctx.QueryParam("view"), "account": ctx.URLAccount()}
 	return rail, err
 }
 

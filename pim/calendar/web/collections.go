@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -180,6 +181,20 @@ func handleSubscribe(p *plugin) func(*web.Context) error {
 		if err := p.Fill(rc, login, sub.URL, got, cal); err != nil {
 			return err
 		}
-		return ctx.NotifyRedirect(web.Notice{Kind: web.NoticeDone, Text: fmt.Sprintf(ctx.T("notice.subscribed"), sub.Name)}, ctx.NextOr(ctx.Path("calendar.month")))
+		// The new calendar is what the reader came for: the month opens narrowed to it.
+		p.DAV.Forget(login.Username())
+		target := ctx.Path("calendar.month")
+		if infos, err := p.DAV.Collections(rc, login); err == nil {
+			for _, c := range infos {
+				if c.Feed == sub.URL {
+					target = web.QueryPath(target, url.Values{"cal": {dav.CanonicalCollectionPath(c.Path)}})
+					if data.Account != ctx.Login.Username() {
+						target = web.QueryPath(target, url.Values{"account": {data.Account}})
+					}
+					break
+				}
+			}
+		}
+		return ctx.NotifyRedirect(web.Notice{Kind: web.NoticeDone, Text: fmt.Sprintf(ctx.T("notice.subscribed"), sub.Name)}, target)
 	}
 }

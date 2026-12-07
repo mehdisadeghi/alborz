@@ -187,5 +187,9 @@ func (p *plugin) updateEntry(ctx *web.Context) error {
 		ctx.Notify(pimweb.Unsaved(ctx, err))
 		return reject("")
 	}
+	if creating {
+		target := pimweb.Narrowed(ctx, "calendar.journal", "cal", to.Account, to.Path)
+		return pimweb.Landed(ctx, ctx.T("notice.entrycreated"), data.Summary, ctx.Path("calendar.entry", e.object.Path), target, to.Account)
+	}
 	return pimweb.Saved(ctx, creating, ctx.T("notice.entrycreated"), data.Summary, ctx.Path("calendar.entry", e.object.Path), ctx.Path("calendar.journal"), to.Account)
 }

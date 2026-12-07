@@ -583,7 +583,9 @@ document.addEventListener("click", ev => {
 // The rail stays; only its mark moves, matched by path, account and view.
 const railPlace = href => {
 	const u = new URL(href, location.href);
-	return u.pathname + "|" + (u.searchParams.get("account") || "") + "|" + (u.searchParams.get("view") || "");
+	const q = u.searchParams;
+	return u.pathname + "|" + (q.get("account") || "") + "|" + (q.get("view") || "") + "|" +
+		(q.get("book") || "") + "|" + (q.get("cal") || "") + "|" + (q.get("group") || "") + "|" + (q.get("category") || "");
 };
 // A swap that keeps the place, as a page or a sort does, keeps the mark the server drew.
 let placeBefore = "";
@@ -626,6 +628,44 @@ document.addEventListener("htmx:afterSwap", ev => {
 		row.classList.add("active");
 	}
 });
+
+// The prime nav sits outside main, so a swap leaves its mark where it was. The section is the page's
+// own: a collection's form and its trash belong to the section they open in, as ?for= names it.
+const navSections = [
+	{ name: "mailbox", path: "/mailbox/INBOX", match: /^\/(mailbox|message|compose|import|new-mailbox|rename-mailbox|delete-mailbox)(\/|$)/ },
+	{ name: "calendar", path: "/calendar", match: /^\/(calendar|calendars)(\/|$)/ },
+	{ name: "contacts", path: "/contacts", match: /^\/(contacts|address-books)(\/|$)/ },
+	{ name: "tasks", path: "/tasks", match: /^\/tasks(\/|$)/ },
+	{ name: "journal", path: "/journal", match: /^\/journal(\/|$)/ },
+	{ name: "filters", path: "/filters", match: /^\/filters(\/|$)/ },
+];
+const navSection = () => {
+	const url = new URL(location.href);
+	const path = url.pathname;
+	for (const s of navSections) {
+		if (!s.match.test(path)) continue;
+		// The shared collection form names the section it makes one for.
+		const at = url.searchParams.get("for");
+		if (path.startsWith("/calendars") && (at === "tasks" || at === "journal")) {
+			return navSections.find(x => x.name === at);
+		}
+		return s;
+	}
+	return null;
+};
+const markNav = () => {
+	const here = navSection();
+	for (const nav of document.querySelectorAll("#prime-nav, .phone-bar")) {
+		for (const link of nav.querySelectorAll("a[href]")) {
+			const want = here && new URL(link.href, location.href).pathname === new URL(here.path, location.href).pathname;
+			link.classList.toggle("active", want);
+			link.toggleAttribute("aria-current", want);
+		}
+	}
+};
+document.addEventListener("htmx:afterSwap", markNav);
+document.addEventListener("htmx:historyRestore", markNav);
+markNav();
 
 // Back shows the page gone back to at once, from this document's memory, and
 // the server's answer for it follows (ADR 13). Left to htmx, the page being

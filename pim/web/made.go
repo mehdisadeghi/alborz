@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"net/url"
 	"strings"
 
 	"git.mehdix.org/alborz"
@@ -26,6 +27,17 @@ func Made(ctx *web.Context, sentence, name, object, list, account string) error 
 	return ctx.FoundRedirect(ctx.NextOr(list))
 }
 
+// Landed names what was made and lands on target, the page that shows it, never on the page the form was
+// opened from: a made thing is what the reader came for. Account names the one the object went to, so the
+// landing is on its account even when the form was opened merged.
+func Landed(ctx *web.Context, sentence, name, object, target, account string) error {
+	if account != "" {
+		object = web.AccountURL(object, account)
+	}
+	ctx.Made(sentence, name, object, "")
+	return ctx.FoundRedirect(target)
+}
+
 // Saved lands a new object on its list and an edited one back on the object.
 func Saved(ctx *web.Context, made bool, sentence, name, object, list, account string) error {
 	if made {
@@ -42,6 +54,16 @@ func Saved(ctx *web.Context, made bool, sentence, name, object, list, account st
 		object += sep + "from=" + web.QueryValue(from)
 	}
 	return ctx.FoundRedirect(object)
+}
+
+// Narrowed is the list with one collection in view, in the account that keeps it, so the rail marks that
+// row. It is where a create or an import lands.
+func Narrowed(ctx *web.Context, list, field, account, path string) string {
+	q := url.Values{field: {dav.CanonicalCollectionPath(path)}}
+	if account != "" {
+		q.Set("account", account)
+	}
+	return web.QueryPath(ctx.Path(list), q)
 }
 
 // Destination turns a create form's "account|path" into that account's client and path.

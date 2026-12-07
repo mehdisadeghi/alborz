@@ -83,6 +83,7 @@
 "notfound.part" = "Le message %s n’a pas cette partie."
 "notfound.signature" = "Il n’y a aucune signature nommée %s."
 "notfound.collection" = "Cette collection n’existe pas."
+"notfound.trash" = "Aucun élément supprimé de ce genre."
 "notfound.event" = "Cet événement n’existe pas."
 "notfound.task" = "Cette tâche n’existe pas."
 "unreadable" = "Le serveur a envoyé cet élément dans un format illisible."
@@ -605,6 +606,8 @@
 "settings.forgotten" = "Paramètres oubliés."
 "settings.account" = "Compte"
 "settings.general" = "Général"
+"settings.deleted" = "Éléments supprimés"
+"settings.keeptrash" = "Garder les éléments supprimés"
 "settings.appearance" = "Apparence et navigation"
 "settings.reading" = "Lecture du courrier"
 "settings.writing" = "Rédaction du courrier"
@@ -1371,6 +1374,20 @@
 "settings.phonebarhint" = "Les sections et l’action principale s’affichent en bas de l’écran."
 "a11y.sections" = "Sections"
 
+"pim.trash.none" = "Rien n’est supprimé."
+"pim.trash.deleted" = "Supprimé le %s"
+"pim.trash.guest" = "supprimé par %s"
+"pim.trash.restore" = "Restaurer"
+"pim.trash.drop" = "Supprimer définitivement"
+"pim.trash.empty" = "Vider la corbeille"
+"pim.trash.held" = "Une collection de ce nom existe ; renomme-la d’abord."
+"pim.trash.taken" = "Un autre objet porte cet identifiant."
+"notice.restored" = "Restauré."
+"notice.trashdropped" = "Supprimé définitivement."
+
+
+"pim.trash.elsewhere" = "Les suppressions sur un autre serveur y sont définitives."
+
 ["calendar.more"]
 one = "%d de plus"
 other = "%d de plus"
@@ -1631,3 +1648,11 @@ other = "%d carnets d’adresses"
 ["devices.gone"]
 one = "%d collection n’existe plus"
 other = "%d collections n’existent plus"
+
+["pim.trash.objectcount"]
+one = "%d objet"
+other = "%d objets"
+
+["pim.trash.dropped"]
+one = "%d élément supprimé définitivement."
+other = "%d éléments supprimés définitivement."

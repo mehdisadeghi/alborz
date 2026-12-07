@@ -23,9 +23,9 @@
 {{/* dict: g label [form class icon]. Closing the tour acknowledges it. The script acknowledged it on showing it, so
      its button only closes the dialog; without a script the other posts the acknowledgement (ADR 13). */}}
 {{ define "tour-dismiss" }}
-<form method="post" action="{{url "core.tour.seen"}}"{{ with .form }} class="{{.}}"{{ end }}>
+<form method="dialog" action="{{url "core.tour.seen"}}"{{ with .form }} class="{{.}}"{{ end }}>
   <input type="hidden" name="next" value="{{.g.GlobalData.URL.RequestURI}}">
-  {{ range tuple "dialog" "" }}
+  {{ range tuple "" "post" }}
   <button{{ with . }} formmethod="{{.}}"{{ end }}{{ with $.class }} class="{{.}}"{{ end }}{{ if $.icon }} title="{{$.label}}" aria-label="{{$.label}}">{{ template "icon" "x" }}{{ else }}>{{$.label}}{{ end }}</button>
   {{ end }}
 </form>

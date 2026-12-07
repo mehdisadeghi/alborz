@@ -46,13 +46,13 @@
 
 /* One button of each pair shows: the script's closes the dialog, the other posts (tour.html). */
 @media (scripting: enabled) {
-  .tour form > button:not([formmethod]) {
+  .tour form > button[formmethod] {
     display: none;
   }
 }
 
 @media (scripting: none) {
-  .tour form > button[formmethod="dialog"] {
+  .tour form > button:not([formmethod]) {
     display: none;
   }
 }

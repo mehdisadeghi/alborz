@@ -288,13 +288,11 @@ func (ctx *Context) CalendarSystem() calsys.System {
 	return calsys.Of(ctx.Reading().Primary)
 }
 
-// SetLanguage sets the UI language; empty follows Accept-Language.
+// SetLanguage sets the UI language; empty follows Accept-Language. Every choice is kept,
+// Auto's empty one too, for the cookie's presence is what tells a later sign-in the browser chose.
 func (ctx *Context) SetLanguage(code string) error {
 	if !locale.Supported(code) {
 		code = ""
-	}
-	if ctx.Profile().Display.Language == code {
-		return nil
 	}
 	return ctx.UpdateProfile(func(p *alborz.Profile) { p.Display.Language = code })
 }

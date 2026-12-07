@@ -175,6 +175,18 @@ func (ctx *Context) joinProfile(login *alborz.Login, first bool) {
 	}
 	if first {
 		if theirs != nil {
+			// The browser's language is the person's: the cookie's choice stays over the
+			// account's, an empty one — Auto — clears it, and it is kept on the account too,
+			// or refreshProfile brings the account's back on the next page. The cookie's
+			// presence is the choice; its absence leaves the account's in force.
+			if lang, ok := ctx.cookieValue(langCookieName, func(string) bool { return true }); ok && lang != theirs.Display.Language {
+				theirs.Display.Language = lang
+				ctx.putProfile(*theirs)
+				if err := ctx.KeepProfile(login); err != nil {
+					ctx.Logger().Printf("profile: %s did not keep it: %v", login.Username(), err)
+				}
+				return
+			}
 			ctx.putProfile(*theirs)
 			return
 		}

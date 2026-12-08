@@ -32,7 +32,7 @@
         </div>
         {{ end }}{{ end }}
         {{ if and (not .Rules) (not .ByHand) }}
-        <p class="empty-list">{{$.T "filters.rulesnone"}}</p>
+        <p class="empty-list">{{$.T "common.empty"}}</p>
         {{ end }}
       </section>
       <p class="hint list-option">{{$.T "filters.ruleshint"}}</p>

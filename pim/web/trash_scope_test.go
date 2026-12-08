@@ -37,7 +37,7 @@ func TestALocalContactWaitsInTheTrash(t *testing.T) {
 		t.Fatalf("deleting answered %s", resp.Status)
 	}
 	trash := c.Page(t, "contacts.trash")
-	if Says(t, trash, "pim.trash.none") || !strings.Contains(trash, `action="/contacts/trash/restore"`) {
+	if Says(t, trash, "common.empty") || !strings.Contains(trash, `action="/contacts/trash/restore"`) {
 		t.Fatalf("the deleted contact is not in the trash")
 	}
 }

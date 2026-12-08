@@ -31,7 +31,7 @@
     {{ end }}
   </section>
   {{ else }}
-  <p class="empty-list">{{ $.T "pim.trash.none" }}</p>
+  <p class="empty-list">{{ $.T "common.empty" }}</p>
   {{ end }}
   {{ with .Hint }}{{ template "hint-list" (dict "items" (list .)) }}{{ end }}
 {{ end }}

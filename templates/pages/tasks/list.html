@@ -63,7 +63,7 @@
 
           {{ template "task-rows" $ }}
           {{else}}
-          {{ template "pim-list-empty" (dict "query" .Query "noresults" ($.T "common.noresults") "empty" ($.T "tasks.empty")) }}
+          {{ template "pim-list-empty" (dict "query" .Query "noresults" ($.T "common.noresults") "empty" ($.T "common.empty")) }}
           {{end}}
         </div>
       </section>

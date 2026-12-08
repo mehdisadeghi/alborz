@@ -36,7 +36,7 @@
         </div>
         {{ end }}
         {{ if not .Devices }}
-        <p class="empty-list">{{$.T "devices.none"}}</p>
+        <p class="empty-list">{{$.T "common.empty"}}</p>
         {{ end }}
       </section>
       {{ template "hint-list" (dict "items" (list ($.T "devices.hint"))) }}

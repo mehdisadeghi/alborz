@@ -28,6 +28,14 @@
 - A collection can be copied to another place or account from its own page:
   into an existing collection or a new one.
 
+### Changed
+
+- Every empty list says `Nothing here.`. The words each place had are gone: the
+  trash's "Nothing is deleted.", the day's, tasks', the journal's, the filters',
+  devices', signatures', starred and unread mail. A string that carried
+  information beyond emptiness keeps it: the passkey page says the browser does
+  not lock, the auto-reply page says only one can be active at a time.
+
 ### Fixed
 
 - Without JavaScript, a session with a passkey shows its pages instead of

@@ -36,7 +36,7 @@ func TestDeletedObjectIsOnTheTrashPageAndComesBack(t *testing.T) {
 	if resp := a.DAV(t, http.MethodGet, home+"e1.ics", nil, ""); resp.StatusCode != http.StatusOK {
 		t.Errorf("the restored object answers %s", resp.Status)
 	}
-	if page := c.Page(t, "calendar.trash"); !Says(t, page, "pim.trash.none") {
+	if page := c.Page(t, "calendar.trash"); !Says(t, page, "common.empty") {
 		t.Errorf("the restored entry is still on the trash page")
 	}
 }
@@ -58,7 +58,7 @@ func TestEmptyingTheTrashLeavesNothing(t *testing.T) {
 	if resp := c.Post(t, "calendar.trash.empty", nil); resp.StatusCode != http.StatusFound {
 		t.Fatalf("emptying answered %s", resp.Status)
 	}
-	if page := c.Page(t, "calendar.trash"); !Says(t, page, "pim.trash.none") {
+	if page := c.Page(t, "calendar.trash"); !Says(t, page, "common.empty") {
 		t.Errorf("the trash still holds entries after emptying")
 	}
 }
@@ -143,7 +143,7 @@ func TestTheReaderCanTurnTheTrashOff(t *testing.T) {
 	if resp := a.DAV(t, http.MethodDelete, home+"e1.ics", nil, ""); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("deleting the event answered %s", resp.Status)
 	}
-	if page := c.Page(t, "calendar.trash"); !Says(t, page, "pim.trash.none") {
+	if page := c.Page(t, "calendar.trash"); !Says(t, page, "common.empty") {
 		t.Errorf("a delete with the trash off left an entry")
 	}
 	// Back on, a delete is kept again.
@@ -264,7 +264,7 @@ func TestRestoringInAnotherAccountPutsTheObjectBack(t *testing.T) {
 	if at := resp.Header.Get("Location"); at != trash {
 		t.Errorf("restoring lands on %s, want the trash page in the account it is in", at)
 	}
-	if page := c.Follow(t, resp.Header.Get("Location")); !Says(t, page, "pim.trash.none") {
+	if page := c.Follow(t, resp.Header.Get("Location")); !Says(t, page, "common.empty") {
 		t.Errorf("the restored contact is still on the trash page: %q", NoticeBar(page))
 	}
 	if resp := a.DAVAs(t, User2, http.MethodGet, book+"ada.vcf", "", ""); resp.StatusCode != http.StatusOK {

@@ -29,7 +29,7 @@
           {{ template "event-grid-header" (dict "starred" ($.T "sort.starred") "time" ($.T "calendar.time") "event" ($.T "calendar.event") "calendar" ($.T "common.calendar")) }}
           {{ template "event-rows" (dict "events" .Events "base" $base) }}
           {{else}}
-          <p class="empty-list">{{$.T "calendar.noeventsday"}}</p>
+          <p class="empty-list">{{$.T "common.empty"}}</p>
           {{end}}
         </div>
       </section>

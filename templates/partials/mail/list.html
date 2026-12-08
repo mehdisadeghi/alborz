@@ -41,7 +41,7 @@
           </div>
           {{ template "message-rows" $ }}
           {{if not .Messages}}
-          <p class="empty-list">{{if .Query}}{{.Tf "common.noresults" .Query}}{{else if eq .ListView "starred"}}{{$.T "mailbox.nostarred"}}{{else if eq .ListView "unread"}}{{$.T "mailbox.nounread"}}{{else if .ListView}}{{$.Tf "mailbox.nocolor" ($.T (printf "color.%s" .ListView))}}{{else}}{{$.T "common.empty"}}{{end}}</p>
+          <p class="empty-list">{{if .Query}}{{.Tf "common.noresults" .Query}}{{else if and .ListView (ne .ListView "starred") (ne .ListView "unread")}}{{$.Tf "mailbox.nocolor" ($.T (printf "color.%s" .ListView))}}{{else}}{{$.T "common.empty"}}{{end}}</p>
           {{end}}
         </div>
       </section>

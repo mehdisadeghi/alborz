@@ -387,6 +387,28 @@ func TestANewerSearchWithdrawsTheOlder(t *testing.T) {
 	}
 }
 
+// A server whose index holds words answers a substring with nothing, as a full-text index that
+// tokenizes does. The rig answers word by word under TokenizedSearch.
+func TestAWordIndexedServerFindsNoSubstring(t *testing.T) {
+	a := Alborz(t, WithIMAP(IMAP(t, TokenizedSearch())))
+	c := a.SignIn(t, User)
+	page := c.Page(t, "mail.search", url.Values{"query": {"desig"}})
+	if n := len(MessageUIDs(page)); n != 0 {
+		t.Fatalf("the word index found %d rows for a substring, want none", n)
+	}
+	if !strings.Contains(page, T(t, "mailbox.searchtext")) {
+		t.Errorf("the search that reached headers only offers no whole-message search: %s", page)
+	}
+	if n := len(MessageUIDs(c.Page(t, "mail.search", url.Values{"query": {"redesign"}}))); n == 0 {
+		t.Errorf("the word index found no row for the whole word")
+	}
+	// The rig holds the same folder name in two accounts, so the answer must come from the signed-in
+	// account's own INBOX, not from another's same-numbered message.
+	if n := len(MessageUIDs(c.Page(t, "mail.mailbox", "INBOX", url.Values{"query": {"redesign"}}))); n == 0 {
+		t.Errorf("the word index found no row in the signed-in account's INBOX")
+	}
+}
+
 // Both offers are followed as the browser would, relative to the page that drew them.
 func TestFolderSearchOffersEveryFolder(t *testing.T) {
 	a := Alborz(t)

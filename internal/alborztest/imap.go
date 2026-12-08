@@ -39,6 +39,8 @@ type IMAPServer struct {
 	passwords sync.Map
 	// md holds the entries the Metadata proxy keeps.
 	md *metadata
+	// raw holds each seeded and appended message by its folder and UID, for TokenizedSearch.
+	raw *rawStore
 }
 
 type imapConfig struct {
@@ -51,6 +53,7 @@ type imapConfig struct {
 	sorting          bool
 	metadata         bool
 	refuseAppend     string
+	tokenized        bool
 	hold, until      string
 }
 
@@ -94,6 +97,10 @@ func Cut(limit int64) IMAPOption { return func(c *imapConfig) { c.cut = limit } 
 // answers in its order, reversed where the sort was, or two messages to a conversation.
 func Sorting() IMAPOption { return func(c *imapConfig) { c.sorting = true } }
 
+// TokenizedSearch answers SEARCH word by word, as a server whose index holds words does: a
+// substring inside a word is not a match.
+func TokenizedSearch() IMAPOption { return func(c *imapConfig) { c.tokenized = true } }
+
 // Metadata offers METADATA-SERVER (RFC 5464), which the in-memory server lacks: a proxy in front
 // keeps each account's server entries under /private and answers GETMETADATA and SETMETADATA.
 func Metadata() IMAPOption { return func(c *imapConfig) { c.metadata = true } }
@@ -118,10 +125,11 @@ func IMAP(t *testing.T, opts ...IMAPOption) *IMAPServer {
 		o(&c)
 	}
 	mem := imapmemserver.New()
-	s := &IMAPServer{armed: make(chan struct{}), held: make(chan struct{}), user: seedFirst(t)}
+	s := &IMAPServer{armed: make(chan struct{}), held: make(chan struct{}), raw: &rawStore{m: map[string]map[string]map[imap.UID]string{}}}
+	s.user = seedFirst(t, s)
 	mem.AddUser(s.user)
-	mem.AddUser(seedSecond(t))
-	mem.AddUser(seedElsewhere(t))
+	mem.AddUser(seedSecond(t, s))
+	mem.AddUser(seedElsewhere(t, s))
 	// ProviderUser signs in with no domain, as a provider-wide setup serves him.
 	mem.AddUser(newUser(t, ProviderUser, rigFolders))
 
@@ -140,6 +148,9 @@ func IMAP(t *testing.T, opts ...IMAPOption) *IMAPServer {
 			}
 			if c.refuseAppend != "" {
 				return appendRefused{sess, c.refuseAppend}, nil, nil
+			}
+			if c.tokenized {
+				return &tokenizedSearch{SessionIMAP4rev2: sess, s: s}, nil, nil
 			}
 			return sess, nil, nil
 		},
@@ -199,6 +210,7 @@ func (s *IMAPServer) Append(t *testing.T, mbox, raw string, flags ...imap.Flag) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.raw.put(User, mbox, data.UID, raw)
 	return data.UID
 }
 
@@ -223,11 +235,13 @@ type literal struct {
 
 func (l literal) Size() int64 { return l.n }
 
-func appendTo(t *testing.T, u *imapmemserver.User, mbox, raw string, flags ...imap.Flag) {
+func appendTo(t *testing.T, s *IMAPServer, u *imapmemserver.User, user, mbox, raw string, flags ...imap.Flag) {
 	t.Helper()
-	if _, err := u.Append(mbox, literal{strings.NewReader(raw), int64(len(raw))}, &imap.AppendOptions{Flags: flags}); err != nil {
+	data, err := u.Append(mbox, literal{strings.NewReader(raw), int64(len(raw))}, &imap.AppendOptions{Flags: flags})
+	if err != nil {
 		t.Fatalf("seed: %v", err)
 	}
+	s.raw.put(user, mbox, data.UID, raw)
 }
 
 type folder struct {
@@ -258,7 +272,7 @@ var rigFolders = []folder{
 }
 
 // seedFirst gives User five messages in INBOX and INBOX/Lists, each rendering different toolbars and rows.
-func seedFirst(t *testing.T) *imapmemserver.User {
+func seedFirst(t *testing.T, s *IMAPServer) *imapmemserver.User {
 	t.Helper()
 	u := newUser(t, User, rigFolders)
 	for _, m := range []struct{ from, subj, extra, body string }{
@@ -295,28 +309,28 @@ func seedFirst(t *testing.T) *imapmemserver.User {
 			"Message-ID: <%d@test>\r\nMIME-Version: 1.0\r\n%s\r\n%s",
 			m.from, User, m.subj, time.Now().Format(time.RFC1123Z), time.Now().UnixNano(), m.extra, m.body)
 		for _, mbox := range []string{"INBOX", "INBOX/Lists"} {
-			appendTo(t, u, mbox, raw)
+			appendTo(t, s, u, User, mbox, raw)
 		}
 	}
 	return u
 }
 
 // seedSecond gives User2 a draft, which one deleted on the wrong account would take, and a message.
-func seedSecond(t *testing.T) *imapmemserver.User {
+func seedSecond(t *testing.T, s *IMAPServer) *imapmemserver.User {
 	t.Helper()
 	u := newUser(t, User2, rigFolders)
-	appendTo(t, u, "Drafts", fmt.Sprintf("From: %s\r\nTo: friend@example.org\r\nSubject: unsent\r\n"+
+	appendTo(t, s, u, User2, "Drafts", fmt.Sprintf("From: %s\r\nTo: friend@example.org\r\nSubject: unsent\r\n"+
 		"Message-ID: <draft@test>\r\nContent-Type: text/plain\r\n\r\nLater.\r\n", User2), imap.FlagDraft)
-	appendTo(t, u, "INBOX", fmt.Sprintf("From: pat@example.org\r\nTo: %s\r\nSubject: for the second account\r\n"+
+	appendTo(t, s, u, User2, "INBOX", fmt.Sprintf("From: pat@example.org\r\nTo: %s\r\nSubject: for the second account\r\n"+
 		"Message-ID: <second-inbox@test>\r\nContent-Type: text/plain\r\n\r\nHello.\r\n", User2))
 	return u
 }
 
 // seedElsewhere gives Elsewhere an INBOX and nothing else.
-func seedElsewhere(t *testing.T) *imapmemserver.User {
+func seedElsewhere(t *testing.T, s *IMAPServer) *imapmemserver.User {
 	t.Helper()
 	u := newUser(t, Elsewhere, []folder{{"INBOX", ""}})
-	appendTo(t, u, "INBOX", fmt.Sprintf("From: gil@example.org\r\nTo: %s\r\nSubject: from elsewhere\r\n"+
+	appendTo(t, s, u, Elsewhere, "INBOX", fmt.Sprintf("From: gil@example.org\r\nTo: %s\r\nSubject: from elsewhere\r\n"+
 		"Message-ID: <elsewhere@test>\r\nContent-Type: text/plain\r\n\r\nHello.\r\n", Elsewhere))
 	return u
 }
@@ -408,6 +422,107 @@ func (s appendRefused) Append(mailbox string, r imap.LiteralReader, options *ima
 		return nil, &imap.Error{Type: imap.StatusResponseTypeNo, Text: "the message is refused"}
 	}
 	return s.SessionIMAP4rev2.Append(mailbox, literal{strings.NewReader(string(b)), int64(len(b))}, options)
+}
+
+// rawStore holds each message the rig seeded or appended, by its account, folder and UID: two accounts
+// hold the same folder name with different messages at the same number.
+type rawStore struct {
+	mu sync.Mutex
+	m  map[string]map[string]map[imap.UID]string
+}
+
+func (r *rawStore) put(user, mbox string, uid imap.UID, raw string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.m[user] == nil {
+		r.m[user] = map[string]map[imap.UID]string{}
+	}
+	if r.m[user][mbox] == nil {
+		r.m[user][mbox] = map[imap.UID]string{}
+	}
+	r.m[user][mbox][uid] = raw
+}
+
+func (r *rawStore) get(user, mbox string, uid imap.UID) (string, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	raw, ok := r.m[user][mbox][uid]
+	return raw, ok
+}
+
+// tokenizedSearch answers a search word by word: the server's own answer is kept only where every
+// word it searched for stands as a whole word in the message.
+type tokenizedSearch struct {
+	imapserver.SessionIMAP4rev2
+	s    *IMAPServer
+	user string
+	mbox string
+}
+
+func (s *tokenizedSearch) Login(username, password string) error {
+	s.user = strings.ToLower(username)
+	return s.SessionIMAP4rev2.Login(username, password)
+}
+
+func (s *tokenizedSearch) Select(mailbox string, options *imap.SelectOptions) (*imap.SelectData, error) {
+	data, err := s.SessionIMAP4rev2.Select(mailbox, options)
+	if data != nil {
+		s.mbox = mailbox
+	}
+	return data, err
+}
+
+func (s *tokenizedSearch) Search(kind imapserver.NumKind, criteria *imap.SearchCriteria, options *imap.SearchOptions) (*imap.SearchData, error) {
+	data, err := s.SessionIMAP4rev2.Search(kind, criteria, options)
+	if err != nil || kind != imapserver.NumKindUID {
+		return data, err
+	}
+	words := searchedWords(criteria)
+	if len(words) == 0 {
+		return data, nil
+	}
+	var kept imap.UIDSet
+	for _, uid := range data.AllUIDs() {
+		raw, ok := s.s.raw.get(s.user, s.mbox, uid)
+		if ok && slices.ContainsFunc(words, func(w string) bool { return wholeWord(raw, w) }) {
+			kept = append(kept, imap.UIDRange{Start: uid, Stop: uid})
+		}
+	}
+	data.All, data.Count = kept, uint32(len(kept))
+	return data, nil
+}
+
+// searchedWords are the words a query asked for, from the criteria the server must match, not the
+// ones it must leave out.
+func searchedWords(c *imap.SearchCriteria) []string {
+	var words []string
+	for _, kv := range c.Header {
+		words = append(words, kv.Value)
+	}
+	words = append(words, c.Body...)
+	words = append(words, c.Text...)
+	for i := range c.Or {
+		words = append(words, searchedWords(&c.Or[i][0])...)
+		words = append(words, searchedWords(&c.Or[i][1])...)
+	}
+	return words
+}
+
+func wholeWord(raw, word string) bool {
+	raw, word = strings.ToLower(raw), strings.ToLower(word)
+	for i := 0; i+len(word) <= len(raw); i++ {
+		if raw[i:i+len(word)] != word {
+			continue
+		}
+		if (i == 0 || !isWordByte(raw[i-1])) && (i+len(word) == len(raw) || !isWordByte(raw[i+len(word)])) {
+			return true
+		}
+	}
+	return false
+}
+
+func isWordByte(b byte) bool {
+	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b >= 0x80
 }
 
 type counter struct{ n *atomic.Int64 }

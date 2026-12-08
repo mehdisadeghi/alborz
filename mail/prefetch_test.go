@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"git.mehdix.org/alborz"
 	"git.mehdix.org/alborz/internal/memo"
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
@@ -140,5 +141,20 @@ func TestRemovedBodyCannotReturnFromPrefetch(t *testing.T) {
 	bc.discard("u", "INBOX", nil)
 	if len(bc.entries) != 0 || len(bc.fetching) != 0 || len(bc.seen) != 0 {
 		t.Fatal("emptying the mailbox retained cached messages")
+	}
+}
+
+// A query that searches text is a scan of the folder, so it gets the scan's class and bound; one
+// that reads the headers keeps the foreground round trip.
+func TestATextSearchTakesTheScanBound(t *testing.T) {
+	for _, q := range []string{"report", "from:eve"} {
+		if class, bound := listingBudget(listingSpec{query: q}); class != alborz.IMAPForeground || bound != alborz.RoundTripTimeout {
+			t.Errorf("%q is asked in class %d for %v, want the foreground round trip", q, class, bound)
+		}
+	}
+	for _, q := range []string{"text:report", `text:"report design"`} {
+		if class, bound := listingBudget(listingSpec{query: q}); class != alborz.IMAPScan || bound != alborz.ScanTimeout {
+			t.Errorf("%q is asked in class %d for %v, want the scan", q, class, bound)
+		}
 	}
 }

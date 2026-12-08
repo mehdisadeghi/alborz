@@ -1377,6 +1377,7 @@
 "pim.trash.none" = "No hay nada eliminado."
 "pim.trash.deleted" = "Eliminado el %s"
 "pim.trash.guest" = "eliminado por %s"
+"pim.trash.untitled" = "Sin título"
 "pim.trash.restore" = "Restaurar"
 "pim.trash.drop" = "Eliminar para siempre"
 "pim.trash.empty" = "Vaciar la papelera"

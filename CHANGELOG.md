@@ -115,6 +115,10 @@
   answered that it was not saved.
 - New on a list narrowed to one collection opens its form on that collection,
   as the list shows it, not on the first of the account.
+- The trash names what it deleted by what the object says: a contact's name, an
+  event's summary, a journal's first line. An object that says nothing is named
+  as untitled, not by the identifier its file carries; the file stays on the row
+  to read over, and the day it went is told as how long ago.
 
 ## [0.20.0] - 2026-10-31
 

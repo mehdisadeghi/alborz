@@ -23,8 +23,8 @@ func TestDeletedObjectIsOnTheTrashPageAndComesBack(t *testing.T) {
 	}
 
 	page := c.Page(t, "calendar.trash")
-	if !Says(t, page, "aside.trash") || !strings.Contains(page, "e1.ics") {
-		t.Fatalf("the trash page does not name the deleted object:\n%s", page)
+	if !Says(t, page, "aside.trash") || !strings.Contains(page, "Lunch") {
+		t.Fatalf("the trash page does not name the deleted event by its summary:\n%s", page)
 	}
 	id := Between(page, `name="id" value="`, `"`)
 	if id == "" {
@@ -100,11 +100,31 @@ func TestEachSectionKeepsItsOwnTrash(t *testing.T) {
 	if resp := a.DAV(t, http.MethodDelete, book+"ada.vcf", nil, ""); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("deleting the contact answered %s", resp.Status)
 	}
-	if page := c.Page(t, "contacts.trash"); !strings.Contains(page, "ada.vcf") {
-		t.Errorf("the deleted contact is not on the contacts' trash page")
+	if page := c.Page(t, "contacts.trash"); !strings.Contains(page, "Ada Lovelace") {
+		t.Errorf("the contacts' trash page does not name the deleted contact by its name:\n%s", page)
 	}
-	if page := c.Page(t, "calendar.trash"); strings.Contains(page, "ada.vcf") {
+	if page := c.Page(t, "calendar.trash"); strings.Contains(page, "Ada Lovelace") {
 		t.Errorf("the deleted contact is on the calendar's trash page")
+	}
+}
+
+// A deleted object that says nothing is named as untitled, not by the identifier its file carries.
+func TestASilentDeletionIsNamedAsUntitled(t *testing.T) {
+	a := Alborz(t)
+	c := a.SignIn(t, User)
+	book := c.CreateBook(t, "Friends")
+	const file = "78e95b7d-a73c-408a-aa17-e0ac818c695f.vcf"
+	a.Put(t, book+file, "text/vcard", "BEGIN:VCARD\r\nVERSION:3.0\r\nEND:VCARD\r\n")
+	if resp := a.DAV(t, http.MethodDelete, book+file, nil, ""); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("deleting the contact answered %s", resp.Status)
+	}
+	page := c.Page(t, "contacts.trash")
+	if !Says(t, page, "pim.trash.untitled") {
+		t.Errorf("the page names the silent contact by its file:\n%s", page)
+	}
+	// The file stays on the row to read over, so the row is not left without a name at all.
+	if !strings.Contains(page, file) {
+		t.Errorf("the row does not carry the file it was saved under:\n%s", page)
 	}
 }
 

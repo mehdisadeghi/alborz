@@ -1377,6 +1377,7 @@
 "pim.trash.none" = "چیزی حذف نشده."
 "pim.trash.deleted" = "حذف‌شده در %s"
 "pim.trash.guest" = "حذف‌شده به دست %s"
+"pim.trash.untitled" = "بی‌عنوان"
 "pim.trash.restore" = "بازگرداندن"
 "pim.trash.drop" = "حذف همیشگی"
 "pim.trash.empty" = "خالی کردن سطل زباله"

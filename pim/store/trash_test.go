@@ -404,3 +404,47 @@ func TestATurnedOffTrashKeepsNoCollection(t *testing.T) {
 		t.Errorf("a delete with the trash off was kept: %+v", entries)
 	}
 }
+
+// The trash names a deleted object by what it says, not by the file it was saved under: a card names its
+// contact, an event its summary, a journal its first line. A file named by an identifier says nothing, so
+// the entry is left nameless for the page to say so.
+func TestTrashNamesTheDeletedObject(t *testing.T) {
+	const uidname = "78e95b7d-a73c-408a-aa17-e0ac818c695f"
+	const nosummary = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//EN\r\nBEGIN:VEVENT\r\nUID:e2\r\n" +
+		"DTSTAMP:20260101T100000Z\r\nDTSTART:20260102T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+	cases := []struct {
+		name, data, want string
+	}{
+		{"e1.ics", event, "Lunch"},
+		{"ada.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:c0\r\nFN:Ada Lovelace\r\nEND:VCARD\r\n", "Ada Lovelace"},
+		{"named.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:c1\r\nN:Lovelace;Ada;;;\r\nEND:VCARD\r\n", "Ada Lovelace"},
+		{"reached.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:c2\r\nEMAIL:ada@example.org\r\nEND:VCARD\r\n", "ada@example.org"},
+		{"j1.ics", "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//EN\r\nBEGIN:VJOURNAL\r\nUID:j1\r\n" +
+			"DTSTAMP:20260101T100000Z\r\nDESCRIPTION:First line\\nsecond line\r\nEND:VJOURNAL\r\nEND:VCALENDAR\r\n", "First line"},
+		// A file named by a word keeps it; one named by an identifier names nothing.
+		{"lunch.ics", nosummary, "lunch"},
+		{uidname + ".vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nEND:VCARD\r\n", ""},
+		{uidname + ".ics", nosummary, ""},
+	}
+	for _, c := range cases {
+		title, _ := objectTitle(&Object{Name: c.name, Data: []byte(c.data)})
+		if title != c.want {
+			t.Errorf("the name of %s = %q, want %q", c.name, title, c.want)
+		}
+	}
+
+	// The title reaches the entry a delete leaves.
+	s := open(t)
+	const owner = "owner@example.org"
+	deleted(t, s, owner, "work", "e1.ics", event)
+	entries, err := s.Trash(owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("trash = %+v, want one entry", entries)
+	}
+	if entries[0].Title != "Lunch" {
+		t.Errorf("the trash names the entry %q, want Lunch", entries[0].Title)
+	}
+}

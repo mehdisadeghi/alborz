@@ -20,8 +20,10 @@
     {{ range .Entries }}
     <div class="list-item">
       <div class="list-content">
-        <span class="list-summary" dir="auto">{{ if .Whole }}{{ .CollectionName }}{{ else }}{{ .Name }}{{ end }}</span>
-        <span class="list-detail">{{ if .Whole }}{{ $.Tf "pim.trash.objectcount" .Count }}{{ else }}{{ .CollectionName }}{{ end }} · {{ $.Tf "pim.trash.deleted" (printf "%s %s" ($.GlobalData.ShortDate .DeletedAt) ($.GlobalData.FormatTime .DeletedAt)) }}{{ if .Guest }} · {{ $.Tf "pim.trash.guest" .DeletedBy }}{{ end }}</span>
+        {{/* The object's own name, not the file it was saved under, which the row keeps for reading over. */}}
+        <span class="list-summary" dir="auto" title="{{ .Name }}">{{ if .Whole }}{{ .CollectionName }}{{ else }}{{ or .Title ($.T "pim.trash.untitled") }}{{ end }}</span>
+        {{/* The day it went is told as how long ago; the full date is on hover. */}}
+        <span class="list-detail" title="{{ $.Tf "pim.trash.deleted" (printf "%s %s" ($.GlobalData.LongDate .DeletedAt) ($.GlobalData.FormatTime .DeletedAt)) }}">{{ if .Whole }}{{ $.Tf "pim.trash.objectcount" .Count }}{{ else }}{{ .CollectionName }}{{ end }} · {{ $.GlobalData.Since .DeletedAt }}{{ if .Guest }} · {{ $.Tf "pim.trash.guest" .DeletedBy }}{{ end }}</span>
       </div>
       {{ template "filter-action" (dict "g" $ "action" (url $.Restore) "fields" (tuple (dict "name" "id" "value" .ID) (dict "name" "account" "value" .Account) (dict "name" "next" "value" $.Back)) "button" "pim.trash.restore") }}
       {{ template "filter-action" (dict "g" $ "action" (url $.Drop) "fields" (tuple (dict "name" "id" "value" .ID) (dict "name" "account" "value" .Account) (dict "name" "next" "value" $.Back)) "button" "pim.trash.drop" "class" "button-danger") }}

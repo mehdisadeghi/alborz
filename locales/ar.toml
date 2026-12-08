@@ -1377,6 +1377,7 @@
 "pim.trash.none" = "لا شيء محذوف."
 "pim.trash.deleted" = "حُذف في %s"
 "pim.trash.guest" = "حذفه %s"
+"pim.trash.untitled" = "بلا عنوان"
 "pim.trash.restore" = "استعادة"
 "pim.trash.drop" = "حذف نهائي"
 "pim.trash.empty" = "إفراغ المحذوفات"

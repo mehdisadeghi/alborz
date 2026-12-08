@@ -1377,6 +1377,7 @@
 "pim.trash.none" = "Rien n’est supprimé."
 "pim.trash.deleted" = "Supprimé le %s"
 "pim.trash.guest" = "supprimé par %s"
+"pim.trash.untitled" = "Sans titre"
 "pim.trash.restore" = "Restaurer"
 "pim.trash.drop" = "Supprimer définitivement"
 "pim.trash.empty" = "Vider la corbeille"

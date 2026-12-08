@@ -11,8 +11,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/emersion/go-ical"
+	"github.com/emersion/go-vcard"
 
 	"git.mehdix.org/alborz/internal/keyring"
 	"git.mehdix.org/alborz/internal/kv"
@@ -84,10 +86,13 @@ type TrashEntry struct {
 	// Account owns the entry, and is who a restore writes as.
 	Account string
 	Name    string
-	UID     string
-	ETag    string
-	Size    int
-	Guest   bool
+	// Title is what the object says it is — a card's name, an event's summary — so the trash can name it
+	// by that, not by the file it was saved under. Empty when the object says nothing.
+	Title string
+	UID   string
+	ETag  string
+	Size  int
+	Guest bool
 	// Whole says the entry holds a collection, and Count how many objects it holds.
 	Whole bool
 	Count int
@@ -151,7 +156,7 @@ func (s *Store) Trash(owner string) ([]TrashEntry, error) {
 			if p.Object != nil {
 				e.Name, e.UID, e.ETag = p.Object.Name, p.Object.UID, p.Object.ETag
 				// The section is the object's own, whatever else its collection holds.
-				e.Components = componentOf(p.Object.Data)
+				e.Title, e.Components = objectTitle(p.Object)
 			}
 			out = append(out, e)
 			return nil
@@ -161,12 +166,101 @@ func (s *Store) Trash(owner string) ([]TrashEntry, error) {
 	return out, err
 }
 
-// componentOf names the iCalendar component an object holds, nil when it is no calendar object.
-func componentOf(data []byte) []string {
-	cal, err := ical.NewDecoder(bytes.NewReader(data)).Decode()
-	if err != nil {
-		return nil
+// objectTitle names a deleted object by what it says, and names the iCalendar component it holds.
+func objectTitle(o *Object) (string, []string) {
+	switch strings.ToLower(path.Ext(o.Name)) {
+	case ".vcf":
+		card, err := vcard.NewDecoder(bytes.NewReader(o.Data)).Decode()
+		if err != nil {
+			return plainTitle(o.Name), nil
+		}
+		return saysTitle(cardTitle(card), o.Name), nil
+	case ".ics":
+		cal, err := ical.NewDecoder(bytes.NewReader(o.Data)).Decode()
+		if err != nil {
+			return plainTitle(o.Name), nil
+		}
+		return saysTitle(calendarTitle(cal), o.Name), componentsOf(cal)
 	}
+	return plainTitle(o.Name), nil
+}
+
+// cardTitle is the card's name: what it is called, then who to write to.
+func cardTitle(card vcard.Card) string {
+	if fn := card.PreferredValue(vcard.FieldFormattedName); fn != "" {
+		return fn
+	}
+	if n := card.Name(); n != nil {
+		var called []string
+		for _, part := range []string{n.GivenName, n.AdditionalName, n.FamilyName} {
+			if part != "" {
+				called = append(called, part)
+			}
+		}
+		if len(called) > 0 {
+			return strings.Join(called, " ")
+		}
+	}
+	for _, field := range []string{vcard.FieldNickname, vcard.FieldOrganization, vcard.FieldEmail, vcard.FieldTelephone} {
+		if v := card.PreferredValue(field); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// calendarTitle is a component's summary, or the first line of a journal's text when it has no summary.
+func calendarTitle(cal *ical.Calendar) string {
+	for _, child := range cal.Children {
+		switch child.Name {
+		case ical.CompEvent, ical.CompToDo, ical.CompJournal:
+			if summary, err := child.Props.Text(ical.PropSummary); err == nil && summary != "" {
+				return summary
+			}
+			if child.Name == ical.CompJournal {
+				if text, err := child.Props.Text(ical.PropDescription); err == nil && text != "" {
+					return firstLine(text)
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// firstLine is the first line of a text, which a journal's description keeps as one long line.
+func firstLine(text string) string {
+	if i := strings.IndexByte(text, '\n'); i >= 0 {
+		return strings.TrimRight(text[:i], " \t\r")
+	}
+	return text
+}
+
+// saysTitle is what an object says it is, or its file's name when it says nothing.
+func saysTitle(says, name string) string {
+	if says != "" {
+		return says
+	}
+	return plainTitle(name)
+}
+
+// plainTitle is a file's name without its extension, empty when the name is an identifier a machine
+// made, which is nothing to read.
+func plainTitle(name string) string {
+	base := strings.TrimSuffix(name, path.Ext(name))
+	if _, err := uuid.Parse(base); err == nil {
+		return ""
+	}
+	// A restore renames an object with a short identifier: foo-a1b2c3.ics.
+	if i := strings.LastIndexByte(base, '-'); i > 0 {
+		if _, err := uuid.Parse(base[:i]); err == nil {
+			return ""
+		}
+	}
+	return base
+}
+
+// componentsOf names the iCalendar component a calendar holds, nil when it holds no calendar object.
+func componentsOf(cal *ical.Calendar) []string {
 	for _, child := range cal.Children {
 		switch child.Name {
 		case ical.CompEvent, ical.CompToDo, ical.CompJournal:

@@ -1377,6 +1377,7 @@
 "pim.trash.none" = "Nothing is deleted."
 "pim.trash.deleted" = "Deleted %s"
 "pim.trash.guest" = "deleted by %s"
+"pim.trash.untitled" = "Untitled"
 "pim.trash.restore" = "Restore"
 "pim.trash.drop" = "Delete forever"
 "pim.trash.empty" = "Empty the trash"

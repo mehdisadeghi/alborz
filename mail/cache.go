@@ -418,20 +418,25 @@ func (lc *listingCache) heldSize(user, view string) int {
 	return 0
 }
 
-// A merge window holds rows only by what the merge compares.
+// A merge window holds rows only by what the merge compares. A row is told by its folder as much as by
+// its number, since two folders can hold the same UID with different messages.
 func (lc *listingCache) fill(user, view string, rows []IMAPMessage) {
+	type uidAt struct {
+		mailbox string
+		uid     imap.UID
+	}
 	lc.mu.Lock()
 	defer lc.mu.Unlock()
 	e := lc.entries[listingKey{user, view}]
 	if e == nil {
 		return
 	}
-	whole := make(map[imap.UID]IMAPMessage, len(rows))
+	whole := make(map[uidAt]IMAPMessage, len(rows))
 	for _, r := range rows {
-		whole[r.UID] = r
+		whole[uidAt{r.Mailbox, r.UID}] = r
 	}
 	for i, m := range e.msgs {
-		if r, ok := whole[m.UID]; ok && m.BodyStructure == nil {
+		if r, ok := whole[uidAt{m.Mailbox, m.UID}]; ok && m.BodyStructure == nil {
 			e.msgs[i] = r
 		}
 	}

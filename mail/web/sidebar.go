@@ -127,6 +127,10 @@ func (p *plugin) sidebarAccounts(ctx *web.Context) []AccountSidebar {
 		for i := range sb.Mailboxes {
 			mbox := &sb.Mailboxes[i]
 			mbox.Merge = mbox.MergedRole()
+			if mbox.Merge == "" && mbox.CanJoinMerged() {
+				mbox.Merge, mbox.InMerged = mbox.Name(), settings.Joined(mbox.Name())
+				continue
+			}
 			mbox.InMerged = settings.Merges(mbox.Merge)
 		}
 		ib := assembleIMAPBase(ctx, &web.BaseRenderData{}, "", sb, "")
@@ -244,15 +248,25 @@ func mailboxCrumb(mailboxes []mail.MailboxInfo, name string, folder func(string)
 	return crumb
 }
 
-// handleMerged keeps which of an account's role folders feed the merged folders, and lands back where the tick was.
-func handleMerged(ctx *web.Context) error {
+// handleMerged keeps which of an account's role folders feed the merged folders, and which of its
+// folders join the merged inbox, and lands back where the tick was.
+func (p *plugin) handleMerged(ctx *web.Context) error {
 	form, err := formParams(ctx)
 	if err != nil {
 		return err
 	}
-	for _, role := range form["shown"] {
-		if !slices.Contains(mail.Roles, role) {
-			return web.NewError(http.StatusBadRequest, fmt.Sprintf("%q is not a merged folder", role))
+	sb, err := p.Rail(ctx.Login)
+	if err != nil {
+		return err
+	}
+	for _, row := range form["shown"] {
+		if slices.Contains(mail.Roles, row) {
+			continue
+		}
+		if !slices.ContainsFunc(sb.Mailboxes, func(m mail.MailboxInfo) bool {
+			return m.Name() == row && m.CanJoinMerged()
+		}) {
+			return web.NewError(http.StatusBadRequest, fmt.Sprintf("%q is not a folder of this account", row))
 		}
 	}
 	to := ctx.NextOr(ctx.Path("mail.mailbox", "INBOX"))

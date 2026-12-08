@@ -58,6 +58,12 @@ func (mbox *MailboxInfo) MergedRole() string {
 	return ""
 }
 
+// CanJoinMerged says a folder's rows can be asked into the merged inbox: it holds mail, and is no
+// role, which the merged inbox takes on its own.
+func (mbox *MailboxInfo) CanJoinMerged() bool {
+	return !mbox.IsInternal() && mbox.MergedRole() == ""
+}
+
 // Role is what the folder is for: inbox, drafts, sent, junk, trash or archive; "" for none.
 func (mbox *MailboxInfo) Role() string {
 	name := mbox.Mailbox
@@ -2046,10 +2052,9 @@ func deleteMessages(conn *imapclient.Client, mboxName string, uids imap.UIDSet) 
 // Folders are renamed rarely.
 const unifiedFoldersTTL = 5 * time.Minute
 
-// resolveRole names an account's folder for a merged view: a role's folder,
-// else the folder of that very name; "" where the account has none.
-func (p *Mailboxes) resolveRole(conn *imapclient.Client, username, role string) (string, error) {
-	folders, err := p.unifiedFolders.Get(username, func() (map[string]string, error) {
+// accountFolders is the account's folder names, and its folder for each merged role.
+func (p *Mailboxes) accountFolders(conn *imapclient.Client, username string) (map[string]string, error) {
+	return p.unifiedFolders.Get(username, func() (map[string]string, error) {
 		mailboxes, err := listMailboxes(conn)
 		if err != nil {
 			return nil, err
@@ -2077,6 +2082,12 @@ func (p *Mailboxes) resolveRole(conn *imapclient.Client, username, role string) 
 		}
 		return folders, nil
 	})
+}
+
+// resolveRole names an account's folder for a merged view: a role's folder,
+// else the folder of that very name; "" where the account has none.
+func (p *Mailboxes) resolveRole(conn *imapclient.Client, username, role string) (string, error) {
+	folders, err := p.accountFolders(conn, username)
 	if err != nil {
 		return "", err
 	}

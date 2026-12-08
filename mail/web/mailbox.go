@@ -59,7 +59,7 @@ func (p *plugin) handleUnifiedMailbox(ctx *web.Context) error {
 	role := mailboxRef(ctx)
 
 	// account is a property of the merge, not of any single server's order.
-	ask, settings, to, err := mailboxAsk(ctx, "account")
+	ask, _, to, err := mailboxAsk(ctx, "account")
 	if err != nil {
 		return err
 	}
@@ -74,7 +74,7 @@ func (p *plugin) handleUnifiedMailbox(ctx *web.Context) error {
 	list, found, down := &mail.Listing{Page: ask.Page}, true, []string(nil)
 	if len(fed) > 0 {
 		// A search costs a round trip per account, so it most wants the cache.
-		list, found, down, err = p.Merged(ctx.Request().Context(), fed, settings, role, ask, ctx.Request().Method == http.MethodGet)
+		list, found, down, err = p.Merged(ctx.Request().Context(), fed, role, ask, ctx.Request().Method == http.MethodGet)
 		if err != nil {
 			return err
 		}
@@ -104,7 +104,24 @@ func (p *plugin) handleUnifiedMailbox(ctx *web.Context) error {
 	data.Crumb = []CrumbLink{{Label: named, URL: ctx.Path("mail.mailbox", role)}}
 	data.Outgoing = role == "Sent" || role == "Drafts"
 	data.Merged, data.Role = true, role
+	// A folder asked into the merged inbox makes rows that name where they came from.
+	data.Spanning = role == "INBOX" && joiningIn(ctx, fed)
 	return ctx.Render(http.StatusOK, "mail/mailbox", data)
+}
+
+// joiningIn says one of the accounts feeding the merged inbox has folders asked into it.
+func joiningIn(ctx *web.Context, fed []*alborz.Login) bool {
+	for _, s := range fed {
+		settings, err := mail.LoadSettings(ctx.Request().Context(), s.Store())
+		var upstream alborz.UpstreamError
+		if err != nil && !errors.As(err, &upstream) {
+			continue
+		}
+		if len(settings.MergedIn) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // merging is the accounts whose folder for role feeds the merged folder; only a role can be left out (ADR 80).

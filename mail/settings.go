@@ -47,17 +47,44 @@ type Settings struct {
 
 	// Unmerged are the merged folders, by role, this account is left out of (ADR 80).
 	Unmerged []string
+	// MergedIn are the folders outside the roles whose rows join the merged inbox.
+	MergedIn []string
 }
 
 // Merges says whether the account's folder for a merged folder feeds it.
 func (s *Settings) Merges(role string) bool { return !slices.Contains(s.Unmerged, role) }
 
-// ChooseMerged takes the ticked roles of those the form showed; a role the form did not show keeps its choice.
+// Joined says whether a folder's rows join the merged inbox.
+func (s *Settings) Joined(folder string) bool { return slices.Contains(s.MergedIn, folder) }
+
+// ChooseMerged takes the ticked rows of those the form showed. A role left unticked is left out of
+// the merged folders; a folder ticked joins the merged inbox. A row the form did not show keeps its
+// choice, so a rail that lists one account's folders does not clear another's.
 func ChooseMerged(ctx context.Context, l *alborz.Login, shown, ticked []string) error {
 	return UpdateSettings(ctx, l, func(s *Settings) error {
-		s.Unmerged = alborz.Untick(s.Unmerged, shown, ticked)
+		var roles, folders []string
+		for _, row := range shown {
+			if slices.Contains(Roles, row) {
+				roles = append(roles, row)
+			} else {
+				folders = append(folders, row)
+			}
+		}
+		s.Unmerged = alborz.Untick(s.Unmerged, roles, ticked)
+		s.MergedIn = joinIn(s.MergedIn, folders, ticked)
 		return nil
 	})
+}
+
+// joinIn is the shown folders that are ticked, keeping those the form did not show.
+func joinIn(kept, shown, ticked []string) []string {
+	kept = slices.DeleteFunc(slices.Clone(kept), func(v string) bool { return slices.Contains(shown, v) })
+	for _, v := range shown {
+		if slices.Contains(ticked, v) {
+			kept = append(kept, v)
+		}
+	}
+	return kept
 }
 
 func LoadSettings(ctx context.Context, s alborz.Store) (*Settings, error) {

@@ -157,7 +157,7 @@ func (p *Mailboxes) Beside(ctx context.Context, settings *Settings, o Origin, ac
 		if o.Search {
 			e, more, err = p.searchWindow(ctx, o.Logins, ask, settings)
 		} else {
-			e, _, more, err = p.mergedWindow(ctx, o.Logins, o.Role, ask, settings, true)
+			e, _, more, err = p.mergedWindow(ctx, o.Logins, o.Role, ask, true)
 		}
 		if err != nil {
 			return nil, nil, 0, 0, down, err

@@ -27,6 +27,9 @@
   Birthdays calendar.
 - A collection can be copied to another place or account from its own page:
   into an existing collection or a new one.
+- A folder that is no role joins the merged inbox on one tick of the rail, so
+  mail a sieve script files away from the inbox is read with it. Its rows name
+  the folder they came from, and unticking takes them out.
 
 ### Changed
 

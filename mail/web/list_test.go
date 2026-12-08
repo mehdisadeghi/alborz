@@ -561,6 +561,54 @@ func TestAMergedFolderByNameListsWhoHoldsIt(t *testing.T) {
 	}
 }
 
+// A folder that is no role joins the merged inbox on one tick of the rail, its rows name the folder
+// they came from, and unticking takes them out again.
+func TestAFolderJoinsTheMergedInbox(t *testing.T) {
+	c := bothAccounts(t, Alborz(t))
+	merged := func() []string {
+		return rowRefs(c.Page(t, "mail.mailbox", "INBOX", url.Values{"ipp": {"100"}}))
+	}
+	if rows := merged(); len(rows) != 6 {
+		t.Fatalf("the merged inbox lists %d rows, want the six seeded ones", len(rows))
+	}
+	rail := c.Page(t, "mail.mailbox", "INBOX", url.Values{"account": {User}})
+	if !strings.Contains(rail, `name="merged" value="INBOX/Lists"`) {
+		t.Fatal("the rail offers no tick for a folder that is no role")
+	}
+	tick := func(keep bool) {
+		form := url.Values{"shown": {"INBOX", "INBOX/Lists"}, "next": {"/mailbox/INBOX"}}
+		form["merged"] = []string{"INBOX"}
+		if keep {
+			form["merged"] = []string{"INBOX", "INBOX/Lists"}
+		}
+		resp := c.Post(t, "mail.merged", form, url.Values{"account": {User}})
+		if resp.StatusCode != http.StatusFound {
+			t.Fatalf("the tick answered %s", resp.Status)
+		}
+	}
+	tick(true)
+	rows := merged()
+	if len(rows) != 11 {
+		t.Fatalf("the merged inbox lists %d rows after the tick, want 11", len(rows))
+	}
+	var lists int
+	for _, ref := range rows {
+		if strings.HasPrefix(ref, User+"|INBOX/Lists|") {
+			lists++
+		}
+	}
+	if lists != 5 {
+		t.Errorf("the merged inbox holds %d rows of INBOX/Lists, want its five", lists)
+	}
+	if !strings.Contains(c.Page(t, "mail.mailbox", "INBOX", url.Values{"ipp": {"100"}}), `class="row-folder"`) {
+		t.Error("a row from a folder asked into the merged inbox names no folder")
+	}
+	tick(false)
+	if rows := merged(); len(rows) != 6 {
+		t.Errorf("the merged inbox lists %d rows after the tick was cleared, want 6", len(rows))
+	}
+}
+
 func TestAServerDownCostsItsRowsNotThePage(t *testing.T) {
 	elsewhere := IMAP(t)
 	a := Alborz(t, Upstream("elsewhere.local", elsewhere.Upstream()))
@@ -1221,5 +1269,100 @@ func TestAStarsMenuMarksItsColour(t *testing.T) {
 	}
 	if blue := button("blue"); !strings.Contains(blue, `value="blue"`) || strings.Contains(blue, "aria-current") {
 		t.Errorf("another colour's row: %s", blue)
+	}
+}
+
+// letter is a message dated at a time, with its subject as its message id.
+func letter(from, subj string, at time.Time) string {
+	return "From: " + from + "\r\nTo: " + User + "\r\nSubject: " + subj + "\r\n" +
+		"Date: " + at.Format(time.RFC1123Z) + "\r\nMessage-Id: <" + subj + "@test>\r\nContent-Type: text/plain\r\n\r\nBody.\r\n"
+}
+
+// The rows a joined folder lends the merged inbox keep their own folder and their own content through
+// the refetch that fills their bodies in, on every page; unticking takes them out of the plain view.
+func TestAJoinedRowKeepsItsFolderAndContent(t *testing.T) {
+	a := Alborz(t)
+	c := bothAccounts(t, a)
+	future := time.Now().AddDate(1, 0, 0)
+	// A row only in INBOX/Lists, whose UID no INBOX row shares.
+	a.IMAP.Append(t, "INBOX/Lists", letter("Nadia <nadia@example.org>", "Only in lists", future))
+	// A row in INBOX/Lists whose UID collides with a different row in INBOX.
+	a.IMAP.Append(t, "INBOX/Lists", letter("Omar <omar@example.org>", "Quarterly report", future.Add(-time.Second)))
+	// The INBOX row that shares its UID.
+	a.IMAP.Append(t, "INBOX", letter("Petra <petra@example.org>", "In inbox", future.Add(-2*time.Second)))
+	form := url.Values{"shown": {"INBOX", "INBOX/Lists"}, "merged": {"INBOX", "INBOX/Lists"}, "next": {"/mailbox/INBOX"}}
+	c.Post(t, "mail.merged", form, url.Values{"account": {User}})
+	page := func(n int) string {
+		return c.Page(t, "mail.mailbox", "INBOX", url.Values{"ipp": {"1"}, "page": {string(rune('0' + n))}})
+	}
+	// Page 2 first: its window is wider than the page, so the rows come without their bodies and are
+	// refetched. The later pages are then cut from the same held window.
+	for _, tc := range []struct {
+		n            int
+		subject, ref string
+	}{
+		{2, "In inbox", User + "|INBOX|6"},
+		{1, "Quarterly report", User + "|INBOX/Lists|7"},
+		{0, "Only in lists", User + "|INBOX/Lists|6"},
+	} {
+		body := page(tc.n)
+		refs := rowRefs(body)
+		if len(refs) != 1 || refs[0] != tc.ref {
+			t.Fatalf("page %d holds refs %v, want the one row %s", tc.n, refs, tc.ref)
+		}
+		if !strings.Contains(body, tc.subject) {
+			t.Errorf("page %d shows a row that is not %q", tc.n, tc.subject)
+		}
+	}
+	// Unticking takes the joined rows out, and nothing of them was kept under the plain view's key.
+	c.Post(t, "mail.merged", url.Values{"shown": {"INBOX", "INBOX/Lists"}, "merged": {"INBOX"}, "next": {"/mailbox/INBOX"}}, url.Values{"account": {User}})
+	plain := c.Page(t, "mail.mailbox", "INBOX", url.Values{"ipp": {"100"}})
+	for _, gone := range []string{"Only in lists", "Quarterly report", User + "|INBOX/Lists|"} {
+		if strings.Contains(plain, gone) {
+			t.Errorf("the plain merged inbox still holds %q", gone)
+		}
+	}
+}
+
+// The folders asked into the merged inbox are each account's own: a tick placed on one account's rail
+// joins that account's folder and no other's, and the merged view reads it whichever account the page
+// is anchored to.
+func TestAJoinedFolderIsEachAccountsOwn(t *testing.T) {
+	a := Alborz(t)
+	c := bothAccounts(t, a)
+	future := time.Now().AddDate(1, 0, 0)
+	// A message only User2's INBOX/Lists holds.
+	body := letter("Rosa <rosa@example.org>", "Only the second account", future)
+	other := a.IMAP.DialAs(t, User2)
+	cmd := other.Append("INBOX/Lists", int64(len(body)), nil)
+	if _, err := cmd.Write([]byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmd.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	// The tick placed on User's rail joins User's INBOX/Lists only.
+	form := url.Values{"shown": {"INBOX", "INBOX/Lists"}, "merged": {"INBOX", "INBOX/Lists"}, "next": {"/mailbox/INBOX"}}
+	c.Post(t, "mail.merged", form, url.Values{"account": {User}})
+	merged := c.Page(t, "mail.mailbox", "INBOX", url.Values{"ipp": {"100"}})
+	if strings.Contains(merged, "Only the second account") {
+		t.Error("a tick on one account's rail joined another account's folder of the same name")
+	}
+	// A tick placed on User2's rail joins User2's folder, whichever account the page is anchored to.
+	c.Post(t, "mail.merged", url.Values{"shown": {"INBOX", "INBOX/Lists"}, "merged": {"INBOX", "INBOX/Lists"}, "next": {"/mailbox/INBOX"}}, url.Values{"account": {User2}})
+	merged = c.Page(t, "mail.mailbox", "INBOX", url.Values{"ipp": {"100"}})
+	if !strings.Contains(merged, "Only the second account") {
+		t.Error("the merged inbox does not hold the message of the folder ticked on the second account")
+	}
+	if !strings.Contains(merged, User2+"|INBOX/Lists|") {
+		t.Error("the row from the second account's joined folder names no folder")
+	}
+	// Unticking on User2's rail takes it out again.
+	c.Post(t, "mail.merged", url.Values{"shown": {"INBOX", "INBOX/Lists"}, "merged": {"INBOX"}, "next": {"/mailbox/INBOX"}}, url.Values{"account": {User2}})
+	if merged := c.Page(t, "mail.mailbox", "INBOX", url.Values{"ipp": {"100"}}); strings.Contains(merged, "Only the second account") {
+		t.Error("the unticked folder's rows stayed in the merged inbox")
 	}
 }

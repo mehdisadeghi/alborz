@@ -228,6 +228,20 @@ func (s *IMAPServer) Dial(t *testing.T) *imapclient.Client {
 	return c
 }
 
+// DialAs is a client signed in as the named account, straight to the server.
+func (s *IMAPServer) DialAs(t *testing.T, user string) *imapclient.Client {
+	t.Helper()
+	c, err := imapclient.DialInsecure(s.direct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Close() })
+	if err := c.Login(user, Password).Wait(); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
 type literal struct {
 	io.Reader
 	n int64

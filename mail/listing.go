@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -18,11 +19,24 @@ import (
 )
 
 // mergedWindow is a merged folder's rows up to the page asked, merged as its
+// mergedKey is the cache entry a merged folder's page is kept in. A folder asked into the merged inbox
+// makes a different list, so it belongs in the key: the rows read for one ticked set are not the rows
+// of the list without it.
+func mergedKey(role string, spec listingSpec, settings *Settings) string {
+	key := listingView("#"+role, spec.query, spec.view, spec.sortKey, spec.sortDir)
+	if role == "INBOX" && len(settings.MergedIn) > 0 {
+		key += "|join=" + strings.Join(settings.MergedIn, ",")
+	}
+	return key
+}
+
 // page is; found is false where every account answered without the folder.
 // down are the accounts whose servers did not answer.
-func (p *Mailboxes) mergedWindow(ctx context.Context, logins []*alborz.Login, role string, ask ListAsk, settings *Settings, cacheable bool) (merged *listingEntry, found bool, down []string, err error) {
+//
+// The folders asked into the merged inbox are each account's own: the tick was placed on that
+// account's rail, so the merge reads each login's settings, never one account's choice for another.
+func (p *Mailboxes) mergedWindow(ctx context.Context, logins []*alborz.Login, role string, ask ListAsk, cacheable bool) (merged *listingEntry, found bool, down []string, err error) {
 	spec := ask.spec("")
-	key := listingView("#"+role, spec.query, spec.view, spec.sortKey, spec.sortDir)
 	class, bound := listingBudget(spec)
 	// Every account that answered lacking the folder is a folder that is not there.
 	var holding, silent atomic.Int32
@@ -36,21 +50,43 @@ func (p *Mailboxes) mergedWindow(ctx context.Context, logins []*alborz.Login, ro
 			}
 		}()
 		user := s.Username()
+		settings, err := LoadSettings(ctx, s.Store())
+		// A silent server keeps its place, and the merge names it as not answering (ADR 1).
+		var upstream alborz.UpstreamError
+		if err != nil && !errors.As(err, &upstream) {
+			return nil, err
+		}
+		if err != nil {
+			settings = &Settings{}
+		}
+		key := mergedKey(role, spec, settings)
 		size := ask.held(p.listings.heldSize(user, key))
 		fields := mergeFetchOptions
 		if size == ask.Page.Size {
 			fields = listFetchOptions
 		}
-		folder := func(c *imapclient.Client) (string, error) { return p.resolveRole(c, user, role) }
+		primary := func(c *imapclient.Client) (string, error) { return p.resolveRole(c, user, role) }
 		fetch := func(c *imapclient.Client) (*listingEntry, error) {
-			name, err := folder(c)
-			if err != nil || name == "" {
+			names, err := p.mergedFolders(c, user, role, settings)
+			if err != nil || len(names) == 0 {
 				return nil, err
 			}
-			return p.fetchUnifiedAccount(c, user, name, spec, settings, size, fields, cacheable)
+			var one *listingEntry
+			for i, name := range names {
+				e, err := p.fetchUnifiedAccount(c, user, name, spec, settings, size, fields, cacheable && i == 0)
+				if err != nil {
+					return nil, err
+				}
+				if one == nil {
+					one = e
+				} else {
+					one.absorb(e)
+				}
+			}
+			return one, nil
 		}
 		if cacheable {
-			return p.listing(ctx, s, key, size, spec, folder, fetch, true)
+			return p.listing(ctx, s, key, size, spec, primary, fetch, true)
 		}
 		alborz.CacheTiming(ctx, "listing", false)
 		return readOn(s, class, bound, fetch)(ctx)
@@ -59,6 +95,30 @@ func (p *Mailboxes) mergedWindow(ctx context.Context, logins []*alborz.Login, ro
 		return nil, false, nil, err
 	}
 	return merged, holding.Load() > 0 || silent.Load() > 0, down, nil
+}
+
+// mergedFolders are the folders one account's merged view reads: its folder for role, and the folders
+// the reader has asked into the merged inbox. The order is the reader's, so the merge sees the same
+// folders on every page.
+func (p *Mailboxes) mergedFolders(c *imapclient.Client, user, role string, settings *Settings) ([]string, error) {
+	folders, err := p.accountFolders(c, user)
+	if err != nil {
+		return nil, err
+	}
+	name := folders[role]
+	if name == "" {
+		return nil, nil
+	}
+	names := []string{name}
+	if role != "INBOX" {
+		return names, nil
+	}
+	for _, extra := range settings.MergedIn {
+		if folder, ok := folders[extra]; ok && folder != name {
+			names = append(names, folder)
+		}
+	}
+	return names, nil
 }
 
 // Rounded up to a power of two so a walk through n pages refetches log n times (ADR 46).
@@ -70,54 +130,80 @@ func (ask ListAsk) held(have int) int {
 	return max(pages*ask.Page.Size, have)
 }
 
-// A row that could not be fetched is left off rather than shown without its marks.
-func (p *Mailboxes) wholePage(ctx context.Context, logins []*alborz.Login, role, key string, page []IMAPMessage, class alborz.IMAPClass, bound time.Duration) ([]IMAPMessage, []string, error) {
-	missing := map[string][]imap.UID{}
+// A row that could not be fetched is left off rather than shown without its marks. The rows are filled
+// into each account's own cache entry, the one its merged window was kept in, whose key counts the
+// folders that account has asked into the merged inbox.
+func (p *Mailboxes) wholePage(ctx context.Context, logins []*alborz.Login, role string, ask ListAsk, page []IMAPMessage, class alborz.IMAPClass, bound time.Duration) ([]IMAPMessage, []string, error) {
+	spec := ask.spec("")
+	// A row names the folder it was read from, which for a folder asked into the merged inbox is not the
+	// role's, so the rows are asked in the folder each is in.
+	missing := map[string]map[string][]imap.UID{}
 	for _, m := range page {
 		if m.BodyStructure == nil {
-			missing[m.Account] = append(missing[m.Account], m.UID)
+			if missing[m.Account] == nil {
+				missing[m.Account] = map[string][]imap.UID{}
+			}
+			missing[m.Account][m.Mailbox] = append(missing[m.Account][m.Mailbox], m.UID)
 		}
 	}
 	if len(missing) == 0 {
 		return page, nil, nil
 	}
 	fetched, down, err := p.gather(ctx, logins, listingSpec{}, func(s *alborz.Login) (*listingEntry, error) {
-		user, uids := s.Username(), missing[s.Username()]
-		if len(uids) == 0 {
+		user, byFolder := s.Username(), missing[s.Username()]
+		if len(byFolder) == 0 {
 			return nil, nil
 		}
-		return readOn(s, class, bound, func(c *imapclient.Client) (*listingEntry, error) {
-			name, err := p.resolveRole(c, user, role)
-			if err != nil || name == "" {
-				return nil, err
-			}
-			rows, err := fetchProjectedRows(c, name, uids, rowsForUIDs(uids), listFetchOptions, "message list")
+		settings, err := LoadSettings(ctx, s.Store())
+		var upstream alborz.UpstreamError
+		if err != nil && !errors.As(err, &upstream) {
+			return nil, err
+		}
+		if err != nil {
+			settings = &Settings{}
+		}
+		key := mergedKey(role, spec, settings)
+		var one *listingEntry
+		for _, folder := range slices.Sorted(maps.Keys(byFolder)) {
+			uids := byFolder[folder]
+			whole, err := readOn(s, class, bound, func(c *imapclient.Client) (*listingEntry, error) {
+				rows, err := fetchProjectedRows(c, folder, uids, rowsForUIDs(uids), listFetchOptions, "message list")
+				if err != nil {
+					return nil, err
+				}
+				for i := range rows {
+					rows[i].Account = user
+				}
+				p.listings.fill(user, key, rows)
+				return &listingEntry{msgs: rows}, nil
+			})(ctx)
 			if err != nil {
 				return nil, err
 			}
-			for i := range rows {
-				rows[i].Account = user
+			if one == nil {
+				one = whole
+			} else {
+				one.absorb(whole)
 			}
-			p.listings.fill(user, key, rows)
-			return &listingEntry{msgs: rows}, nil
-		})(ctx)
+		}
+		return one, nil
 	})
 	if err != nil {
 		return nil, nil, err
 	}
 	type row struct {
-		account string
-		uid     imap.UID
+		account, mailbox string
+		uid              imap.UID
 	}
 	whole := make(map[row]IMAPMessage, len(fetched.msgs))
 	for _, m := range fetched.msgs {
-		whole[row{m.Account, m.UID}] = m
+		whole[row{m.Account, m.Mailbox, m.UID}] = m
 	}
 	rows := make([]IMAPMessage, 0, len(page))
 	for _, m := range page {
 		if m.BodyStructure == nil {
 			var ok bool
-			if m, ok = whole[row{m.Account, m.UID}]; !ok {
+			if m, ok = whole[row{m.Account, m.Mailbox, m.UID}]; !ok {
 				continue
 			}
 		}
@@ -345,15 +431,15 @@ func (p *Mailboxes) Folder(ctx context.Context, login *alborz.Login, settings *S
 // Merged is one page of a merged folder: a role's folder in every account, or a folder by name in the
 // accounts that hold it. found is false where every account answered without it; down names the
 // accounts whose servers did not answer.
-func (p *Mailboxes) Merged(ctx context.Context, logins []*alborz.Login, settings *Settings, role string, ask ListAsk, cached bool) (l *Listing, found bool, down []string, err error) {
-	window, found, down, err := p.mergedWindow(ctx, logins, role, ask, settings, cached)
+func (p *Mailboxes) Merged(ctx context.Context, logins []*alborz.Login, role string, ask ListAsk, cached bool) (l *Listing, found bool, down []string, err error) {
+	window, found, down, err := p.mergedWindow(ctx, logins, role, ask, cached)
 	if err != nil || !found {
 		return nil, found, down, err
 	}
 	spec := ask.spec("")
 	class, bound := listingBudget(spec)
 	page, cut := cutPage(window, ask.Page)
-	rows, more, err := p.wholePage(ctx, logins, role, listingView("#"+role, spec.query, spec.view, spec.sortKey, spec.sortDir), cut, class, bound)
+	rows, more, err := p.wholePage(ctx, logins, role, ask, cut, class, bound)
 	if err != nil {
 		return nil, true, down, err
 	}

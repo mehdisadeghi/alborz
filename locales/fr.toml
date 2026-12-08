@@ -1055,6 +1055,7 @@
 "attach.invalid" = "Le fichier téléversé n’a pas pu être lu."
 "attach.toolarge" = "Les pièces jointes dépassent la taille limite."
 "attach.failed" = "La pièce jointe n’a pas pu être enregistrée."
+"attach.gone" = "La pièce jointe n’est plus là."
 "flag.seen" = "Lu"
 "flag.answered" = "Répondu"
 "flag.starred" = "Suivi"

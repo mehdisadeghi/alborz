@@ -1059,6 +1059,7 @@
 "attach.invalid" = "Der Upload konnte nicht gelesen werden."
 "attach.toolarge" = "Anhänge überschreiten die Größengrenze."
 "attach.failed" = "Der Anhang konnte nicht gespeichert werden."
+"attach.gone" = "Der Anhang ist nicht mehr vorhanden."
 "flag.seen" = "Gelesen"
 "flag.answered" = "Beantwortet"
 "flag.starred" = "Markiert"

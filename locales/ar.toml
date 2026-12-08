@@ -1055,6 +1055,7 @@
 "attach.invalid" = "تعذّرت قراءة الملف المرفوع."
 "attach.toolarge" = "تجاوزت المرفقات الحد الأقصى للحجم."
 "attach.failed" = "تعذّر حفظ المرفق."
+"attach.gone" = "المرفق لم يعد موجودًا."
 "flag.seen" = "مقروءة"
 "flag.answered" = "تم الرد"
 "flag.starred" = "مميّزة بنجمة"

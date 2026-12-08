@@ -1059,6 +1059,7 @@
 "attach.invalid" = "بارگذاری خوانده نشد."
 "attach.toolarge" = "پیوست‌ها از حد اندازه بیشترند."
 "attach.failed" = "پیوست ذخیره نشد."
+"attach.gone" = "پیوست دیگر در دسترس نیست."
 "flag.seen" = "خوانده‌شده"
 "flag.answered" = "پاسخ‌داده‌شده"
 "flag.starred" = "ستاره‌دار"

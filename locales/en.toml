@@ -1059,6 +1059,7 @@
 "attach.invalid" = "The upload could not be read."
 "attach.toolarge" = "Attachments are over the size limit."
 "attach.failed" = "The attachment could not be stored."
+"attach.gone" = "The attachment is no longer held."
 "flag.seen" = "Seen"
 "flag.answered" = "Answered"
 "flag.starred" = "Starred"

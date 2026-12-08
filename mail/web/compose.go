@@ -420,7 +420,9 @@ func (p *plugin) handleCompose(ctx *web.Context, msg *mail.OutgoingMessage, opti
 		for _, id := range ids {
 			attachment := ctx.PeekAttachment(id)
 			if attachment == nil {
-				return fmt.Errorf("unable to retrieve message attachment %s from session", id)
+				// A form posted again after a send took its uploads away names an upload the
+				// session no longer holds. The form comes back to be filled again, not a failure page.
+				return render(http.StatusUnprocessableEntity, ctx.FormValue("signature"), ctx.T("attach.gone"))
 			}
 			msg.Attachments = append(msg.Attachments, formAttachment(attachment, id))
 			uploads = append(uploads, id)

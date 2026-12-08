@@ -388,6 +388,34 @@ func TestSavingADraftLeavesOthersDeletedMessages(t *testing.T) {
 	}
 }
 
+// A form posted again after its send took the uploads away names an upload the session no longer
+// holds; the form comes back to be filled again, not a failure page, and the message is not sent twice.
+func TestAPostedAgainFormNamesItsGoneUpload(t *testing.T) {
+	smtpp := SMTP(t)
+	c := Alborz(t, WithSMTP(smtpp)).SignIn(t, User)
+	resp := c.Upload(t, "mail.attachment.add", nil, []File{{Field: "attachments", Name: "code.txt", Body: strings.NewReader("1234")}})
+	var uploads []struct{ ID, Src string }
+	if err := json.Unmarshal([]byte(resp.Text), &uploads); err != nil || len(uploads) != 1 {
+		t.Fatalf("upload: %s, %v, %v", resp.Status, uploads, err)
+	}
+	page, fields := c.Page(t, "mail.compose"), url.Values{"subject": {"code"}, "attachment-uuids": {uploads[0].ID}}
+	c.Send(t, page, fields, "mail.compose")
+	if n := len(smtpp.All()); n != 1 {
+		t.Fatalf("the first send delivered %d messages, want one", n)
+	}
+	resp = c.Compose(t, page, fields, "mail.compose")
+	if resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Fatalf("a form posted again answered %s, want 422", resp.Status)
+	}
+	if !strings.Contains(resp.Text, "The attachment is no longer held.") {
+		t.Errorf("the form says nothing of the upload that went")
+	}
+	if n := len(smtpp.All()); n != 1 {
+		t.Errorf("the form posted again delivered %d messages, want one", n)
+	}
+}
+
+
 func TestSendWithoutMessageIDStillSends(t *testing.T) {
 	smtp := SMTP(t)
 	c := Alborz(t, WithSMTP(smtp)).SignIn(t, User)

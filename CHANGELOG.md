@@ -68,6 +68,9 @@
 - A calendar or address book that another client makes, or restores on its
   server, appears without a restart: within about two minutes for calendars
   and ten for address books.
+- A compose form posted again after its send took the uploads away answers with
+  the form saying the attachment is no longer held, not a server error, and the
+  message is not sent twice.
 - `newer_than:2D` and `older_than:3W` are read like `2d` and `3w`.
 - Search in events, tasks, the journal and the mail rows shown while typing
   ignores case in every script: `STRASSE` finds `Straße` and `ISTANBUL` finds

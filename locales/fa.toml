@@ -100,6 +100,7 @@
 "notfound.invitation" = "چنین دعوتی نیست."
 "common.noresults" = "برای «%s» نتیجه‌ای یافت نشد."
 "mailbox.searchtext" = "جستجو در کل نامه هم"
+"mailbox.searchheaders" = "فقط فرستنده، گیرندگان و موضوع جستجو می‌شوند."
 "search.title" = "جستجو"
 "search.allfolders" = "جستجو در همهٔ پوشه‌ها"
 "search.none" = "چیزی پیدا نشد."

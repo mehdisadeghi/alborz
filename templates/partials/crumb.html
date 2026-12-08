@@ -26,8 +26,9 @@
 
 {{/* dict: filters clear. */}}
 {{ define "filter-chips" }}
-{{ with .filters }}
+{{ if or .filters $.note }}
 <div class="filter-chips">
+  {{ with .filters }}
   {{ range . }}
   <a class="attach-chip filter-chip" href="{{ localhref .Href }}" title="{{.Label}}: {{.Value}}" aria-label="{{$.remove}}: {{.Label}} {{.Value}}">
     <span class="filter-chip-label">{{.Label}}</span>
@@ -35,7 +36,9 @@
     <span class="filter-chip-x" aria-hidden="true">&times;</span>
   </a>
   {{ end }}
+  {{ end }}
   {{ range $.offers }}{{ if index . 0 }}<a class="filter-offer" href="{{ index . 0 }}">{{ index . 1 }}</a>{{ end }}{{ end }}
+  {{ with $.note }}<span class="filter-note" role="status">{{ . }}</span>{{ end }}
 </div>
 {{ end }}
 {{ end }}

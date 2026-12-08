@@ -19,7 +19,7 @@
 
       {{ $whole := "" }}{{ with .TextQuery }}{{ $whole = localhref (printf "?query=%s%s%s" (. | qv) (account "&" $.GlobalData.URLAccount) (or (and $.GlobalData.Unified "&all=1") "")) }}{{ end }}
       {{ $everywhere := "" }}{{ with .Everywhere }}{{ $everywhere = localhref (printf "%s?query=%s%s" (url "mail.search") (. | qv) (account "&" $.GlobalData.URLAccount)) }}{{ end }}
-      {{ template "filter-chips" (dict "filters" .Filters "remove" ($.T "filter.remove") "offers" (tuple (tuple $whole ($.T "mailbox.searchtext")) (tuple $everywhere ($.T "search.allfolders")))) }}
+      {{ template "filter-chips" (dict "filters" .Filters "remove" ($.T "filter.remove") "offers" (tuple (tuple $whole ($.T "mailbox.searchtext")) (tuple $everywhere ($.T "search.allfolders"))) "note" (and (ne $whole "") ($.T "mailbox.searchheaders"))) }}
       {{/* On the part every swap renews: on main they stayed those of the first
            folder loaded. */}}
       <section class="messages" data-live-folder="{{.Mailbox.Name}}" data-live-account="{{$.GlobalData.URLAccount}}"{{ if .Merged }} data-live-merged="1"{{ end }}{{ if not .Merged }} data-drop-mbox="{{url "mail.mailbox" .Mailbox.Name}}{{ $.GlobalData.AccountQuery }}" data-drop-import="{{url "mail.mailbox.import" .Mailbox.Name}}{{ $.GlobalData.AccountQuery }}"{{ end }}>

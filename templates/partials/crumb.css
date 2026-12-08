@@ -38,6 +38,11 @@
   cursor: pointer;
 }
 
+.filter-note {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
 .context-crumb {
   color: var(--fg-muted);
   font-size: var(--text-sm);

@@ -417,6 +417,9 @@ func TestFolderSearchOffersEveryFolder(t *testing.T) {
 	}
 	want := []string{"INBOX", "INBOX/Lists"}
 	inbox := a.Path("mail.mailbox", "INBOX", url.Values{"query": {"eve"}})
+	if page := c.Follow(t, inbox); !strings.Contains(page, T(t, "mailbox.searchheaders")) {
+		t.Errorf("the search that reached headers only does not say so: %s", page)
+	}
 	everywhere := offer(c.Follow(t, inbox), inbox, T(t, "search.allfolders"))
 	results := c.Follow(t, everywhere)
 	if got := folders(results); !slices.Equal(got, want) {
@@ -425,6 +428,9 @@ func TestFolderSearchOffersEveryFolder(t *testing.T) {
 	whole := c.Follow(t, offer(results, everywhere, T(t, "mailbox.searchtext")))
 	if got := folders(whole); !slices.Equal(got, want) {
 		t.Errorf("the whole message found eve in %v, want %v", got, want)
+	}
+	if strings.Contains(whole, T(t, "mailbox.searchheaders")) {
+		t.Errorf("the widened search still says it searched headers only")
 	}
 }
 

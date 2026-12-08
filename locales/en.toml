@@ -100,6 +100,7 @@
 "notfound.invitation" = "There is no such invitation."
 "common.noresults" = "No results for “%s”."
 "mailbox.searchtext" = "Search the whole message too"
+"mailbox.searchheaders" = "Searches the sender, recipients and subject only."
 "search.title" = "Search"
 "search.allfolders" = "Search all folders"
 "search.none" = "Nothing found."

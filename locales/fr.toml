@@ -99,6 +99,7 @@
 "notfound.invitation" = "Cette invitation n’existe pas."
 "common.noresults" = "Aucun résultat pour « %s »."
 "mailbox.searchtext" = "Rechercher aussi dans tout le message"
+"mailbox.searchheaders" = "Cherche seulement dans l’expéditeur, les destinataires et le sujet."
 "search.title" = "Recherche"
 "search.allfolders" = "Rechercher dans tous les dossiers"
 "search.none" = "Rien trouvé."

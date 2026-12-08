@@ -23,19 +23,21 @@ const (
 // DAVServer answers the CalDAV and CardDAV that listing, making, deleting and writing to collections need.
 type DAVServer struct {
 	*httptest.Server
-	mu        sync.Mutex
-	cals      map[string]string
-	books     map[string]string
-	refuse    map[string]bool
-	hangup    map[string]bool
-	failing   map[string]bool
-	keep      map[string]bool
-	gone      map[string]bool
-	rscales   []string
-	objects   map[string]string
-	token     string
-	schedules bool
-	puts      []string
+	mu          sync.Mutex
+	cals        map[string]string
+	books       map[string]string
+	refuse      map[string]bool
+	refusemk    string
+	refusecolor string
+	hangup      map[string]bool
+	failing     map[string]bool
+	keep        map[string]bool
+	gone        map[string]bool
+	rscales     []string
+	objects     map[string]string
+	token       string
+	schedules   bool
+	puts        []string
 }
 
 type DAVOption func(*DAVServer)
@@ -54,6 +56,13 @@ func Hangup(paths ...string) DAVOption { return func(d *DAVServer) { d.hangup = 
 
 // Failing answers a REPORT on a collection with 503, a server that cannot serve it for now.
 func Failing(paths ...string) DAVOption { return func(d *DAVServer) { d.failing = set(paths) } }
+
+// RefusingCreate answers MKCOL with 400 and body, a server that refuses the properties a create carries.
+func RefusingCreate(body string) DAVOption { return func(d *DAVServer) { d.refusemk = body } }
+
+// RefusingColor answers an MKCOL that carries InfCloud's colour with 400 and body, a server that keeps
+// names but not colours.
+func RefusingColor(body string) DAVOption { return func(d *DAVServer) { d.refusecolor = body } }
 
 // Keeping answers a DELETE of a collection with 204, and lists it all the same.
 func Keeping(paths ...string) DAVOption { return func(d *DAVServer) { d.keep = set(paths) } }
@@ -160,6 +169,20 @@ func (d *DAVServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		d.propfind(w, r, string(body))
 	case "MKCALENDAR":
 		d.mkcalendar(w, r, string(body))
+	case "MKCOL":
+		if d.refusemk != "" {
+			w.Header().Set("Content-Type", "application/xml")
+			w.WriteHeader(http.StatusBadRequest)
+			io.WriteString(w, d.refusemk)
+			return
+		}
+		if d.refusecolor != "" && strings.Contains(string(body), "addressbook-color") {
+			w.Header().Set("Content-Type", "application/xml")
+			w.WriteHeader(http.StatusBadRequest)
+			io.WriteString(w, d.refusecolor)
+			return
+		}
+		d.mkcol(w, r, string(body))
 	case "DELETE":
 		if d.refuse[r.URL.Path] {
 			w.WriteHeader(http.StatusForbidden)
@@ -315,6 +338,25 @@ func (d *DAVServer) propfind(w http.ResponseWriter, r *http.Request, body string
 		}
 		multistatus(w, resps...)
 	}
+}
+
+// mkcol makes an address book, as a server that keeps the name it is given does.
+func (d *DAVServer) mkcol(w http.ResponseWriter, r *http.Request, body string) {
+	p := r.URL.Path
+	if !strings.HasSuffix(p, "/") {
+		p += "/"
+	}
+	if _, ok := d.books[p]; ok && !d.gone[p] {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	name := "New"
+	if _, after, ok := strings.Cut(body, "<D:displayname>"); ok {
+		name = after[:strings.Index(name, "</D:displayname>")]
+	}
+	d.books[p] = name
+	delete(d.gone, p)
+	w.WriteHeader(http.StatusCreated)
 }
 
 func (d *DAVServer) mkcalendar(w http.ResponseWriter, r *http.Request, body string) {

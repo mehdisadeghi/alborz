@@ -71,7 +71,9 @@ func colorProperty(color string) ([]webdav.DeadProperty, error) {
 	return []webdav.DeadProperty{{Name: colorName, XML: b}}, err
 }
 
-// Extended MKCOL (RFC 5689) sets the properties in the same round trip.
+// Extended MKCOL (RFC 5689) sets the properties in the same round trip. A server that does not keep
+// InfCloud's colour answers 400, so the book is made again without it: the name is what the reader asked
+// for, the colour is theirs to set again on a server that keeps it.
 func makeBook(ctx context.Context, client *http.Client, base *url.URL, path, name, color string, _ []string) error {
 	c, err := carddav.NewClient(client, base.String())
 	if err != nil {
@@ -81,7 +83,13 @@ func makeBook(ctx context.Context, client *http.Client, base *url.URL, path, nam
 	if err != nil {
 		return err
 	}
-	return c.CreateAddressBook(ctx, &carddav.AddressBook{Path: path, Name: name, DeadProperties: dead})
+	if err := c.CreateAddressBook(ctx, &carddav.AddressBook{Path: path, Name: name, DeadProperties: dead}); err != nil {
+		if code, ok := webdav.HTTPErrorCode(err); !ok || code != http.StatusBadRequest {
+			return err
+		}
+		return c.CreateAddressBook(ctx, &carddav.AddressBook{Path: path, Name: name})
+	}
+	return nil
 }
 
 func changeBook(ctx context.Context, client *http.Client, base *url.URL, path string, name, color *string) error {
@@ -95,7 +103,17 @@ func changeBook(ctx context.Context, client *http.Client, base *url.URL, path st
 			return err
 		}
 	}
-	return c.UpdateAddressBook(ctx, path, &carddav.AddressBookUpdate{Name: name, DeadProperties: dead})
+	if err := c.UpdateAddressBook(ctx, path, &carddav.AddressBookUpdate{Name: name, DeadProperties: dead}); err != nil {
+		if color == nil {
+			return err
+		}
+		if code, ok := webdav.HTTPErrorCode(err); !ok || code != http.StatusBadRequest {
+			return err
+		}
+		// The colour is refused: the name is written on its own.
+		return c.UpdateAddressBook(ctx, path, &carddav.AddressBookUpdate{Name: name})
+	}
+	return nil
 }
 
 func newClient(u *url.URL, httpClient *http.Client) (*carddav.Client, error) {

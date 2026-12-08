@@ -67,13 +67,13 @@ func TestANewCollectionShowsWhereTheReaderLands(t *testing.T) {
 		name, list, link, page string
 		home, remote           string
 		// shown is the list a collection the remote server made shows in: the test server makes every
-		// calendar one of events and tasks, and lists no address book it was asked to make.
+		// calendar one of events and tasks, and every address book one it lists.
 		shown string
 	}{
 		{"task list", "calendar.tasks", "tasks.newlist", "calendar.collection", CalendarsOf(User2), DAVHome, "calendar.tasks"},
 		{"journal", "calendar.journal", "journal.newjournal", "calendar.collection", CalendarsOf(User2), DAVHome, "calendar.month"},
 		{"calendar", "calendar.month", "calendar.newcalendar", "calendar.collection", CalendarsOf(User2), DAVHome, "calendar.month"},
-		{"address book", "contacts.list", "contacts.newbook", "contacts.book", BooksOf(User2), DAVBooks, ""},
+		{"address book", "contacts.list", "contacts.newbook", "contacts.book", BooksOf(User2), DAVBooks, "contacts.list"},
 	} {
 		t.Run(k.name, func(t *testing.T) {
 			d := DAV(t, Calendar(DAVHome+"personal/", "Personal"), Book(DAVBooks+"people/", "People"))

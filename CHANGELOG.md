@@ -119,6 +119,9 @@
   event's summary, a journal's first line. An object that says nothing is named
   as untitled, not by the identifier its file carries; the file stays on the row
   to read over, and the day it went is told as how long ago.
+- An address book is made on a server that does not keep InfCloud's colour: the
+  colour is dropped and the book is made. A rename keeps its name the same way.
+- A server's refusal is read as its own words, not as the XML around it.
 
 ## [0.20.0] - 2026-10-31
 

@@ -144,7 +144,8 @@ func Refusal(ctx *web.Context, err error) string {
 	if errors.Is(err, dav.ErrScaleUnlisted) {
 		return ctx.T("form.repeatscale")
 	}
-	return ctx.SaveRefusal(err)
+	// The server's own words, not the XML around them.
+	return ctx.SaveRefusal(dav.ServerMessage(err))
 }
 
 // StarRenderData is one object's star.

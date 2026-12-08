@@ -224,7 +224,7 @@ func (pg Page) HandleCreate(p *dav.Provider, form func(*web.Context) (CreateForm
 		sentence, list := f.Made(data.Holds)
 		path, err := p.Create(ctx.Request().Context(), login, data.Name, data.Color, data.Place, held[data.Holds])
 		if err != nil {
-			message := err.Error()
+			message := Refusal(ctx, err)
 			if errors.Is(err, dav.ErrNameTaken) {
 				message = ctx.Tf("form.nametaken", data.Name)
 			} else if errors.Is(err, dav.ErrPlaceDown) {

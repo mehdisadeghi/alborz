@@ -15,7 +15,8 @@
 {{/* The zones a field with list="zones" suggests; it takes any other IANA zone typed. */}}
 {{ define "zone-list" }}<datalist id="zones">{{ range zones }}<option value="{{.}}">{{ end }}</datalist>{{ end }}
 
-{{/* dict: g label name value [class time hint]; value is a dates.Field, its calendar sent beside it. */}}
+{{/* dict: g label name value [class time hint]; value is a dates.Field, its calendars sent beside it. A reader
+     counting in two calendars is offered the date in the other one too, in an input of its own. */}}
 {{ define "date-field" }}
 {{ $type := "date" }}{{ if .time }}{{ $type = "datetime-local" }}{{ end }}
 {{ $example := "" }}{{ $hint := "" }}
@@ -28,6 +29,17 @@
 {{ if and .time .hint .g.GlobalData.ZoneUnnamed }}{{ $hint = print (.g.T "form.timesutc") (and $hint " ") $hint }}{{ end }}
 {{ template "field" (dict "class" .class "label" .label "name" .name "type" $type "value" .value.Value "placeholder" $example "hint" $hint "example" $example "dir" "ltr") }}
 <input type="hidden" name="{{.name}}-calendar" value="{{.value.Calendar}}">
+{{ with .value.Other }}
+  {{ $otherType := "date" }}{{ if $.time }}{{ $otherType = "datetime-local" }}{{ end }}
+  {{ $otherExample := "" }}
+  {{ if ne . "gregorian" }}
+    {{ $otherType = "text" }}
+    {{ if $.time }}{{ $otherExample = $.g.GlobalData.DateTimeExampleIn . }}{{ else }}{{ $otherExample = $.g.GlobalData.DateExampleIn . }}{{ end }}
+  {{ end }}
+  {{ $class := "date-field-other" }}{{ with $.class }}{{ $class = printf "%s %s" . $class }}{{ end }}
+  {{ template "field" (dict "class" $class "label" ($.g.GlobalData.CalendarName .) "name" (printf "%s-secondary" $.name) "type" $otherType "value" "" "placeholder" $otherExample "dir" "ltr") }}
+  <input type="hidden" name="{{$.name}}-secondary-calendar" value="{{.}}">
+{{ end }}
 {{ end }}
 
 {{/* dict: g id. The writing area fills the window while #id is the target: plain links, no script. */}}

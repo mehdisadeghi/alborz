@@ -170,7 +170,7 @@ func (p *plugin) updateEntry(ctx *web.Context) error {
 	setDescription(journal, data.Text, textSent)
 	switch {
 	case !dateSent:
-	case data.Date.Value == "":
+	case data.Date.Empty():
 		journal.Props.Del(ical.PropDateTimeStart)
 	default:
 		day, err := data.Date.Read(loc)

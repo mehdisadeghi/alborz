@@ -29,7 +29,7 @@
         {{ $emails := join (.Card.Values "EMAIL") ", " }}
         {{ $tels := join (.Card.Values "TEL") ", " }}
         {{$adr := ""}}{{with .Card.Address}}{{$adr = .StreetAddress}}{{end}}
-        {{ $open := or $emails $tels (.Card.PreferredValue "ORG") (.Card.PreferredValue "TITLE") .Birthday.Value (.Card.PreferredValue "URL") $adr (.Card.Value "CATEGORIES") (.Card.PreferredValue "NOTE") (.Card.PreferredValue "TZ") }}
+        {{ $open := or $emails $tels (.Card.PreferredValue "ORG") (.Card.PreferredValue "TITLE") (not .Birthday.Empty) (.Card.PreferredValue "URL") $adr (.Card.Value "CATEGORIES") (.Card.PreferredValue "NOTE") (.Card.PreferredValue "TZ") }}
         <details class="more-options"{{ if $open }} open{{ end }}>
           <summary>{{$.T "form.moreoptions"}}</summary>
 

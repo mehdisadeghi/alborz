@@ -59,6 +59,16 @@ Few servers expand RSCALE.
     it names, never by the shape of its value.
 12. Input outside the range is refused: a typed Solar Hijri date, and a
     month page whose neighbouring years are not reckoned.
+13. A contact's date typed in Solar Hijri is written to its card with
+    `CALSCALE=PERSIAN` and read back in that calendar. It is expanded on
+    the day that calendar gives it each year, not on the Gregorian day it
+    first landed on; a day the year lacks, 30 Esfand, falls on the last
+    day of its month.
+14. A form asks for a date in the calendar the stored one is written in,
+    and names the reader's other calendar in a second input beside it, so
+    the card keeps its calendar when a form is saved as shown and a day is
+    typed in either. A day typed into the second input is the field's, in
+    that input's calendar, and a form shown again asks for it there.
 
 ## Consequences
 
@@ -72,16 +82,24 @@ Few servers expand RSCALE.
   shows the event once in its own views.
 - A new calendar system needs a calendar in go-recur's `rscale` and a
   `calsys.System`.
+- A card alborz writes with `CALSCALE=PERSIAN` is read by a client that
+  ignores the scale as the Gregorian day its digits name, so a Solar
+  Hijri birthday a phone shows is the day it was typed as, not the day
+  it lands on.
 
 ## References
 
 - RFC 5545 3.3.10, 3.8.5; RFC 7529 (RSCALE, SKIP, 10);
   RFC 4791 5.2.3, 9.9
 - ADR 9
-- `pim/calendar/recurrence.go` (`FormRepeat`, `SetRepeat`, `plain`),
-  `pim/calendar/caldav.go` (`Occurrences`), `pim/dav/scales.go`
-  (`scaleGuard`, `ErrScaleUnlisted`), `pim/store/caldav.go`,
-  `internal/calsys/calsys.go` (`For`, `ParsePage`),
-  `internal/dates/field.go` (`Field`)
+- `pim/contacts/dates.go` (`Date`, `BirthdayDate`, `BirthdayCalendar`,
+  `readDate`, `leapYear`), `pim/contacts/carddav.go` (`Birthday`),
+  `pim/contacts/web/contact.go` (`setBirthday`, `setScale`),
+  `internal/dates/field.go` (`Field`, `Other`, `InputIn`, `DayIn`),
+  `pim/calendar/dates.go` (`DateOccurrences`), `pim/calendar/recurrence.go`
+  (`FormRepeat`, `SetRepeat`, `plain`), `pim/calendar/caldav.go`
+  (`Occurrences`), `pim/dav/scales.go` (`scaleGuard`, `ErrScaleUnlisted`),
+  `pim/store/caldav.go`, `internal/calsys/calsys.go` (`For`, `ParsePage`,
+  `FromRSCALE`, `Recurrence`, `LabelKey`)
 - `github.com/alborzmail/go-recur/rscale/persian.go`,
   `github.com/alborzmail/go-ical`, `github.com/alborzmail/go-webdav`

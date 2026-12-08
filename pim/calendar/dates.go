@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"git.mehdix.org/alborz/internal/calsys"
 	"git.mehdix.org/alborz/pim/contacts"
 	"git.mehdix.org/alborz/pim/dav"
 	"github.com/emersion/go-ical"
@@ -35,12 +36,12 @@ func DateOccurrences(in dav.Collection, dated []contacts.Dated, title func(name 
 	var out []Occurrence
 	for _, contact := range dated {
 		for i, date := range contact.Dates {
+			sys, scaled := calsys.FromRSCALE(date.Scale)
 			for year := max(start.In(loc).Year(), date.Year); year <= end.In(loc).Year(); year++ {
-				day := date.Day
-				if date.Month == time.February && day == 29 && time.Date(year, time.February, 29, 0, 0, 0, 0, loc).Day() != 29 {
-					day = 28
+				first := sys.Recurrence(year, int(date.Month), date.Day, loc)
+				if first.IsZero() {
+					continue
 				}
-				first := time.Date(year, date.Month, day, 0, 0, 0, 0, loc)
 				last := first.AddDate(0, 0, 1)
 				if !first.Before(end) || !last.After(start) {
 					continue
@@ -48,6 +49,12 @@ func DateOccurrences(in dav.Collection, dated []contacts.Dated, title func(name 
 				years := 0
 				if date.Year > 0 {
 					years = year - date.Year
+					if scaled {
+						// The years are counted in the calendar the card names, so a Jalali birthday
+						// keeps its own age and not the Gregorian year it first landed in.
+						y, _, _ := sys.Date(first)
+						years = y - date.Year
+					}
 				}
 				event := ical.NewEvent()
 				event.Props.SetText(ical.PropUID, fmt.Sprintf("%s#%d", contact.Path, i))

@@ -171,7 +171,7 @@ func (pg Page) HandleShare(p *dav.Provider) func(*web.Context) error {
 			Write: ctx.FormValue("access") == "write", Created: time.Now().UTC(),
 		}
 		share.To, err = pim.Invitee(ctx.FormValue("to"), ctx.Server.Domains(), ctx.Login.Username())
-		if until := ctx.DateField("until"); err == nil && until.Value != "" {
+		if until := ctx.DateField("until"); err == nil && !until.Empty() {
 			var day time.Time
 			if day, err = until.Read(web.UserLocation(ctx)); err == nil {
 				// The form names the last day; the share ends after it.

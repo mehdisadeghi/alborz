@@ -29,6 +29,23 @@ func eventRow(page, text string) string {
 	return ""
 }
 
+// A birthday counted in Solar Hijri comes round on the day that calendar gives it, which the Gregorian
+// leap years move: Farvardin 1 lands on 20 March in the years the Gregorian calendar has a leap day.
+func TestASolarHijriBirthdayComesRoundOnItsOwnDay(t *testing.T) {
+	a, c := SignedIn(t, User)
+	book := c.CreateBook(t, "People")
+	a.Put(t, book+"parvin.vcf", "text/vcard", dated("parvin", "Parvin Etesami", "BDAY;CALSCALE=PERSIAN:13680101\r\n"))
+	title := "🎂 Parvin Etesami (1368)"
+	for _, tc := range []struct{ page, day string }{
+		{"2024-03", "2024-03-20"}, {"2025-03", "2025-03-21"}, {"2026-03", "2026-03-21"},
+	} {
+		page := html.UnescapeString(c.Page(t, "calendar.month", month(tc.page)))
+		if !strings.Contains(page, `title="`+title+`" aria-describedby="month-day-`+tc.day+`"`) {
+			t.Errorf("the month %s does not hold the birthday on %s", tc.page, tc.day)
+		}
+	}
+}
+
 func month(page string) url.Values { return url.Values{"month": {page}} }
 
 // A contact's dates are a calendar of their own: on the month, the agenda and the day, each named for

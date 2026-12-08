@@ -6,11 +6,172 @@ import (
 	"net/http"
 	"net/mail"
 	"net/url"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	. "git.mehdix.org/alborz/internal/alborztest"
 )
+
+// A birthday typed in Solar Hijri is kept in that calendar, so the card says what the reader typed, and
+// the page names the Gregorian day the date lands on.
+func TestASolarHijriBirthdayIsKeptInItsOwnCalendar(t *testing.T) {
+	a, c := SignedIn(t, User)
+	book := c.CreateBook(t, "People")
+	resp := c.Post(t, "contacts.contact.create", url.Values{
+		"fn": {"Parvin"}, "addressbook": {User + "|" + Here + book},
+		"bday": {"1368/01/01"}, "bday-calendar": {"shcal"},
+	})
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("a birthday typed in Solar Hijri answered %s", resp.Status)
+	}
+	path := contactPath(t, a, c, Here+book)
+	card := a.DAV(t, "GET", strings.TrimPrefix(path, Here), nil, "")
+	if !strings.Contains(card.Text, "BDAY;CALSCALE=PERSIAN:13680101") {
+		t.Errorf("the card keeps %q, want the date in the calendar it was typed in", card.Text)
+	}
+	if page := c.Page(t, "contacts.contact", path); !strings.Contains(page, `datetime="1989-03-21"`) {
+		t.Errorf("the page names no day the birthday lands on")
+	}
+}
+
+// A birthday is typed in either calendar the reader counts in: the form asks for the day the card holds
+// and offers the other calendar beside it, and a day typed there is the day the card keeps.
+func TestABirthdayIsTypedInEitherCalendar(t *testing.T) {
+	a, c := SignedIn(t, User)
+	c.Post(t, "settings.profile", url.Values{"calendar": {"gregorian"}, "secondary": {"shcal"}})
+	book := c.CreateBook(t, "People")
+	if resp := c.Post(t, "contacts.contact.create", url.Values{
+		"fn": {"Parvin"}, "addressbook": {User + "|" + Here + book},
+		"bday": {""}, "bday-calendar": {"gregorian"},
+		"bday-secondary": {"1368/01/01"}, "bday-secondary-calendar": {"shcal"},
+	}); resp.StatusCode != http.StatusFound {
+		t.Fatalf("a birthday typed in the second calendar answered %s", resp.Status)
+	}
+	path := contactPath(t, a, c, Here+book)
+	card := func() string { return a.DAV(t, "GET", strings.TrimPrefix(path, Here), nil, "").Text }
+	if !strings.Contains(card(), "BDAY;CALSCALE=PERSIAN:13680101") {
+		t.Fatalf("the card does not keep the day in the calendar it was typed in:\n%s", card())
+	}
+	// The form asks for the day in the calendar the card counts it in, and offers the reader's other one.
+	edit := c.Page(t, "contacts.contact.edit", path)
+	shown := url.Values{"fn": {"Parvin"}}
+	for _, name := range []string{"bday", "bday-calendar", "bday-secondary", "bday-secondary-calendar"} {
+		shown.Set(name, formValue(t, edit, name))
+	}
+	if got := shown.Get("bday"); got != "1368/01/01" {
+		t.Errorf("the form holds the birthday as %q, want the day the card names", got)
+	}
+	if got := shown.Get("bday-calendar"); got != "shcal" {
+		t.Errorf("the form counts the birthday in %q, want the card's calendar", got)
+	}
+	if got := shown.Get("bday-secondary-calendar"); got != "gregorian" {
+		t.Errorf("the form offers the second input in %q, want the reader's other calendar", got)
+	}
+	if resp := c.Post(t, "contacts.contact.edit", shown, path); resp.StatusCode != http.StatusFound {
+		t.Fatalf("saving the form as shown answered %s", resp.Status)
+	}
+	if !strings.Contains(card(), "BDAY;CALSCALE=PERSIAN:13680101") {
+		t.Errorf("saving the form as shown moved the birthday to another calendar:\n%s", card())
+	}
+	// Typed into the second input, the day is the one the card keeps, in that calendar: 21 March 1989.
+	shown.Set("bday-secondary", "1989-03-21")
+	if resp := c.Post(t, "contacts.contact.edit", shown, path); resp.StatusCode != http.StatusFound {
+		t.Fatalf("a birthday typed in the other calendar answered %s", resp.Status)
+	}
+	if !strings.Contains(card(), "BDAY:19890321") || strings.Contains(card(), "CALSCALE") {
+		t.Errorf("the birthday is not kept in the calendar it was typed in:\n%s", card())
+	}
+}
+
+// The form asks for a birthday in the calendar the card counts it in, so a card written in one calendar is
+// saved back as it was, whichever calendar the reader counts in now.
+func TestEditingABirthdayKeepsItsCalendar(t *testing.T) {
+	a, c := SignedIn(t, User)
+	c.Post(t, "settings.profile", url.Values{"calendar": {"gregorian"}, "secondary": {""}})
+	book := c.CreateBook(t, "People")
+	if resp := c.Post(t, "contacts.contact.create", url.Values{
+		"fn": {"Parvin"}, "addressbook": {User + "|" + Here + book},
+		"bday": {"1368/01/01"}, "bday-calendar": {"shcal"},
+	}); resp.StatusCode != http.StatusFound {
+		t.Fatalf("a birthday counted in Solar Hijri answered %s", resp.Status)
+	}
+	path := contactPath(t, a, c, Here+book)
+	card := func() string { return a.DAV(t, "GET", strings.TrimPrefix(path, Here), nil, "").Text }
+	edit := c.Page(t, "contacts.contact.edit", path)
+	if got := formValue(t, edit, "bday-calendar"); got != "shcal" {
+		t.Errorf("the form counts the birthday in %q, want the card's calendar", got)
+	}
+	// The reader's own calendar is offered beside it, empty, to type the day there instead.
+	if got := formValue(t, edit, "bday-secondary-calendar"); got != "gregorian" {
+		t.Errorf("the form offers the second input in %q, want the reader's calendar", got)
+	}
+	if got := formValue(t, edit, "bday-secondary"); got != "" {
+		t.Errorf("the second birthday input holds %q, want it left for the reader to fill", got)
+	}
+	shown := url.Values{"fn": {"Parvin"}, "bday": {formValue(t, edit, "bday")}, "bday-calendar": {"shcal"},
+		"bday-secondary": {""}, "bday-secondary-calendar": {"gregorian"}}
+	if resp := c.Post(t, "contacts.contact.edit", shown, path); resp.StatusCode != http.StatusFound {
+		t.Fatalf("saving the form as shown answered %s", resp.Status)
+	}
+	if !strings.Contains(card(), "BDAY;CALSCALE=PERSIAN:13680101") {
+		t.Errorf("saving the form as shown moved the birthday to another calendar:\n%s", card())
+	}
+}
+
+// A day typed into the second input is the field's, so a form refused for another reason asks for it again
+// in the calendar it was typed in.
+func TestARefusedFormKeepsTheSecondInputsDay(t *testing.T) {
+	_, c := SignedIn(t, User)
+	c.Post(t, "settings.profile", url.Values{"calendar": {"gregorian"}, "secondary": {"shcal"}})
+	book := c.CreateBook(t, "People")
+	resp := c.Post(t, "contacts.contact.create", url.Values{
+		"fn": {""}, "addressbook": {User + "|" + Here + book},
+		"bday": {""}, "bday-calendar": {"gregorian"},
+		"bday-secondary": {"1368/01/01"}, "bday-secondary-calendar": {"shcal"},
+	})
+	if resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Fatalf("a nameless contact answered %s, want the form refused", resp.Status)
+	}
+	if got := formValue(t, resp.Text, "bday"); got != "1368/01/01" {
+		t.Errorf("the refused form holds the birthday as %q, want the day typed in the second input", got)
+	}
+	if got := formValue(t, resp.Text, "bday-calendar"); got != "shcal" {
+		t.Errorf("the refused form counts the birthday in %q, want the calendar it was typed in", got)
+	}
+}
+
+// formValue is the value of the input a form names.
+func formValue(t *testing.T, page, name string) string {
+	t.Helper()
+	m := regexp.MustCompile(`name="` + regexp.QuoteMeta(name) + `"[^>]*value="([^"]*)"`).FindStringSubmatch(page)
+	if m == nil {
+		t.Fatalf("the form has no %s", name)
+	}
+	return html.UnescapeString(m[1])
+}
+
+// contactPath is the path of the one contact the list narrowed to a book holds.
+func contactPath(t *testing.T, a *App, c *Client, book string) string {
+	t.Helper()
+	m := regexp.MustCompile(`href="`+a.Pattern("contacts.contact", `(%2F[^"?/]+)`)).FindAllStringSubmatch(
+		c.Page(t, "contacts.list", url.Values{"book": {book}}), -1)
+	var paths []string
+	for _, g := range m {
+		if !slices.Contains(paths, g[1]) {
+			paths = append(paths, g[1])
+		}
+	}
+	if len(paths) != 1 {
+		t.Fatalf("the list holds %d contacts, want one", len(paths))
+	}
+	path, err := url.QueryUnescape(paths[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
 
 // An address book query with no filter asks for every card (RFC 6352 10.5).
 func TestABookOnAlborzListsItsCards(t *testing.T) {

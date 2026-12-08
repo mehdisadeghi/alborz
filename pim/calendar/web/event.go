@@ -401,7 +401,7 @@ func repeatWords(ctx *web.Context, event *ical.Event, loc *time.Location) (words
 		return ctx.T("calendar.repeat.custom"), ""
 	}
 	words = ctx.T("calendar.repeat." + rep.Freq)
-	if rep.Until.Value != "" {
+	if !rep.Until.Empty() {
 		return fmt.Sprintf(ctx.T("calendar.repeat.until"), words), rep.Until.Value
 	}
 	return words, ""

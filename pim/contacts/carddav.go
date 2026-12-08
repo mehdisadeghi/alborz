@@ -413,8 +413,14 @@ func Modified(ao *carddav.AddressObject) time.Time {
 	return ao.ModTime
 }
 
-// A birthday with no year (--0412) is shown as written.
+// A birthday with no year (--0412) is shown as written. A date counted in a calendar of its own is
+// shown on the Gregorian day it lands on, so the day a page names is the day the date comes to.
 func Birthday(card vcard.Card) string {
+	if d, ok := BirthdayDate(card); ok {
+		if t := d.LandsOn(); !t.IsZero() {
+			return t.Format("2006-01-02")
+		}
+	}
 	if day, err := card.Birthday(); err == nil && !day.IsZero() {
 		return day.Format("2006-01-02")
 	}

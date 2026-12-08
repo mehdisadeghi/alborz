@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"git.mehdix.org/alborz"
+	"git.mehdix.org/alborz/internal/calsys"
 	"git.mehdix.org/alborz/pim"
 	"git.mehdix.org/alborz/pim/dav"
 	"github.com/emersion/go-vcard"
@@ -22,7 +23,7 @@ const (
 	Death       = "death"
 )
 
-// Date is one date of a card: a day of the Gregorian year, each year.
+// Date is one date of a card: a day of the year it is counted in, each year.
 type Date struct {
 	// Occasion is Birth, Anniversary or Death; empty for a date another client labelled.
 	Occasion string
@@ -32,6 +33,22 @@ type Date struct {
 	Year  int
 	Month time.Month
 	Day   int
+	// Scale is the calendar the card counts the date in, empty for Gregorian. A date counted in a
+	// calendar of its own comes round on the day that calendar gives it, not on the Gregorian day it
+	// first landed on.
+	Scale string
+}
+
+// LandsOn is the Gregorian day the date lands on, zero where the calendar cannot count it.
+func (d Date) LandsOn() time.Time {
+	if d.Year == 0 {
+		return time.Time{}
+	}
+	sys, known := calsys.FromRSCALE(d.Scale)
+	if !known {
+		return time.Time{}
+	}
+	return sys.Time(d.Year, int(d.Month), d.Day, time.UTC)
 }
 
 const (
@@ -65,7 +82,7 @@ var datedFields = []struct{ field, occasion string }{
 // 19850412, or 1985-04-12 as a vCard 3.0 writes it, and --0412 or --04-12 where the year is left out.
 // Apple leaves a year out by writing the date in the year its X-APPLE-OMIT-YEAR names.
 // What names no month and day (1985, 1985-04, ---12, a time alone, VALUE=text), and a date counted in
-// a CALSCALE other than gregorian, is no date here.
+// a CALSCALE alborz does not count, is no date here.
 func Dates(card vcard.Card) []Date {
 	var out []Date
 	for _, kind := range datedFields {
@@ -108,9 +125,12 @@ func readDate(field *vcard.Field) (Date, bool) {
 	if strings.EqualFold(field.Params.Get(vcard.ParamValue), "text") {
 		return Date{}, false
 	}
-	if scale := field.Params.Get(paramScale); scale != "" && !strings.EqualFold(scale, "gregorian") {
+	scale := field.Params.Get(paramScale)
+	sys, known := calsys.FromRSCALE(scale)
+	if !known {
 		return Date{}, false
 	}
+	scaled := scale != ""
 	day, _, _ := strings.Cut(strings.TrimSpace(field.Value), "T")
 	rest, yearless := strings.CutPrefix(day, "--")
 	digits, want := strings.ReplaceAll(rest, "-", ""), 8
@@ -128,20 +148,55 @@ func readDate(field *vcard.Field) (Date, bool) {
 		return n
 	}
 	var d Date
-	// A date without a year may be 29 February, so it is checked in a leap year.
+	// A date without a year may be the leap day, so it is checked in a year that has one.
 	in := 2000
+	if scaled {
+		in = leapYear(sys, 1375)
+	}
 	if !yearless {
 		d.Year, digits = num(digits[:4]), digits[4:]
 		in = d.Year
 	}
 	d.Month, d.Day = time.Month(num(digits[:2])), num(digits[2:])
-	if at := time.Date(in, d.Month, d.Day, 0, 0, 0, 0, time.UTC); d.Month < 1 || d.Month > 12 || at.Month() != d.Month || at.Day() != d.Day {
+	if d.Month < 1 || d.Month > 12 || d.Day < 1 || d.Day > sys.DaysIn(in, int(d.Month)) {
 		return Date{}, false
+	}
+	if scaled {
+		d.Scale = sys.RSCALE()
 	}
 	if _, omitted := field.Params[paramOmitYear]; omitted {
 		d.Year = 0
 	}
 	return d, true
+}
+
+// leapYear is a year the calendar has its leap day in, at or after near.
+func leapYear(sys calsys.System, near int) int {
+	for y := near; y < near+10; y++ {
+		if sys.YearDays(y) > 365 {
+			return y
+		}
+	}
+	return near
+}
+
+// BirthdayDate is the card's birthday with the calendar it is counted in, and whether the card names a
+// year for it. A day the card cannot count is no birthday here.
+func BirthdayDate(card vcard.Card) (Date, bool) {
+	for _, field := range card[vcard.FieldBirthday] {
+		if d, ok := readDate(field); ok && d.Year != 0 {
+			return d, true
+		}
+	}
+	return Date{}, false
+}
+
+// BirthdayCalendar is the calendar the card counts its birthday in, Gregorian where it names none, so a
+// form asks for the day the card holds and writes it back in the same calendar.
+func BirthdayCalendar(card vcard.Card) string {
+	d, _ := BirthdayDate(card)
+	sys, _ := calsys.FromRSCALE(d.Scale)
+	return sys.Name()
 }
 
 // Dated is a contact whose card names a date.

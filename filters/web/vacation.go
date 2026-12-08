@@ -115,7 +115,7 @@ func replyFromForm(ctx *web.Context) (filters.Reply, error) {
 	}
 	for name, bound := range map[string]*string{"from": &v.From, "until": &v.Until} {
 		field := ctx.DateField(name)
-		if field.Value == "" {
+		if field.Empty() {
 			continue
 		}
 		day, err := field.Read(time.UTC)

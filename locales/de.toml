@@ -655,7 +655,7 @@
 "settings.calendar" = "Kalender"
 "settings.gregorian" = "Gregorianisch"
 "settings.secondary" = "Zweitkalender"
-"settings.secondaryhint" = "Klein neben jedem Datum. Ohne Wirkung, wenn er dem oben gewählten Kalender entspricht."
+"settings.secondaryhint" = "Klein neben jedem Datum, und in Formularen ein zweites Datumsfeld. Ohne Wirkung, wenn er dem oben gewählten Kalender entspricht."
 "settings.weeknumbers" = "Kalenderwochen anzeigen"
 "calendar.repeats" = "Wiederholt sich"
 "settings.secondarynone" = "Keiner"

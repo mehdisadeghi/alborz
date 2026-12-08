@@ -75,6 +75,27 @@ func TestInputPastTheSolarHijriReckoning(t *testing.T) {
 	c.Page(t, "calendar.month", url.Values{"month": {"4000-01"}})
 }
 
+// A date is typed in either calendar a reader counts in: a day typed into the second input is the field's,
+// in that input's calendar.
+func TestADateIsTypedInEitherCalendar(t *testing.T) {
+	_, c := SignedIn(t, User)
+	c.Post(t, "settings.profile", url.Values{"calendar": {"gregorian"}, "secondary": {"shcal"}})
+	coll := c.CreateCalendar(t, "Plans", "")
+	if resp := c.Post(t, "calendar.event.create", url.Values{
+		"summary": {"Nowruz"}, "calendar": {User + "|" + Here + coll},
+		"start": {""}, "start-calendar": {"gregorian"},
+		"end": {""}, "end-calendar": {"gregorian"},
+		"start-secondary": {"1405/01/01 10:00"}, "start-secondary-calendar": {"shcal"},
+		"end-secondary": {"1405/01/01 11:00"}, "end-secondary-calendar": {"shcal"},
+	}); resp.StatusCode != http.StatusFound {
+		t.Fatalf("an event typed in the second calendar answered %s", resp.Status)
+	}
+	// 1 Farvardin 1405 is 21 March 2026.
+	if page := c.Page(t, "calendar.day", url.Values{"date": {"2026-03-21"}}); !strings.Contains(page, "Nowruz") {
+		t.Errorf("the event typed in Solar Hijri is not on 21 March 2026")
+	}
+}
+
 func TestAnOpenTaskWithoutStatusIsListed(t *testing.T) {
 	a, c := SignedIn(t, User)
 	chores := c.CreateCalendar(t, "Chores", "tasks")

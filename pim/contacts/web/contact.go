@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"git.mehdix.org/alborz"
+	"git.mehdix.org/alborz/internal/calsys"
 	"git.mehdix.org/alborz/internal/dates"
 	"git.mehdix.org/alborz/pim"
 	"git.mehdix.org/alborz/pim/contacts"
@@ -136,8 +137,9 @@ func (p *plugin) contact(ctx *web.Context) error {
 	day := func(year int, month time.Month, day int) time.Time {
 		return time.Date(year, month, day, 0, 0, 0, 0, web.UserLocation(ctx))
 	}
-	// A birthday with no date stays zero and is shown as written.
-	birthday, _ := ao.Card.Birthday()
+	// A birthday with no date stays zero and is shown as written. The day is the one the card's calendar
+	// gives it, so a date counted in a calendar of its own is shown on the day it lands on.
+	birthday, _ := time.Parse("2006-01-02", contacts.Birthday(ao.Card))
 	if !birthday.IsZero() {
 		birthday = day(birthday.Date())
 	}
@@ -148,7 +150,9 @@ func (p *plugin) contact(ctx *web.Context) error {
 		case date.Year == 0:
 			others = append(others, CardDate{Occasion: pimweb.Occasion(ctx, date), Written: fmt.Sprintf("--%02d%02d", date.Month, date.Day)})
 		default:
-			others = append(others, CardDate{Occasion: pimweb.Occasion(ctx, date), Day: day(date.Year, date.Month, date.Day)})
+			if at := date.LandsOn(); !at.IsZero() {
+				others = append(others, CardDate{Occasion: pimweb.Occasion(ctx, date), Day: day(at.Date())})
+			}
 		}
 	}
 	data := &AddressObjectRenderData{
@@ -261,15 +265,22 @@ func (p *plugin) updateContact(ctx *web.Context) error {
 
 		setValue(card, vcard.FieldOrganization, strings.TrimSpace(ctx.FormValue("org")))
 		setValue(card, vcard.FieldTitle, strings.TrimSpace(ctx.FormValue("title")))
+		field := ctx.DateField("bday")
 		var birthday string
-		if field := ctx.DateField("bday"); field.Value != "" {
+		if !field.Empty() {
 			day, err := field.Read(time.UTC)
 			if err != nil {
 				return reject(ctx.T("form.birthday"))
 			}
-			birthday = day.Format("20060102")
+			sys := calsys.Of(field.Calendar)
+			if sys.Name() == calsys.Gregorian {
+				birthday = day.Format("20060102")
+			} else {
+				y, m, d := sys.Date(day)
+				birthday = fmt.Sprintf("%04d%02d%02d", y, m, d)
+			}
 		}
-		setValue(card, vcard.FieldBirthday, birthday)
+		setBirthday(card, birthday, field.Calendar)
 		// TZ is an IANA name (RFC 6350 6.5.1); one the card holds already, an offset perhaps, is kept as
 		// written, and so is any TZ when the form sent no field for it.
 		params, err := ctx.FormParams()
@@ -359,11 +370,12 @@ func (p *plugin) updateContact(ctx *web.Context) error {
 	if err != nil {
 		return err
 	}
+	// The day is asked for in the calendar the card counts it in, so an edit does not move it to the reader's.
 	return ctx.Render(http.StatusOK, "contacts/contact-edit", &UpdateAddressObjectRenderData{
 		EditRenderData: pimweb.NewEditRenderData(ctx, "", rail, groups, currentAddressBook, ao, ""),
 		Card:           card,
 		Name:           name,
-		Birthday:       ctx.Dates().Day(contacts.Birthday(card)),
+		Birthday:       ctx.Dates().DayIn(contacts.Birthday(card), contacts.BirthdayCalendar(card)),
 		Photo:          card.PreferredValue(vcard.FieldPhoto),
 	})
 }
@@ -382,6 +394,39 @@ func setValue(card vcard.Card, name, value string) {
 		return
 	}
 	setPreferred(card, name, value)
+}
+
+// setBirthday writes the date with the calendar it is counted in, so a day of a calendar of its own
+// comes round on that calendar's day each year, not on the Gregorian day it first landed on.
+func setBirthday(card vcard.Card, value, calendar string) {
+	if value == "" {
+		delete(card, vcard.FieldBirthday)
+		return
+	}
+	sys := calsys.Of(calendar)
+	if field := card.Preferred(vcard.FieldBirthday); field != nil {
+		field.Value = value
+		setScale(field, sys)
+		return
+	}
+	field := &vcard.Field{Value: value}
+	if sys.Name() != calsys.Gregorian {
+		field.Params = vcard.Params{"CALSCALE": {sys.RSCALE()}}
+	}
+	card.Add(vcard.FieldBirthday, field)
+}
+
+// setScale writes the calendar the date is counted in, leaving none for Gregorian, the calendar a property
+// leaves out.
+func setScale(field *vcard.Field, sys calsys.System) {
+	if sys.Name() == calsys.Gregorian {
+		delete(field.Params, "CALSCALE")
+		return
+	}
+	if field.Params == nil {
+		field.Params = vcard.Params{}
+	}
+	field.Params.Set("CALSCALE", sys.RSCALE())
 }
 
 // Its own request: Enter in a name field must not delete the photo.

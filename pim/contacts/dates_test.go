@@ -43,7 +43,10 @@ func TestDatesOfACard(t *testing.T) {
 		{"no such day", "BDAY:19850230", nil},
 		{"29 February of a common year", "BDAY:19850229", nil},
 		{"no such month", "BDAY:--1301", nil},
-		{"another scale", "BDAY;CALSCALE=persian:13640123", nil},
+		{"a date in Solar Hijri", "BDAY;CALSCALE=persian:13640123", []contacts.Date{{Occasion: birth, Year: 1364, Month: time.January, Day: 23, Scale: "PERSIAN"}}},
+		{"a Solar Hijri date with no year", "BDAY;CALSCALE=persian:--0123", []contacts.Date{{Occasion: birth, Month: time.January, Day: 23, Scale: "PERSIAN"}}},
+		{"a Solar Hijri day its year lacks", "BDAY;CALSCALE=persian:13641230", nil},
+		{"a scale alborz does not count", "BDAY;CALSCALE=hebrew:57450101", nil},
 		{"no date", "", nil},
 	} {
 		card, err := vcard.NewDecoder(strings.NewReader("BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Parvin\r\n" + tc.lines + "\r\nEND:VCARD\r\n")).Decode()

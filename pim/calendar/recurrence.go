@@ -88,7 +88,7 @@ func SetRepeat(r dates.Reader, event *ical.Event, rep Repeat, start time.Time, a
 	if (rule.Freq == recur.Monthly || rule.Freq == recur.Yearly) && cal.RSCALE() != calsys.Of("").RSCALE() {
 		rule.Scale, rule.Skip = cal.RSCALE(), recur.Backward
 	}
-	if rep.Until.Value != "" {
+	if !rep.Until.Empty() {
 		last, err := rep.Until.Read(loc)
 		if err != nil {
 			return err

@@ -41,6 +41,13 @@
   `journalctl -u alborz -p err` lists the failures alone. A 4xx stays a plain
   line, being the request's fault, and alborz writes plain lines throughout
   when no prefix is set.
+- A birthday or anniversary typed in Solar Hijri is kept in that calendar, so
+  it comes round on the day that calendar gives it each year, not on the
+  Gregorian day it first landed on: Farvardin 1 falls on 20 March in the years
+  the Gregorian calendar has a leap day. A form asks for the date in the
+  calendar the card counts it in and offers the reader's other calendar beside
+  it, so the day is typed in either and a card keeps its calendar when the
+  form is saved as shown.
 
 ### Changed
 

@@ -17,11 +17,21 @@ const (
 	typedTime   = "%02d:%02d"
 )
 
-// Field is a date field's text and the calendar it is written in, so it is read back in that calendar and never by its shape.
-type Field struct{ Value, Calendar string }
+// Field is a date field's text and the calendar it is written in, so it is read back in that calendar and
+// never by its shape.
+type Field struct {
+	Value, Calendar string
+	// Other is the calendar of a second input beside the field, for a reader counting in two calendars or
+	// a date written in one that is not the reader's. The input is never filled: a day typed into it is the
+	// field's, in its calendar.
+	Other string
+}
 
 // Typed reports whether the field takes its date typed rather than picked.
 func (f Field) Typed() bool { return f.Calendar != calsys.Gregorian }
+
+// Empty reports whether the field holds no date.
+func (f Field) Empty() bool { return f.Value == "" }
 
 // Input and InputTime write t in the primary calendar, or in Gregorian where the primary cannot count it; zero is an empty field.
 func (r Reader) Input(t time.Time) Field {
@@ -32,6 +42,16 @@ func (r Reader) InputTime(t time.Time) Field {
 	return r.inputIn(r.calendarFor(t), t, true)
 }
 
+// InputIn is Input for a date a card counts in the calendar named, so a day written in that calendar is
+// asked for as it was written.
+func (r Reader) InputIn(t time.Time, written string) Field {
+	cal := r.writtenIn(written)
+	if !t.IsZero() {
+		cal = calsys.For(cal, t)
+	}
+	return r.inputIn(cal, t, false)
+}
+
 func (r Reader) calendarFor(t time.Time) calsys.System {
 	if t.IsZero() {
 		return r.Calendar()
@@ -39,8 +59,16 @@ func (r Reader) calendarFor(t time.Time) calsys.System {
 	return calsys.For(r.Calendar(), t)
 }
 
+// writtenIn is the calendar a stored date is written in, the reader's own where none is named.
+func (r Reader) writtenIn(written string) calsys.System {
+	if calsys.Known(written) == "" {
+		return r.Calendar()
+	}
+	return calsys.Of(written)
+}
+
 func (r Reader) inputIn(cal calsys.System, t time.Time, clock bool) Field {
-	f := Field{Calendar: cal.Name()}
+	f := Field{Calendar: cal.Name(), Other: r.other(cal)}
 	switch {
 	case t.IsZero():
 	case !f.Typed() && clock:
@@ -57,6 +85,21 @@ func (r Reader) inputIn(cal calsys.System, t time.Time, clock bool) Field {
 	return f
 }
 
+// other is the calendar of the second input a reader counting in two calendars is offered: the one the
+// date is not written in, empty where the reader counts in one calendar.
+func (r Reader) other(cal calsys.System) string {
+	named := []string{r.Calendar().Name()}
+	if r.Secondary != "" {
+		named = append(named, calsys.Of(r.Secondary).Name())
+	}
+	for _, name := range named {
+		if name != cal.Name() {
+			return name
+		}
+	}
+	return ""
+}
+
 // Example and ExampleTime show today as a typed field in f's calendar expects it.
 func (r Reader) Example(f Field) string {
 	return r.inputIn(calsys.Of(f.Calendar), r.In(time.Now()), false).Value
@@ -67,12 +110,15 @@ func (r Reader) ExampleTime(f Field) string {
 }
 
 // Day is Input for an ISO day string; anything else is kept as written, in the primary calendar.
-func (r Reader) Day(iso string) Field {
-	t, err := time.Parse(isoDate, iso)
-	if err != nil {
-		return Field{Value: iso, Calendar: r.Calendar().Name()}
+func (r Reader) Day(iso string) Field { return r.DayIn(iso, "") }
+
+// DayIn is Day for a date a card counts in the calendar named.
+func (r Reader) DayIn(iso, written string) Field {
+	cal := r.writtenIn(written)
+	if t, err := time.Parse(isoDate, iso); err == nil {
+		return r.InputIn(t, cal.Name())
 	}
-	return r.Input(t)
+	return Field{Value: iso, Calendar: cal.Name(), Other: r.other(cal)}
 }
 
 // Read and ReadTime read the field in the calendar it names.

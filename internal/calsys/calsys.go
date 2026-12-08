@@ -3,6 +3,7 @@ package calsys
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/alborzmail/go-recur/rscale"
@@ -15,6 +16,7 @@ type System struct {
 	name      string
 	cal       rscale.Calendar
 	monthKey  string
+	labelKey  string
 	weekStart time.Weekday
 }
 
@@ -26,8 +28,8 @@ const (
 )
 
 var (
-	gregorian  = System{Gregorian, rscale.Gregorian{}, "calendar.gmonth.%d", time.Monday}
-	solarHijri = System{shcalName, rscale.Persian{}, "calendar.shmonth.%d", time.Saturday}
+	gregorian  = System{Gregorian, rscale.Gregorian{}, "calendar.gmonth.%d", "settings.gregorian", time.Monday}
+	solarHijri = System{shcalName, rscale.Persian{}, "calendar.shmonth.%d", "settings.shcal", time.Saturday}
 	systems    = []System{gregorian, solarHijri}
 )
 
@@ -51,6 +53,48 @@ func Of(name string) System {
 
 // Systems are every calendar alborz counts in.
 func Systems() []System { return slices.Clone(systems) }
+
+// FromRSCALE is the system a rule or a property names, and whether it is one alborz counts. An empty
+// name is Gregorian, the calendar a property leaves out.
+func FromRSCALE(name string) (System, bool) {
+	if name == "" {
+		return gregorian, true
+	}
+	for _, s := range systems {
+		if strings.EqualFold(s.cal.Name(), name) {
+			return s, true
+		}
+	}
+	return System{}, false
+}
+
+// Recurrence is the day of Gregorian year year that a date of this calendar falls on. A day the year
+// lacks, 30 Esfand in a common year, falls on the last day of its month.
+func (s System) Recurrence(year, month, day int, loc *time.Location) time.Time {
+	if s.name == Gregorian {
+		if month == int(time.February) && day == 29 && s.DaysIn(year, month) < 29 {
+			return time.Date(year, time.February, 28, 0, 0, 0, 0, loc)
+		}
+		return time.Date(year, time.Month(month), day, 0, 0, 0, 0, loc)
+	}
+	// The calendar's year that begins in year is the one at its side, so the day is looked for in the
+	// years a little before and after.
+	for p := year - 623; p <= year-619; p++ {
+		if t, err := s.Day(p, month, day, loc); err == nil && t.Year() == year {
+			return t
+		}
+	}
+	for p := year - 623; p <= year-619; p++ {
+		y, ok := s.cal.Year(p)
+		if !ok || month < 1 || month > len(y.Months) {
+			continue
+		}
+		if t, err := s.Day(p, month, y.Months[month-1].Days, loc); err == nil && t.Year() == year {
+			return t
+		}
+	}
+	return time.Time{}
+}
 
 // RSCALEs names the scales of every system, which a rule may count in.
 func RSCALEs() []string {
@@ -130,6 +174,28 @@ func (s System) DaysInMonth(start time.Time) int {
 	return s.year(y).Months[m-1].Days
 }
 
+// DaysIn is the days of month m of year y, zero where the calendar cannot count it.
+func (s System) DaysIn(y, m int) int {
+	year, ok := s.cal.Year(y)
+	if !ok || m < 1 || m > len(year.Months) {
+		return 0
+	}
+	return year.Months[m-1].Days
+}
+
+// YearDays counts the days of year y, zero where the calendar cannot count it.
+func (s System) YearDays(y int) int {
+	year, ok := s.cal.Year(y)
+	if !ok {
+		return 0
+	}
+	n := 0
+	for _, m := range year.Months {
+		n += m.Days
+	}
+	return n
+}
+
 // Page names a month in a URL.
 func (s System) Page(t time.Time) string {
 	y, m, _ := s.Date(t)
@@ -150,6 +216,9 @@ func (s System) ParsePage(page string, loc *time.Location) (time.Time, error) {
 	}
 	return s.Day(y, m, 1, loc)
 }
+
+// LabelKey is the locale key naming the calendar, as the settings page and a form's second date field name it.
+func (s System) LabelKey() string { return s.labelKey }
 
 // MonthKey is the locale key naming a month.
 func (s System) MonthKey(month int) string {

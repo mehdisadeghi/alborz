@@ -17,7 +17,7 @@
         {{ template "date-field" (dict "g" $ "class" "allday-field" "label" ($.T "calendar.lastday") "name" "end_date" "value" .EndDate) }}
 
         {{ $description := .Event.Props.Text "DESCRIPTION" }}
-        {{ $open := or $description .Attendees (ne .Repeat.Freq "") .Repeat.Until.Value }}
+        {{ $open := or $description .Attendees (ne .Repeat.Freq "") (not .Repeat.Until.Empty) }}
         <details class="more-options"{{ if $open }} open{{ end }}>
           <summary>{{$.T "form.moreoptions"}}</summary>
           <div class="repeat-fields">

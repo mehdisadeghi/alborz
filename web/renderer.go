@@ -255,6 +255,20 @@ func (g *GlobalRenderData) DateExample(f dates.Field) string { return g.dates().
 
 func (g *GlobalRenderData) DateTimeExample(f dates.Field) string { return g.dates().ExampleTime(f) }
 
+// DateExampleIn and DateTimeExampleIn show today as a typed field in the calendar named expects it.
+func (g *GlobalRenderData) DateExampleIn(calendar string) string {
+	return g.dates().Example(dates.Field{Calendar: calendar})
+}
+
+func (g *GlobalRenderData) DateTimeExampleIn(calendar string) string {
+	return g.dates().ExampleTime(dates.Field{Calendar: calendar})
+}
+
+// CalendarName names a calendar as the settings page does, for the second date field's caption.
+func (g *GlobalRenderData) CalendarName(calendar string) string {
+	return locale.T(g.Lang, calsys.Of(calendar).LabelKey())
+}
+
 func (g *GlobalRenderData) InputDay(iso string) dates.Field { return g.dates().Day(iso) }
 
 // ContentLang names the language of interface text, empty where it matches the page.
@@ -467,13 +481,26 @@ func (ctx *Context) Dates() dates.Reader {
 	return r
 }
 
-// DateField is the named field as the form sent it.
+// DateField is the named field as the form sent it. A reader counting in two calendars is offered two
+// inputs; a day typed into the second one is the day the field holds, asked for in that calendar.
 func (ctx *Context) DateField(name string) dates.Field {
-	return dates.Field{Value: strings.TrimSpace(ctx.FormValue(name)), Calendar: ctx.FormValue(name + fieldCalendar)}
+	field := dates.Field{
+		Value:    strings.TrimSpace(ctx.FormValue(name)),
+		Calendar: ctx.FormValue(name + fieldCalendar),
+		Other:    ctx.FormValue(name + fieldSecondCalendar),
+	}
+	if second := strings.TrimSpace(ctx.FormValue(name + fieldSecond)); second != "" {
+		field = dates.Field{Value: second, Calendar: field.Other, Other: field.Calendar}
+	}
+	return field
 }
 
-// fieldCalendar suffixes a date field's name to name the hidden field saying its calendar, as templates/partials/form.html writes it.
-const fieldCalendar = "-calendar"
+// The suffixes a date field's names take: the hidden calendar of each input, as templates/partials/form.html writes them.
+const (
+	fieldCalendar       = "-calendar"
+	fieldSecond         = "-secondary"
+	fieldSecondCalendar = "-secondary-calendar"
+)
 
 // PageTitle is the browser title: the page's subject and the brand, or the brand alone.
 func (g *GlobalRenderData) PageTitle() string {

@@ -302,6 +302,7 @@
 "message.filterfrom" = "نامه‌های این فرستنده در این پوشه"
 "message.via" = "از طریق"
 "message.filterto" = "نامه‌های به این نشانی در این پوشه"
+"message.filtersubject" = "نامه‌های با این موضوع در این پوشه"
 "message.attachments" = "پیوست‌ها"
 "message.unnamedfile" = "فایل بی‌نام"
 "message.downloadall" = "دانلود همه"

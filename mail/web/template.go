@@ -12,6 +12,7 @@ import (
 	"git.mehdix.org/alborz/internal/dates"
 	"git.mehdix.org/alborz/internal/lang"
 	"git.mehdix.org/alborz/mail"
+	"git.mehdix.org/alborz/search"
 	"git.mehdix.org/alborz/web"
 	"github.com/emersion/go-imap/v2"
 )
@@ -114,7 +115,12 @@ var TemplateFuncs = template.FuncMap{
 	"accounthue": web.AccountHue,
 	"accountid":  web.AccountPopoverID,
 	"subjectdir": lang.SubjectDir,
-	"account":    web.AccountParam,
+	// subjectterm is the term that narrows a folder to the messages with this subject. A quote in
+	// the subject is dropped: the term is one string, and the server matches what is left.
+	"subjectterm": func(subject string) string {
+		return search.Term{Key: "subject", Value: strings.ReplaceAll(subject, `"`, ""), Quoted: true}.String()
+	},
+	"account": web.AccountParam,
 	"localhref": func(raw string) template.URL {
 		if raw == "" {
 			return ""

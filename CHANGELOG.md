@@ -30,6 +30,9 @@
 - A folder that is no role joins the merged inbox on one tick of the rail, so
   mail a sieve script files away from the inbox is read with it. Its rows name
   the folder they came from, and unticking takes them out.
+- The subject on a message's page is a link to the folder narrowed to that
+  subject, so the repetitive mail that shares one — codes, delivery notices —
+  is swept from a single page.
 
 ### Changed
 

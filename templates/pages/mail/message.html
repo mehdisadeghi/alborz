@@ -175,7 +175,9 @@
               <div class="subject-row">
               <h1 dir="{{.Message.Envelope.Subject | subjectdir}}"{{with $.GlobalData.MessageLang .Message.Envelope.Subject}} lang="{{.}}"{{end}}>
                {{if .Message.Envelope.Subject}}
-                  {{.Message.Envelope.Subject}}
+                  {{/* The subject is the way to the folder narrowed to it: the repetitive mail, codes
+                     and notices, is swept from there. */}}
+                  <a class="subject-filter" href="{{ localhref (printf "%s?query=%s%s" (url "mail.mailbox" .Mailbox.Name) (.Message.Envelope.Subject | subjectterm | qv) $aamp) }}" title="{{$.T "message.filtersubject"}}">{{.Message.Envelope.Subject}}</a>
                 {{else}}
                   {{$.T "mailbox.nosubject"}}
                 {{end}}

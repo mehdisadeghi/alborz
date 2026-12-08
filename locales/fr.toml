@@ -292,6 +292,7 @@
 "message.filterfrom" = "Messages de cet expéditeur dans ce dossier"
 "message.via" = "via"
 "message.filterto" = "Messages à cette adresse dans ce dossier"
+"message.filtersubject" = "Messages avec ce sujet dans ce dossier"
 "message.attachments" = "Pièces jointes"
 "message.unnamedfile" = "Fichier sans nom"
 "message.downloadall" = "Tout télécharger"

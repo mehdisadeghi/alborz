@@ -305,6 +305,7 @@
 "message.filterfrom" = "Mail from this sender in this folder"
 "message.via" = "via"
 "message.filterto" = "Mail to this address in this folder"
+"message.filtersubject" = "Mail with this subject in this folder"
 "message.attachments" = "Attachments"
 "message.unnamedfile" = "Unnamed file"
 "message.downloadall" = "Download all"

@@ -751,6 +751,37 @@ func TestASortedListSortsOncePerChange(t *testing.T) {
 	}
 }
 
+// The subject on a message's page is the way to the folder narrowed to it, so the repetitive mail
+// that shares a subject, codes and notices, is swept from one page.
+func TestASubjectLinkNarrowsTheFolderToIt(t *testing.T) {
+	c := Alborz(t).SignIn(t, User)
+	links := subjectLinks(t, c.Page(t, "mail.mailbox", "INBOX"))
+	if len(links) == 0 {
+		t.Fatal("the folder lists no row to open")
+	}
+	msg := c.Follow(t, links[0])
+	m := regexp.MustCompile(`class="subject-filter" href="([^"]+)"`).FindStringSubmatch(msg)
+	if m == nil {
+		t.Fatal("the subject on a message's page is no link to the folder narrowed to it")
+	}
+	target := html.UnescapeString(m[1])
+	u, err := url.Parse(target)
+	if err != nil {
+		t.Fatalf("the subject link %q: %v", target, err)
+	}
+	subject := strings.Trim(strings.TrimPrefix(u.Query().Get("query"), "subject:"), `"`)
+	narrowed := c.Follow(t, target)
+	if !strings.Contains(narrowed, subject) {
+		t.Errorf("the narrowed folder does not show the subject %q it filtered to", subject)
+	}
+	if len(rowUIDs(narrowed)) == 0 {
+		t.Error("the narrowed folder offers no row to act on")
+	}
+	if !strings.Contains(narrowed, `aria-label="Remove this filter: Search `) {
+		t.Error("the narrowed folder names no filter to leave")
+	}
+}
+
 // Read the first link within each subject cell, independent of its layout wrappers.
 func subjectLinks(t *testing.T, page string) []string {
 	t.Helper()

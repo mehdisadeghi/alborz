@@ -302,6 +302,7 @@
 "message.filterfrom" = "Nachrichten von diesem Absender in diesem Ordner"
 "message.via" = "über"
 "message.filterto" = "Nachrichten an diese Adresse in diesem Ordner"
+"message.filtersubject" = "Nachrichten mit diesem Betreff in diesem Ordner"
 "message.attachments" = "Anhänge"
 "message.unnamedfile" = "Unbenannte Datei"
 "message.downloadall" = "Alle herunterladen"

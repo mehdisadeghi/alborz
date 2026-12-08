@@ -292,6 +292,7 @@
 "message.filterfrom" = "رسائل هذا المرسل في هذا المجلد"
 "message.via" = "عبر"
 "message.filterto" = "رسائل إلى هذا العنوان في هذا المجلد"
+"message.filtersubject" = "رسائل بهذا الموضوع في هذا المجلد"
 "message.attachments" = "المرفقات"
 "message.unnamedfile" = "ملف بلا اسم"
 "message.downloadall" = "تنزيل الكل"

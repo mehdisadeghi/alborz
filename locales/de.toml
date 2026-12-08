@@ -328,6 +328,8 @@
 "compose.dragdrop" = "Anhänge hierher ziehen"
 "compose.send" = "Senden"
 "compose.savedraft" = "Als Entwurf speichern"
+"compose.discard" = "Entwurf verwerfen"
+"compose.discardingdraft" = "Entwurf wird verworfen…"
 "compose.sending" = "Wird gesendet …"
 "compose.savingdraft" = "Entwurf wird gespeichert …"
 "compose.uploadfailed" = "Hochladen fehlgeschlagen."

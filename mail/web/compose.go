@@ -281,6 +281,8 @@ func (p *plugin) handleCompose(ctx *web.Context, msg *mail.OutgoingMessage, opti
 		// An autosave saves the same draft without a notice: one saved in the background would meet the
 		// reader on whatever page they open next, away from the act.
 		_, autosave := formParams["autosave"]
+		// Discard leaves the page and deletes the draft: the one being edited, and the autosave's copy.
+		_, discard := formParams["discard"]
 
 		// SMTP, Sent and settings follow the From account; the draft, the answered message and attachments stay on the request's.
 		sender := ctx.Login
@@ -458,11 +460,20 @@ func (p *plugin) handleCompose(ctx *web.Context, msg *mail.OutgoingMessage, opti
 		}
 
 		// A draft may be addressed later; a message with nowhere to go is not sent.
-		if !saveAsDraft && len(msg.To) == 0 && len(msg.Cc) == 0 && len(msg.Bcc) == 0 {
+		if !saveAsDraft && !discard && len(msg.To) == 0 && len(msg.Cc) == 0 && len(msg.Bcc) == 0 {
 			return render(http.StatusUnprocessableEntity, ctx.FormValue("signature"), ctx.T("form.recipientneeded"))
 		}
 
 		return submit(func() error {
+			if discard {
+				back := ctx.NextOr(ctx.URL("mail.mailbox", "INBOX"))
+				// Leaving is the act, and the draft is part of it: the reader is not told twice.
+				ctx.Quiet()
+				if err := p.DiscardDraft(ctx.Request().Context(), ctx.Login, msg, options.Draft); err != nil {
+					return err
+				}
+				return ctx.FoundRedirect(back)
+			}
 			if saveAsDraft {
 				drafts, uid, err := p.SaveDraft(ctx.Request().Context(), ctx.Login, msg, options.Draft)
 				if err != nil {

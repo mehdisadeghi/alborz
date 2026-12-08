@@ -292,6 +292,51 @@ func TestReopenedDraftKeepsItsLines(t *testing.T) {
 	}
 }
 
+// Discard leaves the compose page and deletes the draft: the autosave's copy goes with the act, so a
+// half-written message is not left for the reader to find in the Drafts folder.
+func TestDiscardDeletesTheDraftInTheMaking(t *testing.T) {
+	c := Alborz(t).SignIn(t, User)
+	drafts := func() []string { return MessageUIDs(c.Page(t, "mail.mailbox", "Drafts")) }
+	if n := len(drafts()); n != 0 {
+		t.Fatalf("the rig seeded %d drafts, want none", n)
+	}
+	back := url.Values{"next": {"/mailbox/Archive"}}
+	page := c.Page(t, "mail.compose", back)
+	// The autosave saves what was typed in the background.
+	c.Send(t, page, url.Values{"save_as_draft": {""}, "autosave": {""}}, "mail.compose", back)
+	if n := len(drafts()); n != 1 {
+		t.Fatalf("the autosave left %d drafts, want one", n)
+	}
+	resp := c.Compose(t, page, url.Values{"discard": {""}}, "mail.compose", back)
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("discard answered %s", resp.Status)
+	}
+	if loc := resp.Header.Get("Location"); loc != "/mailbox/Archive" {
+		t.Errorf("discard landed at %q, want the page it was opened from", loc)
+	}
+	if n := len(drafts()); n != 0 {
+		t.Errorf("discard left %d drafts, want none", n)
+	}
+}
+
+// Discarding a draft opened from the Drafts folder deletes that draft, not a copy of it.
+func TestDiscardDeletesTheDraftBeingEdited(t *testing.T) {
+	c := Alborz(t).SignIn(t, User)
+	c.Send(t, c.Page(t, "mail.compose"), url.Values{"save_as_draft": {"1"}}, "mail.compose")
+	drafts := func() []string { return MessageUIDs(c.Page(t, "mail.mailbox", "Drafts")) }
+	if n := len(drafts()); n != 1 {
+		t.Fatalf("saving left %d drafts, want one", n)
+	}
+	edit := []any{"Drafts", drafts()[0], url.Values{"part": {"1"}}}
+	resp := c.Compose(t, c.Page(t, "mail.message.edit", edit...), url.Values{"discard": {""}}, "mail.message.edit", edit...)
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("discard answered %s", resp.Status)
+	}
+	if n := len(drafts()); n != 0 {
+		t.Errorf("discard left %d drafts, want none", n)
+	}
+}
+
 // Another client's deleted message is its to expunge, never ours.
 func TestSavingADraftLeavesOthersDeletedMessages(t *testing.T) {
 	for _, tc := range []struct {

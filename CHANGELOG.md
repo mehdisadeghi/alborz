@@ -33,6 +33,9 @@
 - The subject on a message's page is a link to the folder narrowed to that
   subject, so the repetitive mail that shares one — codes, delivery notices —
   is swept from a single page.
+- The compose page has Discard: it leaves and deletes the draft, the one being
+  edited and the autosave's copy, so a half-written message can be thrown away
+  from the page that wrote it.
 
 ### Changed
 

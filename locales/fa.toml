@@ -328,6 +328,8 @@
 "compose.dragdrop" = "پیوست‌ها را اینجا بکشید و رها کنید"
 "compose.send" = "فرستادن نامه"
 "compose.savedraft" = "ذخیره به‌عنوان پیش‌نویس"
+"compose.discard" = "کنار گذاشتن پیش‌نویس"
+"compose.discardingdraft" = "در حال کنار گذاشتن پیش‌نویس…"
 "compose.sending" = "در حال فرستادن…"
 "compose.savingdraft" = "در حال ذخیرهٔ پیش‌نویس…"
 "compose.uploadfailed" = "بارگذاری انجام نشد."

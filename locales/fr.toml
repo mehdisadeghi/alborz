@@ -318,6 +318,8 @@
 "compose.dragdrop" = "Glisser-déposer les pièces jointes ici"
 "compose.send" = "Envoyer"
 "compose.savedraft" = "Enregistrer le brouillon"
+"compose.discard" = "Jeter le brouillon"
+"compose.discardingdraft" = "Jetage du brouillon…"
 "compose.sending" = "Envoi en cours…"
 "compose.savingdraft" = "Enregistrement du brouillon…"
 "compose.uploadfailed" = "Échec de l’envoi du fichier."

@@ -5,6 +5,7 @@
 const composeForm = document.getElementById("compose-form");
 
 const sendButton = document.getElementById("send-button"),
+	discardButton = document.getElementById("discard-button"),
 	saveButton = document.getElementById("save-button"),
 	defaultButton = document.getElementById("send-default");
 const signatureSelect = document.getElementById("signature");
@@ -36,10 +37,12 @@ const autosaveDraft = () => {
 setInterval(autosaveDraft, 60000);
 addEventListener("pagehide", autosaveDraft);
 
-saveButton.addEventListener("click", () => {
-	const info = sendProgress.querySelector(".info");
-	info.textContent = info.dataset.draft;
-});
+for (const [leaving, key] of [[saveButton, "draft"], [discardButton, "discard"]]) {
+	leaving.addEventListener("click", () => {
+		const info = sendProgress.querySelector(".info");
+		info.textContent = info.dataset[key];
+	});
+}
 
 let attachments = [];
 

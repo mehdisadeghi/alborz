@@ -328,6 +328,8 @@
 "compose.dragdrop" = "Arrastra los adjuntos aquí"
 "compose.send" = "Enviar"
 "compose.savedraft" = "Guardar como borrador"
+"compose.discard" = "Descartar borrador"
+"compose.discardingdraft" = "Descartando borrador…"
 "compose.sending" = "Enviando…"
 "compose.savingdraft" = "Guardando borrador…"
 "compose.uploadfailed" = "La subida falló."

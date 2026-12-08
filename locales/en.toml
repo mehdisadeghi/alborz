@@ -331,6 +331,8 @@
 "compose.dragdrop" = "Drag and drop attachments here"
 "compose.send" = "Send message"
 "compose.savedraft" = "Save as draft"
+"compose.discard" = "Discard draft"
+"compose.discardingdraft" = "Discarding draft…"
 "compose.sending" = "Sending…"
 "compose.savingdraft" = "Saving draft…"
 "compose.uploadfailed" = "Upload failed."

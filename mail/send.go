@@ -303,6 +303,45 @@ func (p *Mailboxes) SaveDraft(ctx context.Context, login *alborz.Login, msg *Out
 	return drafts, uid, nil
 }
 
+// DiscardDraft deletes the draft a composition is: the one being edited, and any draft filed under
+// the composition's Message-ID, which an autosave leaves behind.
+func (p *Mailboxes) DiscardDraft(ctx context.Context, login *alborz.Login, msg *OutgoingMessage, edited *MessagePath) error {
+	var uids []imap.UID
+	err := login.DoIMAPTransfer(ctx, func(c *imapclient.Client) error {
+		drafts, err := getMailboxByRole(c, "drafts")
+		if err != nil || drafts == nil {
+			return err
+		}
+		if err := ensureMailboxSelected(c, drafts.Name()); err != nil {
+			return err
+		}
+		if edited != nil && edited.Mailbox == drafts.Name() {
+			uids = append(uids, edited.UID)
+		}
+		// A draft keeps the Message-ID it was written with, so the autosave's copy is found by it.
+		if msg.MessageID == "" {
+			return nil
+		}
+		data, err := c.UIDSearch(&imap.SearchCriteria{
+			Header:  []imap.SearchCriteriaHeaderField{{Key: "Message-Id", Value: msg.MessageID}},
+			NotFlag: []imap.Flag{imap.FlagDeleted},
+		}, nil).Wait()
+		if err != nil {
+			return err
+		}
+		uids = append(uids, data.AllUIDs()...)
+		if len(uids) == 0 {
+			return nil
+		}
+		return deleteMessages(c, drafts.Name(), imap.UIDSetNum(uids...))
+	})
+	if err != nil {
+		return err
+	}
+	p.accountChanged(login.Username())
+	return nil
+}
+
 // AttachMessages attaches whole messages to msg, named by their subjects; the send fetches them.
 func AttachMessages(ctx context.Context, login *alborz.Login, msg *OutgoingMessage, paths []MessagePath) error {
 	for _, p := range paths {

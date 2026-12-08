@@ -318,6 +318,8 @@
 "compose.dragdrop" = "اسحب المرفقات وأفلتها هنا"
 "compose.send" = "إرسال الرسالة"
 "compose.savedraft" = "حفظ كمسودة"
+"compose.discard" = "تجاهل المسودة"
+"compose.discardingdraft" = "جارٍ تجاهل المسودة…"
 "compose.sending" = "جارٍ الإرسال…"
 "compose.savingdraft" = "جارٍ حفظ المسودة…"
 "compose.uploadfailed" = "فشل رفع الملف."

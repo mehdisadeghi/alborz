@@ -26,6 +26,9 @@ func TestMatchesInAnyCase(t *testing.T) {
 		{"-گزارش", "گزارش ماهانه", false},
 		{"كتاب علي", "کتاب علی", true},
 		{"کیک", "كيك تولد", true},
+		{"lantern walk", "The Lantern Walk", true},
+		{"lantern garden", "The Lantern Walk", false},
+		{"\"lantern walk\"", "The lantern and the walk", false},
 		{"bar", "Bär", false},
 	} {
 		if got := Matches(search.Parse(tc.query), tc.field); got != tc.want {

@@ -30,6 +30,9 @@
 
 ### Changed
 
+- A search asks each bare word on its own, so `report design` finds a message
+  with the two words anywhere; it used to ask for the words joined as one
+  string, which matched nothing. A quoted phrase is still one string.
 - Every empty list says `Nothing here.`. The words each place had are gone: the
   trash's "Nothing is deleted.", the day's, tasks', the journal's, the filters',
   devices', signatures', starred and unread mail. A string that carried

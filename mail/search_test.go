@@ -31,7 +31,10 @@ func TestHeldRowsAndEnvelopesMatchInAnyCase(t *testing.T) {
 		{"to:IŞIK", true},
 		{"to:isik", false},
 		{"cc:گزارش", true},
+		{"cc:گزار", true},
 		{"cc:مريم", true},
+		{"subject:stras", true},
+		{"ideas redesign", false},
 		{"to:jürgen", false},
 	} {
 		q := search.Parse(tc.query)

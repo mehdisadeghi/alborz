@@ -15,7 +15,8 @@ func TestQueryReadsPhrasesAndMinus(t *testing.T) {
 		{`"hello world"`, Query{{Value: "hello world", Quoted: true}}},
 		{`offer -invoice`, Query{{Value: "offer"}, {Value: "invoice", Not: true}}},
 		{`-"re: plan" from:eve`, Query{{Value: "re: plan", Not: true, Quoted: true}, {Key: "from", Value: "eve"}}},
-		{`hello world`, Query{{Value: "hello world"}}},
+		{`hello world`, Query{{Value: "hello"}, {Value: "world"}}},
+		{`hello "world" plan`, Query{{Value: "hello"}, {Value: "world", Quoted: true}, {Value: "plan"}}},
 		{`-Nobody:knows`, Query{{Key: "nobody", Value: "knows", Not: true}}},
 		{`after: :x`, Query{{Value: "after:"}, {Value: ":x"}}},
 	} {

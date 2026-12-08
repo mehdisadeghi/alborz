@@ -16,7 +16,9 @@ of the accounts in scope.
 
 1. Queries parse into `search.Query` (ADR 69): bare words, quoted
    phrases, `key:value` (with optional quotes), and a leading `-` for
-   negation.
+   negation. A run of bare words is one term per word, so a searcher
+   asks every word on its own; a quoted phrase, and a word after a
+   closing quote, are terms of their own.
 2. In mail (`mail/imapsearch`), keys map to IMAP `SEARCH` criteria:
    - `from`, `to`, `cc`, `bcc`, `subject`, `list` (`List-Id`): `HEADER`;
    - `body`: `BODY`; `text`: `TEXT`;

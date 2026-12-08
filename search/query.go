@@ -40,15 +40,10 @@ func Parse(raw string) Query {
 	return q
 }
 
+// A run of bare words is one term each, so a searcher asks for every word on its own; a quoted phrase
+// stays one term, and a word after a closing quote is a term of its own.
 func bareTerms(run string) []Term {
 	var terms []Term
-	var words []string
-	flush := func() {
-		if len(words) > 0 {
-			terms = append(terms, Term{Value: strings.Join(words, " ")})
-			words = nil
-		}
-	}
 	for run = strings.TrimLeft(run, " "); run != ""; run = strings.TrimLeft(run, " ") {
 		word := run[:bareLen([]byte(run))]
 		run = run[len(word):]
@@ -56,13 +51,11 @@ func bareTerms(run string) []Term {
 		quoted := strings.HasPrefix(value, `"`)
 		value = strings.ReplaceAll(value, `"`, "")
 		if value == "" || !not && !quoted {
-			words = append(words, word)
+			terms = append(terms, Term{Value: word})
 			continue
 		}
-		flush()
 		terms = append(terms, Term{Value: value, Not: not, Quoted: quoted})
 	}
-	flush()
 	return terms
 }
 
@@ -193,8 +186,7 @@ func bareLen(b []byte) int {
 	if closing < 0 {
 		return len(b)
 	}
-	end := open + closing + 2
-	return end + wordLen(b[end:])
+	return open + closing + 2
 }
 
 // Copies, since bufio.Scanner still owns the buffer.

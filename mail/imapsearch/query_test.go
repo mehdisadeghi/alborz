@@ -2,10 +2,12 @@ package imapsearch
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
 	"git.mehdix.org/alborz/search"
+	"github.com/emersion/go-imap/v2"
 )
 
 func TestQueryWidensBareTerms(t *testing.T) {
@@ -13,7 +15,7 @@ func TestQueryWidensBareTerms(t *testing.T) {
 		{`"hello world"`, `text:"hello world"`},
 		{`offer -invoice`, `text:offer -text:invoice`},
 		{`-"re: plan" from:eve`, `-text:"re: plan" from:eve`},
-		{`hello world`, `text:"hello world"`},
+		{"hello world", `text:hello text:world`},
 		{`after:yesterday`, `text:after:yesterday`},
 	} {
 		widened := Widened(search.Parse(tc.in))
@@ -53,4 +55,64 @@ func TestQueryReadsItsOwnWordsInAnyCase(t *testing.T) {
 			t.Errorf("%q does not search every folder", query)
 		}
 	}
+}
+
+// A bare term reaches the headers, and the whole message only where the server has an index; a run of
+// words is asked word by word, and a quoted phrase as one string.
+func TestOfAsksTheServerWordByWord(t *testing.T) {
+	now := time.Date(2026, 11, 19, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		query   string
+		indexed bool
+		texts   []string
+		headers []string
+	}{
+		{"report", false, nil, []string{"report"}},
+		{"report", true, []string{"report"}, nil},
+		{"report design", false, nil, []string{"report", "design"}},
+		{`"report design"`, false, nil, []string{"report design"}},
+		{"report -design", false, nil, []string{"design", "report"}},
+		{"from:eve", false, nil, []string{"eve"}},
+		{"text:report", true, []string{"report"}, nil},
+	} {
+		c := Of(search.Parse(tc.query), tc.indexed, now)
+		if got := asked(c, "text"); !slices.Equal(got, tc.texts) {
+			t.Errorf("%q asked TEXT %q, want %q", tc.query, got, tc.texts)
+		}
+		if got := asked(c, "header"); !slices.Equal(got, tc.headers) {
+			t.Errorf("%q asked headers %q, want %q", tc.query, got, tc.headers)
+		}
+	}
+}
+
+// asked are the strings a criteria searches for, of one kind, each once in the order it meets them.
+func asked(c *imap.SearchCriteria, kind string) []string {
+	var out []string
+	add := func(s string) {
+		if !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	var walk func(*imap.SearchCriteria)
+	walk = func(c *imap.SearchCriteria) {
+		for _, s := range c.Text {
+			if kind == "text" {
+				add(s)
+			}
+		}
+		for _, kv := range c.Header {
+			if kind == "header" {
+				add(kv.Value)
+			}
+		}
+		for i := range c.Not {
+			walk(&c.Not[i])
+		}
+		for i := range c.Or {
+			walk(&c.Or[i][0])
+			walk(&c.Or[i][1])
+		}
+	}
+	walk(c)
+	return out
 }

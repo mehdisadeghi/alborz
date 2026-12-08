@@ -76,6 +76,9 @@
 - A compose form posted again after its send took the uploads away answers with
   the form saying the attachment is no longer held, not a server error, and the
   message is not sent twice.
+- A reply kept in Sent, or one that came back to the inbox, is named by the message it answers, and
+  the message a reply answers is named by it: the conversation is read from the page it is opened on,
+  in either direction.
 - `newer_than:2D` and `older_than:3W` are read like `2d` and `3w`.
 - Search in events, tasks, the journal and the mail rows shown while typing
   ignores case in every script: `STRASSE` finds `Straße` and `ISTANBUL` finds

@@ -1245,15 +1245,16 @@ func fetchProjectedRows(conn *imapclient.Client, mboxName string, uids []imap.UI
 
 const answerLimit = 12
 
-// Only INBOX is searched: a reply filed elsewhere is not found.
-func threadAnswers(conn *imapclient.Client, mboxName string, msg *IMAPMessage) ([]ThreadNeighbour, error) {
+// threadAnswers are the messages answering msg, found in folder, which is never the one msg is open
+// in. The folder is left selected as it was, so the page's own folder stays read.
+func threadAnswers(conn *imapclient.Client, folder, mboxName string, msg *IMAPMessage) ([]ThreadNeighbour, error) {
 	if msg.Envelope == nil || msg.Envelope.MessageID == "" {
 		return nil, nil
 	}
-	if err := ensureMailboxSelected(conn, "INBOX"); err != nil {
+	if err := ensureMailboxSelected(conn, folder); err != nil {
 		return nil, err
 	}
-	found, err := findByHeader(conn, "INBOX", "In-Reply-To", msg.Envelope.MessageID, answerLimit)
+	found, err := findByHeader(conn, folder, "In-Reply-To", msg.Envelope.MessageID, answerLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -1337,19 +1338,21 @@ func threadParent(conn *imapclient.Client, mboxName, sent string, msg *IMAPMessa
 	if err != nil {
 		return nil, err
 	}
-	// Sent is searched only when this folder does not hold the parent.
-	if len(found) == 0 && sent != "" && sent != mboxName {
-		// findByHeader searches what is selected; the name only labels results.
-		if err := ensureMailboxSelected(conn, sent); err != nil {
+	// The parent sits where the reader's mail is read: Sent, and the inbox. Each is searched only
+	// when the folders before it did not hold the parent.
+	for _, folder := range []string{sent, "INBOX"} {
+		if len(found) > 0 || folder == "" || folder == mboxName {
+			continue
+		}
+		if err := ensureMailboxSelected(conn, folder); err != nil {
 			return nil, err
 		}
-		found, err = findByHeader(conn, sent, "Message-Id", parentID, 1)
-		if err != nil {
+		if found, err = findByHeader(conn, folder, "Message-Id", parentID, 1); err != nil {
 			return nil, err
 		}
-		if err := ensureMailboxSelected(conn, mboxName); err != nil {
-			return nil, err
-		}
+	}
+	if err := ensureMailboxSelected(conn, mboxName); err != nil {
+		return nil, err
 	}
 	if len(found) == 0 {
 		return nil, nil

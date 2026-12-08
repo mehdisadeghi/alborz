@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	. "git.mehdix.org/alborz/internal/alborztest"
@@ -23,6 +24,31 @@ import (
 	"github.com/emersion/go-mbox"
 	nethtml "golang.org/x/net/html"
 )
+
+// A conversation is read from its own page: the message opened in the inbox names the reply kept in
+// Sent, and the reply opened in Sent names the question kept in the inbox.
+func TestAConversationIsReadFromItsOwnPage(t *testing.T) {
+	a := Alborz(t)
+	c := a.SignIn(t, User)
+	epoch := time.Now().Format(time.RFC1123Z)
+	asked := a.IMAP.Append(t, "INBOX", "From: eve@example.org\r\nTo: "+User+"\r\nSubject: the question\r\n"+
+		"Message-Id: <question@test>\r\nDate: "+epoch+"\r\nContent-Type: text/plain\r\n\r\nBody.\r\n")
+	written := a.IMAP.Append(t, "Sent", "From: "+User+"\r\nTo: eve@example.org\r\nSubject: Re: the question\r\n"+
+		"Message-Id: <answer@test>\r\nIn-Reply-To: <question@test>\r\nDate: "+epoch+"\r\nContent-Type: text/plain\r\n\r\nMy answer.\r\n")
+	for _, tc := range []struct {
+		opened string
+		uid    imap.UID
+		names  string
+	}{
+		{"INBOX", asked, fmt.Sprintf("/message/Sent/%d", written)},
+		{"Sent", written, fmt.Sprintf("/message/INBOX/%d", asked)},
+	} {
+		page := c.Page(t, "mail.message", tc.opened, tc.uid)
+		if !strings.Contains(page, tc.names) {
+			t.Errorf("the page of the %s message names no link to %s", tc.opened, tc.names)
+		}
+	}
+}
 
 func TestExportFailsAsAnError(t *testing.T) {
 	a := Alborz(t)

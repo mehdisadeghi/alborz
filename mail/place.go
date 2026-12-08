@@ -68,12 +68,19 @@ func readThread(log *log.Logger, c *imapclient.Client, mailbox, sent string, msg
 	if err != nil {
 		log.Printf("thread lookup failed: %v", err)
 	}
-	if sent == "" || mailbox != sent {
-		return parent, nil
-	}
-	answers, err := threadAnswers(c, mailbox, msg)
-	if err != nil {
-		log.Printf("answer lookup failed: %v", err)
+	// A reply sits where the reader writes: in Sent, and in the inbox when one came back. Neither is
+	// the folder the message is open in, so the conversation is read from both.
+	var answers []ThreadNeighbour
+	for _, folder := range []string{sent, "INBOX"} {
+		if folder == "" || folder == mailbox {
+			continue
+		}
+		found, err := threadAnswers(c, folder, mailbox, msg)
+		if err != nil {
+			log.Printf("answer lookup failed: %v", err)
+			continue
+		}
+		answers = append(answers, found...)
 	}
 	return parent, answers
 }

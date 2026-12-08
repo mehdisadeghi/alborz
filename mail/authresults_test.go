@@ -11,23 +11,23 @@ import (
 // A real Amazon-SES phishing delivery: the From domain's DMARC policy is
 // none, so its pass stands behind nothing. Folded, as it arrived.
 const arcOnlyHeader = "ARC-Authentication-Results: i=1;\r\n" +
-	"    mail.mehdix.org;\r\n" +
+	"    mail.example.org;\r\n" +
 	"    dkim=pass header.d=noticesdesk.com header.b=NA9EQuED;\r\n" +
 	"    spf=pass smtp.mailfrom=010001a20de87b03@amazonses.com;\r\n" +
 	"    dmarc=pass (policy=none) header.from=noticesdesk.com\r\n"
 
 func TestReadAuthResultsRejectsARC(t *testing.T) {
 	h, _ := textproto.ReadHeader(bufio.NewReader(strings.NewReader(arcOnlyHeader + "\r\n")))
-	if r := readAuthResults(h, "mail.mehdix.org"); r != nil {
+	if r := readAuthResults(h, "mail.example.org"); r != nil {
 		t.Errorf("an unsealed ARC line was believed: %+v", r)
 	}
 }
 
 func TestReadAuthResultsReadsPolicy(t *testing.T) {
 	h, _ := textproto.ReadHeader(bufio.NewReader(strings.NewReader(
-		"Authentication-Results: mail.mehdix.org;\r\n" +
+		"Authentication-Results: mail.example.org;\r\n" +
 			"    dmarc=pass (policy=none) header.from=noticesdesk.com\r\n\r\n")))
-	r := readAuthResults(h, "mail.mehdix.org")
+	r := readAuthResults(h, "mail.example.org")
 	if r == nil {
 		t.Fatal("the server's verdict was not read")
 	}

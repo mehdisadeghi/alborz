@@ -9,10 +9,10 @@ import (
 
 // List mail delivered straight to the account, offering only a mailto to leave.
 const listHeader = `Return-Path: <lists@sr.ht>
-Delivered-To: mehdi@mehdix.org
+Delivered-To: user@example.org
 Received: from mail-a.sr.ht (mail-a.sr.ht [46.23.81.152])
-	by mail.mehdix.org (Postfix) with ESMTPS id 9648065F
-	for <mehdi@mehdix.org>; Thu, 03 Sep 2026 15:01:24 +0200 (CEST)
+	by mail.example.org (Postfix) with ESMTPS id 9648065F
+	for <user@example.org>; Thu, 03 Sep 2026 15:01:24 +0200 (CEST)
 List-Unsubscribe: <mailto:~sircmpwn/sr.ht-discuss+unsubscribe@lists.sr.ht?subject=unsubscribe>
 List-Post: <mailto:~sircmpwn/sr.ht-discuss@lists.sr.ht>
 List-ID: ~sircmpwn/sr.ht-discuss <~sircmpwn/sr.ht-discuss.lists.sr.ht>
@@ -33,12 +33,12 @@ func listMessage(t *testing.T) *IMAPMessage {
 
 func TestUnsubscribeComposesFromTheReceivingAccount(t *testing.T) {
 	msg := listMessage(t)
-	trust := deliveryTrust{account: "mehdi@mehdix.org", domains: []string{"mehdix.org"}}
+	trust := deliveryTrust{account: "user@example.org", domains: []string{"example.org"}}
 	q := unsubscribeMail(&Settings{}, trust, msg)
 	if q == nil {
 		t.Fatalf("a mailto unsubscribe did not become a message to compose")
 	}
-	for field, want := range map[string]string{"account": "mehdi@mehdix.org", "to": "~sircmpwn/sr.ht-discuss+unsubscribe@lists.sr.ht", "subject": "unsubscribe"} {
+	for field, want := range map[string]string{"account": "user@example.org", "to": "~sircmpwn/sr.ht-discuss+unsubscribe@lists.sr.ht", "subject": "unsubscribe"} {
 		if got := q.Get(field); got != want {
 			t.Errorf("%s is %q, want %q", field, got, want)
 		}
@@ -47,14 +47,14 @@ func TestUnsubscribeComposesFromTheReceivingAccount(t *testing.T) {
 
 func TestDeliveryHeadersAreBelievedOnlyBehindOurOwnReceived(t *testing.T) {
 	h := headerOf(t, listHeader)
-	if addrs, cut := deliveryAddresses(h, "mail.mehdix.org"); cut != len(addrs) || len(addrs) == 0 {
+	if addrs, cut := deliveryAddresses(h, "mail.example.org"); cut != len(addrs) || len(addrs) == 0 {
 		t.Errorf("our own server's headers were not believed: %d of %v", cut, addrs)
 	}
 	if _, cut := deliveryAddresses(h, ""); cut == 0 {
 		t.Errorf("with no server named there is nothing to measure against, so everything counts")
 	}
 	// A named server that wrote no Received here did not deliver this message.
-	if _, cut := deliveryAddresses(h, "mail.example.org"); cut != 0 {
+	if _, cut := deliveryAddresses(h, "mail.example.net"); cut != 0 {
 		t.Errorf("headers above a stranger's Received were believed: cut %d", cut)
 	}
 }

@@ -546,6 +546,9 @@ func (p *plugin) handleMove(ctx *web.Context) error {
 	if err != nil {
 		return err
 	}
+	if len(refs) == 0 {
+		return nothingSelected(ctx, back)
+	}
 
 	// A menu holds actions; the destination is chosen on a page this route answers.
 	to := formOrQueryParam(ctx, "to")
@@ -663,6 +666,9 @@ func (p *plugin) handleDelete(ctx *web.Context) error {
 	if err != nil {
 		return err
 	}
+	if len(refs) == 0 {
+		return nothingSelected(ctx, back)
+	}
 
 	var left int
 	return runAct(ctx, refs, p.Delete(&left), func(done int) web.Notice {
@@ -695,6 +701,9 @@ func (p *plugin) handleSetFlags(ctx *web.Context) error {
 	mboxName, formParams, uids, refs, back, err := selectedMessages(ctx)
 	if err != nil {
 		return err
+	}
+	if len(refs) == 0 {
+		return nothingSelected(ctx, back)
 	}
 
 	if color, ok := formParams["color"]; ok {

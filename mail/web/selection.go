@@ -59,6 +59,9 @@ func selection(ctx *web.Context, mboxName string, form url.Values) ([]imap.UID, 
 	return mail.FolderView(ctx.Request().Context(), ctx.Login, mboxName, query, view)
 }
 
+// selectedMessages is the folder, form, UIDs and refs a bulk action's form names, and where it lands.
+// An empty selection is not reported here: a redirect answers quietly, so a handler that only checks
+// err would go on to act on nothing; each one says nothing was selected itself.
 func selectedMessages(ctx *web.Context) (mbox string, form url.Values, uids []imap.UID, refs []mail.Ref, back string, err error) {
 	mbox = mailboxRef(ctx)
 	if form, err = formParams(ctx); err != nil {
@@ -68,10 +71,6 @@ func selectedMessages(ctx *web.Context) (mbox string, form url.Values, uids []im
 		return
 	}
 	back = ctx.NextOr(ctx.URL("mail.mailbox", mbox))
-	if len(uids) == 0 {
-		err = nothingSelected(ctx, back)
-		return
-	}
 	refs = mail.FolderRefs(ctx.Login.Username(), mbox, uids)
 	return
 }

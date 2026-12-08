@@ -30,7 +30,9 @@ func (p *plugin) handleExportMbox(ctx *web.Context) error {
 		return err
 	}
 	if len(uids) == 0 {
-		return web.NewError(http.StatusBadRequest, "no messages selected")
+		// A reader without script can press Export on a list with no rows; say what was not chosen,
+		// as the other bulk actions do, rather than answer a page of refusal.
+		return nothingSelected(ctx, ctx.NextOr(ctx.URL("mail.mailbox", mboxName)))
 	}
 	if ctx.FormValue("ask") != "" {
 		return p.exportPage(ctx, mboxName, uids, params)

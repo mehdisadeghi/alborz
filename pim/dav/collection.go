@@ -83,10 +83,21 @@ func ListCollections(ctx context.Context, homes []Home, list func(ctx context.Co
 	return out, failed
 }
 
-// ByPlace orders collections by their source, in the order Sources lists them.
+// ByPlace orders collections by their source, in the order Sources lists them, and a subscribed
+// calendar after the calendars a server keeps: its days come from a feed, so it is not the reader's
+// own work, and the source order alone leaves it by name among the rest when alborz is the server.
 func ByPlace(a, b Collection) int {
 	order := []string{SourceOwn, SourceDomain, SourceHost, SourcePeer, SourceHere}
-	return cmp.Compare(slices.Index(order, a.Source), slices.Index(order, b.Source))
+	if c := cmp.Compare(slices.Index(order, a.Source), slices.Index(order, b.Source)); c != 0 {
+		return c
+	}
+	switch {
+	case a.Feed != "" && b.Feed == "":
+		return 1
+	case a.Feed == "" && b.Feed != "":
+		return -1
+	}
+	return 0
 }
 
 func nameFromPath(p string) string {

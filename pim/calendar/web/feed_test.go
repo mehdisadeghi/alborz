@@ -46,10 +46,15 @@ func startFeed(t *testing.T) *feed {
 	return f
 }
 
-// subscriber serves an alborz whose outgoing client trusts the feed's certificate.
-func subscriber(t *testing.T, f *httptest.Server) (*App, *Client) {
+// subscriber serves an alborz whose outgoing client trusts the feed's certificate, with the calendars
+// the options list on its DAV server.
+func subscriber(t *testing.T, f *httptest.Server, cals ...DAVOption) (*App, *Client) {
 	t.Helper()
-	a := Alborz(t, Guarded(f.Client().Transport))
+	opts := []Option{Guarded(f.Client().Transport)}
+	if len(cals) > 0 {
+		opts = append(opts, WithDAV(DAV(t, cals...)))
+	}
+	a := Alborz(t, opts...)
 	return a, a.SignIn(t, User)
 }
 
@@ -116,6 +121,54 @@ func TestASubscriptionIsAReadOnlyCalendar(t *testing.T) {
 		Event("mine", "Mine")); resp.StatusCode != http.StatusForbidden {
 		t.Errorf("a PUT into the subscription answered %s, want 403", resp.Status)
 	}
+}
+
+// A subscribed calendar is filled from a feed, so the rail lists it after the calendars the reader keeps,
+// whatever its name sorts to. When alborz is the reader's server, the subscription is listed with the
+// calendars of the same source, so the name order alone puts it among them.
+func TestASubscribedCalendarIsListedAfterTheCalendarsTheReaderKeeps(t *testing.T) {
+	f := startFeed(t)
+	for name, list := range map[string]func() []string{
+		// alborz is the reader's server: one source, and the feed's name sorts first.
+		"on alborz": func() []string {
+			a, c := SignedIn(t, User, WithDAVHere(), Guarded(f.Client().Transport))
+			a.Put(t, c.CreateBook(t, "People")+"parvin.vcf", "text/vcard",
+				"BEGIN:VCARD\r\nVERSION:4.0\r\nUID:parvin\r\nFN:Parvin\r\nBDAY:19850412\r\nEND:VCARD\r\n")
+			c.CreateCalendar(t, "Zest", "")
+			c.CreateCalendar(t, "Antler", "")
+			subscribe(t, c, f.URL+"/f.ics")
+			return railCalendars(t, c)
+		},
+		// a server of its own: the subscription is kept here, beside the dates calendar.
+		"on a server": func() []string {
+			a, c := subscriber(t, f.Server, Calendar(DAVHome+"aaa/", "Zest"), Calendar(DAVHome+"bbb/", "Antler"))
+			a.Put(t, c.CreateBook(t, "People")+"parvin.vcf", "text/vcard",
+				"BEGIN:VCARD\r\nVERSION:4.0\r\nUID:parvin\r\nFN:Parvin\r\nBDAY:19850412\r\nEND:VCARD\r\n")
+			subscribe(t, c, f.URL+"/f.ics")
+			return railCalendars(t, c)
+		},
+	} {
+		names := list()
+		if len(names) < 4 {
+			t.Fatalf("the rail on %s lists %v, want two calendars, the dates and the subscription", name, names)
+		}
+		if names[0] != "Antler" || names[1] != "Zest" {
+			t.Errorf("the rail on %s lists the reader's calendars as %v, want them by name first", name, names)
+		}
+		if names[len(names)-1] != "Hols" {
+			t.Errorf("the rail on %s lists %v, want the subscribed calendar last", name, names)
+		}
+	}
+}
+
+// railCalendars are the calendars the rail lists, in the order it lists them.
+func railCalendars(t *testing.T, c *Client) []string {
+	var out []string
+	for _, g := range regexp.MustCompile(`class="filter-name calendar-item"[^>]*title="([^"]*)"`).
+		FindAllStringSubmatch(c.Page(t, "calendar.month"), -1) {
+		out = append(out, g[1])
+	}
+	return out
 }
 
 // A feed's address may carry a secret, so a guest of a shared subscription reads its events but never the

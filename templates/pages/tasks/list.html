@@ -14,19 +14,19 @@
 {{ define "main" }}
         {{ template "toolbar-head" (dict "g" . "selectall" true "newhref" (url "calendar.task.create") "back" .GlobalData.URL.RequestURI "newlabel" ($.T "tasks.new")) }}
           {{ template "pim-action-group" (tuple
-             (dict "icon" "check" "label" ($.T "tasks.markcomplete") "priority" 12 "form" "tasks-form" "formaction" (url "calendar.tasks.complete"))
-             (dict "icon" "trash" "label" ($.T "common.delete") "class" "icon-danger" "form" "tasks-form" "formaction" (url "calendar.tasks.delete") "priority" 11)
-             (dict "icon" "download" "label" ($.T "common.download") "form" "tasks-form" "formaction" (url "calendar.tasks.export") "priority" 10 "download" true)) }}
+             (dict "icon" "check" "label" ($.T "tasks.markcomplete") "priority" 12 "form" "tasks-form" "formaction" (and .Tasks (url "calendar.tasks.complete")))
+             (dict "icon" "trash" "label" ($.T "common.delete") "class" "icon-danger" "form" "tasks-form" "formaction" (and .Tasks (url "calendar.tasks.delete")) "priority" 11)
+             (dict "icon" "download" "label" ($.T "common.download") "form" "tasks-form" "formaction" (and .Tasks (url "calendar.tasks.export")) "priority" 10 "download" true)) }}
           {{ template "more-open" $ }}
-              {{ template "pim-copy-button" (dict "g" $ "form" "tasks-form" "action" (url "calendar.tasks.copy")) }}
-              <button form="tasks-form" formaction="{{url "calendar.tasks.move"}}" formmethod="get">{{$.T "mailbox.moveto"}}</button>
+              {{ template "pim-copy-button" (dict "g" $ "form" "tasks-form" "action" (url "calendar.tasks.copy") "disabled" (not .Tasks)) }}
+              <button form="tasks-form" formaction="{{url "calendar.tasks.move"}}" formmethod="get"{{ if not .Tasks }} disabled{{ end }}>{{$.T "mailbox.moveto"}}</button>
               <button form="refresh-form" title="{{$.T "common.checkserverhint"}}">{{$.T "common.forcerefresh"}}</button>
           {{ template "more-close" }}
         {{ template "toolbar-end" }}
             {{ template "pim-list-controls" (dict
                "search" (dict "g" $ "query" .Query "placeholder" ($.T "tasks.searchph") "button" ($.T "mailbox.search") "disabled" (and (not .Tasks) (not .Query)))
                "pager" (dict "g" $ "pager" .Pager)
-               "filter" (dict "id" "menu-filter" "icon" "list-filter" "title" ($.T "filter.menu") "rows" .FilterRows "priority" 25 "class" "filter-overflow")
+               "filter" (dict "id" "menu-filter" "icon" "list-filter" "title" ($.T "filter.menu") "rows" .FilterRows "priority" 25 "class" "filter-overflow" "disabled" (and (not .Tasks) (not .Filters)))
                "sort" (dict "g" $ "s" .Sorting "disabled" (not .Tasks) "wide" true "rows" (tuple
                (tuple ($.T "sort.starred") "starred") (tuple ($.T "tasks.status") "status") (tuple ($.T "tasks.priority") "priority")
                (tuple ($.T "tasks.summary") "summary") (tuple ($.T "common.calendar") "calendar") (tuple ($.T "common.added") "added")

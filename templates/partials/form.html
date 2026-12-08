@@ -122,9 +122,11 @@
 {{ with .go }}{{ template "form-actions" (dict "save" . "cancel" $.cancel "cancelLabel" ($.g.T "common.cancel")) }}{{ end }}
 {{ end }}
 
-{{/* dict: id next [action]. A form of its own, named by the buttons that submit it. */}}
+{{/* dict: id next [action] [bulk]. A form of its own, named by the buttons that submit it.
+     bulk marks a form whose rows are chosen by checkboxes: a script keeps its buttons dark while
+     the list has no rows to tick, as it does while none of them is ticked. */}}
 {{ define "next-form" }}
-<form id="{{.id}}" method="post"{{ with .action }} action="{{.}}"{{ end }} hx-boost="false">
+<form id="{{.id}}" method="post"{{ with .action }} action="{{.}}"{{ end }}{{ if .bulk }} data-bulk{{ end }} hx-boost="false">
   <input type="hidden" name="next" value="{{.next}}">
 </form>
 {{ end }}
@@ -135,6 +137,6 @@
 
 {{/* dict: g select refresh. */}}
 {{ define "pim-list-before" }}
-  {{ template "next-form" (dict "id" .select "next" .g.GlobalData.URL.RequestURI) }}
+  {{ template "next-form" (dict "id" .select "next" .g.GlobalData.URL.RequestURI "bulk" true) }}
   {{ template "next-form" (dict "id" "refresh-form" "action" .refresh "next" .g.GlobalData.URL.RequestURI) }}
 {{ end }}

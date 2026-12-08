@@ -4,14 +4,17 @@
 {{with .View}}{{$suffix = printf "%s&view=%s" $suffix .}}{{end}}{{with .Group}}{{$suffix = printf "%s&group=%s" $suffix .}}{{end}}
 {{ template "toolbar-head" (dict "g" . "class" "month-actions" "title" ($.GlobalData.MonthYear .Time) "shorttitle" ($.GlobalData.MonthYearShort .Time) "subtitle" ($.SecondaryMonthYear .Time) "titlerow" true "selectall" (ne .SelectForm "") "newhref" (printf "%s?date=%s" (url "calendar.event.create") (.Day.Format "2006-01-02")) "back" .GlobalData.URL.RequestURI "newlabel" ($.T "calendar.new")) }}
 <span class="icon-group">
-  {{ template "action-icon" (dict "icon" "trash" "label" ($.T "common.delete") "class" "icon-danger" "form" .SelectForm "formaction" (and .SelectForm (url "calendar.events.delete")) "priority" 11) }}
+  {{/* The row actions ship dark when the list has no rows: a form posted with none says nothing was chosen. */}}
+  {{ template "action-icon" (dict "icon" "trash" "label" ($.T "common.delete") "class" "icon-danger" "form" .SelectForm "formaction" (and .HasRows (url "calendar.events.delete")) "priority" 11) }}
   <a hx-boost="false" class="icon-button" href="{{url "calendar.month.export"}}{{ with $.GlobalData.URL.RawQuery }}?{{.}}{{ end }}" title="{{$.T "common.download"}}" aria-label="{{$.T "common.download"}}" data-priority="10">{{ template "icon" "download" }}<span class="label">{{$.T "common.download"}}</span></a>
 </span>
 {{ if .SelectForm }}
-{{ template "pim-copy-menu" (dict "g" $ "form" .SelectForm "action" (url "calendar.events.copy") "refresh" true) }}
+{{ template "pim-copy-menu" (dict "g" $ "form" .SelectForm "action" (url "calendar.events.copy") "refresh" true "disabled" (not .HasRows)) }}
 {{ else }}{{ template "refresh-menu" $ }}{{ end }}
 {{ template "toolbar-end" }}
-    {{ template "filter-menu" (dict "id" "menu-filter" "icon" "list-filter" "title" ($.T "filter.menu") "rows" .FilterRows "disabled" (not .FilterRows) "priority" 25 "class" "filter-overflow") }}
+    {{/* The agenda's filter offers calendars, which the month can narrow to with no events; the list's
+         offers rows, so a list with none and no filter on it has nothing for the menu to do. */}}
+    {{ template "filter-menu" (dict "id" "menu-filter" "icon" "list-filter" "title" ($.T "filter.menu") "rows" .FilterRows "disabled" (or (not .FilterRows) (and .SelectForm (not .HasRows) (not .Filters))) "priority" 25 "class" "filter-overflow") }}
     {{ template "filter-menu" (dict "id" "menu-group" "icon" "group" "title" ($.T "list.groupby") "rows" .GroupRows "disabled" (not .GroupRows) "priority" 30 "class" "group-overflow") }}
     {{ $today := (url "calendar.month") }}{{ if $suffix }}{{ $today = printf "%s?%s" (url "calendar.month") (slice $suffix 1) }}{{ end }}
     {{ template "calendar-pager" (dict "g" $ "today" $today "istoday" .ThisMonth

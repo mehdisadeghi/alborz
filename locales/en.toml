@@ -251,6 +251,7 @@
 "keys.go" = "Go to mail, calendar, contacts, tasks, journal, filters, starred"
 "keys.pages" = "Previous and next page"
 "mailbox.selectalljs" = "Selecting every row needs JavaScript"
+"mailbox.selectallnone" = "Nothing to select."
 "mailbox.sortby" = "Sort by"
 "mailbox.perpage" = "Rows per page"
 "mailbox.more" = "More actions"

@@ -248,6 +248,7 @@
 "keys.go" = "Ir a correo, calendario, contactos, tareas, diario, filtros, destacados"
 "keys.pages" = "Página anterior y siguiente"
 "mailbox.selectalljs" = "Seleccionar todas las filas necesita JavaScript"
+"mailbox.selectallnone" = "Nada que seleccionar."
 "mailbox.sortby" = "Ordenar por"
 "mailbox.perpage" = "Filas por página"
 "mailbox.more" = "Más acciones"

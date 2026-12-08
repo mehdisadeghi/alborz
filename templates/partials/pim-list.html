@@ -14,12 +14,12 @@
 {{/* Shared selection actions keep list toolbars structurally identical. */}}
 {{ define "pim-action-group" }}<span class="icon-group">{{ range . }}{{ template "action-icon" . }}{{ end }}</span>{{ end }}
 
-{{/* dict: g form action. Copy opens a destination page with the checked rows. */}}
+{{/* dict: g form action [disabled]. Copy opens a destination page with the checked rows. */}}
 {{ define "pim-copy-button" }}
-  <button form="{{.form}}" formaction="{{.action}}" formmethod="get">{{.g.T "common.copyto"}}</button>
+  <button form="{{.form}}" formaction="{{.action}}" formmethod="get"{{ if .disabled }} disabled{{ end }}>{{.g.T "common.copyto"}}</button>
 {{ end }}
 
-{{/* dict: g form action [refresh]. Shared More menu for selectable DAV lists. */}}
+{{/* dict: g form action [refresh] [disabled]. Shared More menu for selectable DAV lists. */}}
 {{ define "pim-copy-menu" }}
   {{ template "more-open" .g }}
     {{ template "pim-copy-button" . }}

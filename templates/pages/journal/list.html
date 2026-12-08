@@ -14,14 +14,14 @@
 {{ define "main" }}
         {{ template "toolbar-head" (dict "g" . "selectall" true "newhref" (url "calendar.entry.create") "back" .GlobalData.URL.RequestURI "newlabel" ($.T "journal.new")) }}
           {{ template "pim-action-group" (tuple
-             (dict "icon" "trash" "label" ($.T "common.delete") "class" "icon-danger" "form" "journal-form" "formaction" (url "calendar.journal.delete") "priority" 11)
-             (dict "icon" "download" "label" ($.T "common.download") "form" "journal-form" "formaction" (url "calendar.journal.export") "priority" 10 "download" true)) }}
-          {{ template "pim-copy-menu" (dict "g" $ "form" "journal-form" "action" (url "calendar.journal.copy") "refresh" true) }}
+             (dict "icon" "trash" "label" ($.T "common.delete") "class" "icon-danger" "form" "journal-form" "formaction" (and .Entries (url "calendar.journal.delete")) "priority" 11)
+             (dict "icon" "download" "label" ($.T "common.download") "form" "journal-form" "formaction" (and .Entries (url "calendar.journal.export")) "priority" 10 "download" true)) }}
+          {{ template "pim-copy-menu" (dict "g" $ "form" "journal-form" "action" (url "calendar.journal.copy") "refresh" true "disabled" (not .Entries)) }}
         {{ template "toolbar-end" }}
             {{ template "pim-list-controls" (dict
                "search" (dict "g" $ "query" .Query "placeholder" ($.T "journal.searchph") "button" ($.T "mailbox.search") "disabled" (and (not .Entries) (not .Query)))
                "pager" (dict "g" $ "pager" .Pager)
-               "filter" (dict "id" "menu-filter" "icon" "list-filter" "title" ($.T "filter.menu") "rows" .FilterRows "priority" 25 "class" "filter-overflow")
+               "filter" (dict "id" "menu-filter" "icon" "list-filter" "title" ($.T "filter.menu") "rows" .FilterRows "priority" 25 "class" "filter-overflow" "disabled" (and (not .Entries) (not .Filters)))
                "sort" (dict "g" $ "s" .Sorting "disabled" (not .Entries) "wide" true "rows" (tuple
                (tuple ($.T "sort.starred") "starred") (tuple ($.T "journal.summary") "summary") (tuple ($.T "journal.journal") "calendar")
                (tuple ($.T "journal.date") "date") (tuple ($.T "common.added") "added")))) }}

@@ -37,6 +37,9 @@ type CalendarRenderData struct {
 	EventsForDate func(time.Time) []ListEvent
 	// ListEvents is the flat agenda's rows, one per multi-day span.
 	ListEvents []ListEvent
+	// HasRows says the agenda has rows to act on, in either grouping: the toolbar's row actions are
+	// offered by what the page shows, and the day-banded list keeps its rows off ListEvents.
+	HasRows bool
 	// StarView is the star the agenda is narrowed to.
 	StarView string
 	// FilterRows and GroupRows are the agenda's filter and sort menus.
@@ -130,6 +133,9 @@ func (p *plugin) month(ctx *web.Context) error {
 		EventsForDate: func(when time.Time) []ListEvent {
 			return dayListEvents(mv.on[mv.day(when)], mv.day(when), mv.loc)
 		},
+	}
+	if mv.view != "" {
+		data.HasRows = len(mv.shown()) > 0
 	}
 	if mv.view != "" && mv.group != "day" {
 		month := make([]time.Time, 0, len(mv.dates))

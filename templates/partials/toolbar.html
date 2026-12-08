@@ -40,11 +40,13 @@
 
 {{ define "toolbar-select-all" }}
 <div class="list-checkbox">
-  {{/* Disabled until helpers.js enables it: cascading the tick needs a script. */}}
+  {{/* Disabled until helpers.js enables it: cascading the tick needs a script. The script says which
+       of its two titles stands: a list with rows can be all ticked, one without has nothing to tick. */}}
   <input type="checkbox" id="action-checkbox-all" disabled
          aria-label="{{$.T "mailbox.selectall"}}"
          title="{{$.T "mailbox.selectalljs"}}"
-         data-title="{{$.T "mailbox.selectall"}}"/>
+         data-title="{{$.T "mailbox.selectall"}}"
+         data-title-none="{{$.T "mailbox.selectallnone"}}"/>
 </div>
 {{ end }}
 

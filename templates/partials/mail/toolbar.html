@@ -7,6 +7,9 @@
 {{ $hreset := "?" }}{{ if ne $hplain "" }}{{ $hreset = printf "?%s" (slice $hplain 1) }}{{ end }}
 {{ $asked := or .Query .ListView }}
 {{ $empty := and .Mailbox.IsEmpty (not $asked) }}
+{{/* The row actions are offered by what the page shows, not by the folder: a list narrowed to
+     nothing has no row to act on, and its search field stays live so the reader can leave the filter. */}}
+{{ $norows := not .Messages }}
 {{ template "toolbar-head" (dict "g" . "selectall" true "newhref" (url "mail.compose") "back" .GlobalData.URL.RequestURI "newlabel" ($.T "aside.compose") "newicon" "compose") }}
     {{$common := .CategorizedMailboxes.Common}}
     {{$archive := ""}}{{with $common.Archive}}{{$archive = .Info.Name}}{{end}}
@@ -45,9 +48,10 @@
       {{ end }}
     {{ end }}
     <span class="icon-group">
-      {{ template "action-icon" (dict "icon" "archive" "label" ($.T "mailbox.archive") "form" "messages-form" "formaction" $archiveAction "priority" 14 "swap" true) }}
-      {{ template "action-icon" (dict "icon" $junkIcon "label" $junkLabel "form" "messages-form" "formaction" $junkAction "priority" 13 "swap" true) }}
-      {{ with $trashAction }}{{ template "action-icon" (dict "icon" "trash" "label" $trashLabel "class" "icon-danger" "form" "messages-form" "formaction" . "priority" 11 "final" $trashFinal "swap" true) }}{{ end }}
+      {{/* A formaction that is empty ships the control dark, so the rows' presence is what opens it. */}}
+      {{ template "action-icon" (dict "icon" "archive" "label" ($.T "mailbox.archive") "form" "messages-form" "formaction" (and .Messages $archiveAction) "priority" 14 "swap" true) }}
+      {{ template "action-icon" (dict "icon" $junkIcon "label" $junkLabel "form" "messages-form" "formaction" (and .Messages $junkAction) "priority" 13 "swap" true) }}
+      {{ with $trashAction }}{{ template "action-icon" (dict "icon" "trash" "label" $trashLabel "class" "icon-danger" "form" "messages-form" "formaction" (and $.Messages .) "priority" 11 "final" $trashFinal "swap" true) }}{{ end }}
     </span>
     </span>
 
@@ -57,16 +61,16 @@
        "form" "messages-form"
        "action" $flagAction
        "swap" true
-       "title" ($.T "mailbox.flagcolor") "clear" ($.T "mailbox.flagnone") "colors" (flagcolors $) "disabled" $empty) }}
+       "title" ($.T "mailbox.flagcolor") "clear" ($.T "mailbox.flagnone") "colors" (flagcolors $) "disabled" $norows) }}
 
     {{ if not .Merged }}
     {{ template "more-open" $ }}
-        <button form="messages-form" formaction="{{url "mail.messages.forward" .Mailbox.Name}}{{$aq}}">{{$.T "message.forward"}}</button>
-        <button form="messages-form" formaction="{{url "mail.messages.export" .Mailbox.Name}}{{ or $aq "?" }}{{ if $aq }}&{{ end }}ask=1"{{ if $empty }} disabled{{ end }}>{{$.T "mailbox.export"}}</button>
+        <button form="messages-form" formaction="{{url "mail.messages.forward" .Mailbox.Name}}{{$aq}}"{{ if $norows }} disabled{{ end }}>{{$.T "message.forward"}}</button>
+        <button form="messages-form" formaction="{{url "mail.messages.export" .Mailbox.Name}}{{ or $aq "?" }}{{ if $aq }}&{{ end }}ask=1"{{ if $norows }} disabled{{ end }}>{{$.T "mailbox.export"}}</button>
         <button form="refresh-form" title="{{$.T "mailbox.refreshhint"}}">{{$.T "common.forcerefresh"}}</button>
         {{ $read := print (url "mail.messages.flag" .Mailbox.Name) "?action=add&to=%5CSeen" (account "&" $.GlobalData.URLAccount) }}{{ $unread := print (url "mail.messages.flag" .Mailbox.Name) "?action=remove&to=%5CSeen" (account "&" $.GlobalData.URLAccount) }}
-        {{ template "mail-read-actions" (dict "g" $ "read" $read "unread" $unread) }}
-        <button form="messages-form" formaction="{{url "mail.messages.move" .Mailbox.Name}}{{$aq}}">{{$.T "mailbox.moveto"}}</button>
+        {{ template "mail-read-actions" (dict "g" $ "read" $read "unread" $unread "disabled" $norows) }}
+        <button form="messages-form" formaction="{{url "mail.messages.move" .Mailbox.Name}}{{$aq}}"{{ if $norows }} disabled{{ end }}>{{$.T "mailbox.moveto"}}</button>
         {{ if or (and $junk (eq .Mailbox.Name $junk)) (and $trash (eq .Mailbox.Name $trash)) }}
         {{ template "empty-mailbox-action" (dict "action" (printf "%s%s" (url "mail.mailbox.empty" .Mailbox.Name) $aq) "next" $.GlobalData.URL.RequestURI "label" ($.T "mailbox.emptyfolder") "disabled" .Mailbox.IsEmpty) }}
         {{ end }}
@@ -81,9 +85,9 @@
     {{ if .Merged }}
     {{ $path := $.GlobalData.URL.Path }}
     {{ template "more-open" $ }}
-        <button form="messages-form" formaction="{{$act}}?action=export" data-download{{ if eq .Total 0 }} disabled{{ end }}>{{$.T "mailbox.exportnow"}}</button>
+        <button form="messages-form" formaction="{{$act}}?action=export" data-download{{ if $norows }} disabled{{ end }}>{{$.T "mailbox.exportnow"}}</button>
         <button form="refresh-form" title="{{$.T "mailbox.refreshhint"}}">{{$.T "common.forcerefresh"}}</button>
-        {{ template "mail-read-actions" (dict "g" $ "read" (printf "%s?action=read" $act) "unread" (printf "%s?action=unread" $act)) }}
+        {{ template "mail-read-actions" (dict "g" $ "read" (printf "%s?action=read" $act) "unread" (printf "%s?action=unread" $act) "disabled" $norows) }}
         {{ if or (eq $path (url "mail.mailbox" "Junk")) (eq $path (url "mail.mailbox" "Trash")) }}
         {{ template "empty-mailbox-action" (dict "action" (url "mail.role.empty" $role) "next" $.GlobalData.URL.RequestURI "label" ($.T "mailbox.emptyfolder") "disabled" (eq .Total 0)) }}
         {{ end }}
@@ -95,11 +99,11 @@
 
   {{ template "list-pager" (dict "g" $ "pager" .Pager) }}
 
-  {{ template "filter-menu" (dict "id" "menu-filter" "icon" "list-filter" "title" ($.T "filter.menu") "rows" .FilterRows "target" "main" "priority" 25 "class" "filter-overflow") }}
+  {{ template "filter-menu" (dict "id" "menu-filter" "icon" "list-filter" "title" ($.T "filter.menu") "rows" .FilterRows "target" "main" "priority" 25 "class" "filter-overflow" "disabled" (and $norows (not .Filters))) }}
 
   {{ if .SortSupported }}
   {{ $thread := "" }}{{ if .ThreadSupported }}{{ $thread = dict "label" ($.T "sort.thread") "href" (printf "?sort=%s%s" "thread" $hplain) "current" .Threaded }}{{ end }}
-  {{ template "sort-menu" (dict "g" $ "target" "main" "thread" $thread
+  {{ template "sort-menu" (dict "g" $ "target" "main" "thread" $thread "disabled" $norows
      "s" (dict "Key" $hsort "Dir" $.SortDir "Explicit" $hexp "DirExplicit" $hdirx "Params" $hplain "Reset" $hreset)
      "rows" (tuple (tuple ($.T "sort.date") "date") (tuple ($.T "sort.starred") "starred") (tuple ($.T "sort.sender") "from") (tuple ($.T "sort.subject") "subject") (tuple ($.T "sort.size") "size"))) }}
   {{ end }}
@@ -115,4 +119,5 @@
 </form>
 {{ end }}
 
-{{ define "mail-read-actions" }}<button form="messages-form" formaction="{{.read}}"{{ template "swap-main" .read }}>{{.g.T "mailbox.markread"}}</button><button form="messages-form" formaction="{{.unread}}"{{ template "swap-main" .unread }}>{{.g.T "mailbox.markunread"}}</button>{{ end }}
+{{/* dict: g read unread [disabled]. */}}
+{{ define "mail-read-actions" }}<button form="messages-form" formaction="{{.read}}"{{ template "swap-main" .read }}{{ if .disabled }} disabled{{ end }}>{{.g.T "mailbox.markread"}}</button><button form="messages-form" formaction="{{.unread}}"{{ template "swap-main" .unread }}{{ if .disabled }} disabled{{ end }}>{{.g.T "mailbox.markunread"}}</button>{{ end }}

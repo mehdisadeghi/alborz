@@ -1,4 +1,6 @@
 {{ define "contacts-toolbar" }}
+{{/* The row actions ship dark on a list with no rows: a form posted with none says nothing was chosen,
+     and a control that can only say that is not one to offer. */}}
 {{ template "toolbar-head" (dict "g" . "selectall" true "newhref" (url "contacts.contact.create") "back" .GlobalData.URL.RequestURI "newlabel" ($.T "contacts.new")) }}
     <span class="icon-group">
       {{ template "flag-menu" (dict
@@ -7,15 +9,15 @@
          "action" (printf "%s%s" (url "contacts.color") $.GlobalData.AccountQuery)
          "title" ($.T "mailbox.flagcolor") "clear" ($.T "mailbox.flagnone") "colors" (flagcolors $)
          "disabled" (not .AddressObjects)) }}
-      {{ template "action-icon" (dict "icon" "trash" "label" ($.T "common.delete") "class" "icon-danger" "form" "address-book-form" "formaction" (url "contacts.delete") "priority" 11) }}
-      {{ template "action-icon" (dict "icon" "download" "label" ($.T "common.download") "form" "address-book-form" "formaction" (url "contacts.export") "priority" 10 "download" true) }}
+      {{ template "action-icon" (dict "icon" "trash" "label" ($.T "common.delete") "class" "icon-danger" "form" "address-book-form" "formaction" (and .AddressObjects (url "contacts.delete")) "priority" 11) }}
+      {{ template "action-icon" (dict "icon" "download" "label" ($.T "common.download") "form" "address-book-form" "formaction" (and .AddressObjects (url "contacts.export")) "priority" 10 "download" true) }}
     </span>
-    {{ template "pim-copy-menu" (dict "g" $ "form" "address-book-form" "action" (url "contacts.copy") "refresh" true) }}
+    {{ template "pim-copy-menu" (dict "g" $ "form" "address-book-form" "action" (url "contacts.copy") "refresh" true "disabled" (not .AddressObjects)) }}
 {{ template "toolbar-end" }}
   {{ template "pim-list-controls" (dict
      "search" (dict "g" $ "query" .Query "placeholder" ($.T "contacts.searchph") "button" ($.T "mailbox.search") "disabled" (and (not .AddressObjects) (not .Query)))
      "pager" (dict "g" $ "pager" .Pager)
-     "filter" (dict "id" "menu-filter" "icon" "list-filter" "title" ($.T "filter.menu") "rows" .FilterRows "priority" 25 "class" "filter-overflow")
+     "filter" (dict "id" "menu-filter" "icon" "list-filter" "title" ($.T "filter.menu") "rows" .FilterRows "priority" 25 "class" "filter-overflow" "disabled" (and (not .AddressObjects) (not .Filters)))
      "sort" (dict "g" $ "s" .Sorting "disabled" (not .AddressObjects) "rows" (tuple
      (tuple ($.T "sort.starred") "starred") (tuple ($.T "common.name") "name") (tuple ($.T "contacts.email") "email")
      (tuple ($.T "contacts.phone") "phone") (tuple ($.T "common.modified") "changed") (tuple ($.T "contacts.book") "book")))) }}

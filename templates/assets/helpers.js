@@ -39,10 +39,14 @@ const once = (el, key) => {
 const fits = new WeakMap();
 
 const enhance = () => {
-	// A list is any form its rows' checkboxes name; its controls are disabled while nothing is ticked.
+	// A list is any form its rows' checkboxes name, and any form the markup marks as one; a marked form
+	// with no checkboxes has no row to act on, so its controls stay dark as they ship.
 	const check_all = document.getElementById("action-checkbox-all");
 	const bulk_forms = new Set(Array.prototype.map.call(
 		document.querySelectorAll('input[type="checkbox"][form]'), box => box.getAttribute("form")));
+	for (const form of document.querySelectorAll("form[data-bulk]")) {
+		bulk_forms.add(form.id);
+	}
 	for (const formId of bulk_forms) {
 		const controls = document.querySelectorAll(
 			`button[form="${formId}"], select[form="${formId}"]`,
@@ -101,7 +105,9 @@ const enhance = () => {
 		}
 		if (check_all) {
 			// The markup ships it disabled for want of a script; from here only an empty list disables it.
-			check_all.title = check_all.dataset.title || "";
+			check_all.title = boxes.length === 0
+				? (check_all.dataset.titleNone || "")
+				: (check_all.dataset.title || "");
 			check_all.disabled = boxes.length === 0;
 			if (once(check_all, "bulk")) {
 				check_all.addEventListener("click", ev => {

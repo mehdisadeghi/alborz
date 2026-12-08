@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -433,4 +434,25 @@ func TestSetupCancellationInterruptsStalledTLS(t *testing.T) {
 		t.Fatal("canceled verification configured server")
 	}
 	<-finished
+}
+
+// A failure of alborz's own leads its line with the prefix a supervisor reads as a log level, which
+// must lead the line; the time stays after it.
+func TestAFailureLeadsItsLineWithTheErrorPrefix(t *testing.T) {
+	var logged strings.Builder
+	s := newSetupServer(t, Options{ErrorLog: log.New(&logged, "<3> ", log.LstdFlags)})
+	s.Errorf("POST %s: %v", "/compose", errors.New("the attachment is gone"))
+	if got := logged.String(); !regexp.MustCompile(`^<3> \d\d\d\d/\d\d/\d\d \d\d:\d\d:\d\d POST /compose: the attachment is gone\n$`).MatchString(got) {
+		t.Errorf("the line reads %q, want the prefix leading and the time after it", got)
+	}
+}
+
+// Without a prefix, alborz writes a plain line: the binary assumes no supervisor's convention.
+func TestAFailureIsAPlainLineWithoutAPrefix(t *testing.T) {
+	var logged strings.Builder
+	s := newSetupServer(t, Options{ErrorLog: log.New(&logged, "", log.LstdFlags)})
+	s.Errorf("POST %s: %v", "/compose", errors.New("the attachment is gone"))
+	if got := logged.String(); !regexp.MustCompile(`^\d\d\d\d/\d\d/\d\d \d\d:\d\d:\d\d POST /compose: the attachment is gone\n$`).MatchString(got) {
+		t.Errorf("the line reads %q, want a plain line carrying its time", got)
+	}
 }

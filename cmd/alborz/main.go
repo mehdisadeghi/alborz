@@ -49,7 +49,7 @@ func serveProfiles(addr string) error {
 }
 
 func main() {
-	err := run(context.Background(), os.Args[1:], os.LookupEnv, os.Stdout)
+	err := run(context.Background(), os.Args[1:], os.LookupEnv, os.Stdout, os.Stderr)
 	var usage usageError
 	switch {
 	case err == nil, errors.Is(err, flag.ErrHelp):
@@ -67,14 +67,16 @@ type usageError struct{ error }
 
 var addonFlags []func(*flag.FlagSet, *app.Options) func()
 
-// run serves alborz until ctx ends or a signal stops it; lookup supplies the environment.
-func run(ctx context.Context, args []string, lookup func(string) (string, bool), stdout io.Writer) error {
+// run serves alborz until ctx ends or a signal stops it; lookup supplies the environment, and the
+// writers take what it announces and what it logs.
+func run(ctx context.Context, args []string, lookup func(string) (string, bool), stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("alborz", flag.ContinueOnError)
 	fs.SetOutput(stdout)
 	var (
 		addr        string
 		profileAddr string
 		proxies     string
+		errorPrefix string
 		options     app.Options
 	)
 	options.Addons = make(map[string]any)
@@ -97,6 +99,8 @@ func run(ctx context.Context, args []string, lookup func(string) (string, bool),
 		"directory keeping alborz.db: remembered logins and settings, sealed under the login key, and the calendars and address books kept here")
 	fs.StringVar(&options.ProjectURL, "project-url", "",
 		"where the footer's project name links; unset prints the name alone")
+	fs.StringVar(&errorPrefix, "error-prefix", "",
+		"prefix leading the lines alborz failed at, such as <3> , the syslog level for an error, which a journal reads as one (or $LBRZ_ERROR_PREFIX); unset writes plain lines")
 	var addonValues []func()
 	for _, register := range addonFlags {
 		addonValues = append(addonValues, register(fs, &options))
@@ -171,7 +175,10 @@ servers, every other address goes to the provider, e.g.:
 		}
 	}
 
-	logger := log.New(os.Stderr, "", log.LstdFlags)
+	logger := log.New(stderr, "", log.LstdFlags)
+	// The prefix must lead the line for a supervisor reading a log level to see it, so it comes first
+	// and the time follows.
+	options.ErrorLog = log.New(stderr, errorPrefix, log.LstdFlags)
 	s, handler, err := app.New(logger, options)
 	if err != nil {
 		return err

@@ -36,6 +36,11 @@
 - The compose page has Discard: it leaves and deletes the draft, the one being
   edited and the autosave's copy, so a half-written message can be thrown away
   from the page that wrote it.
+- `-error-prefix` leads the lines alborz failed at with a log level, such as
+  `<3>`, the syslog level for an error; the packaged unit sets it, so
+  `journalctl -u alborz -p err` lists the failures alone. A 4xx stays a plain
+  line, being the request's fault, and alborz writes plain lines throughout
+  when no prefix is set.
 
 ### Changed
 

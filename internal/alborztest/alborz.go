@@ -6,6 +6,7 @@
 package alborztest
 
 import (
+	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -50,6 +51,8 @@ type config struct {
 	selfDAV      bool
 	segments     []web.Segment
 	unconfigured bool
+	logWriter    io.Writer
+	errorPrefix  string
 }
 
 type Option func(*config)
@@ -85,6 +88,13 @@ func WithDAV(d *DAVServer) Option {
 
 // WithDAVHere names alborz itself as Domain's DAV server.
 func WithDAVHere() Option { return func(c *config) { c.selfDAV = true } }
+
+// WithLog writes alborz's log to w, so a test can tell what the supervisor was told.
+func WithLog(w io.Writer) Option { return func(c *config) { c.logWriter = w } }
+
+// WithErrorPrefix leads the lines alborz failed at with prefix, which must lead the line for a
+// supervisor reading a log level to see it; <3> is the syslog level for an error.
+func WithErrorPrefix(prefix string) Option { return func(c *config) { c.errorPrefix = prefix } }
 
 // Upstream serves domain from the server at u.
 func Upstream(domain, u string) Option {
@@ -163,7 +173,14 @@ func Alborz(t *testing.T, opts ...Option) *App {
 	if err := c.options.ParseUpstreams(upstreams); err != nil {
 		t.Fatal(err)
 	}
-	s, h, err := app.New(log.New(os.Stderr, "", log.LstdFlags), c.options)
+	logger := log.New(os.Stderr, "", log.LstdFlags)
+	errlog := log.New(os.Stderr, c.errorPrefix, log.LstdFlags)
+	if c.logWriter != nil {
+		logger = log.New(c.logWriter, "", log.LstdFlags)
+		errlog = log.New(c.logWriter, c.errorPrefix, log.LstdFlags)
+	}
+	c.options.ErrorLog = errlog
+	s, h, err := app.New(logger, c.options)
 	if err != nil {
 		t.Fatalf("start alborz: %v", err)
 	}

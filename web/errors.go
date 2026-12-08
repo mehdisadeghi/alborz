@@ -73,7 +73,13 @@ func (s *Server) fail(ctx *Context, err error) {
 		}
 	}
 
-	s.Logger().Printf("%s %s: %v", ctx.Request().Method, ctx.Request().URL.Path, err)
+	// A 500 is alborz failing, so it is told through the error logger; a 4xx is the request's, and a
+	// 502 a server not answering, neither of which is this program's fault.
+	if code == http.StatusInternalServerError {
+		s.Errorf("%s %s: %v", ctx.Request().Method, ctx.Request().URL.Path, err)
+	} else {
+		s.Logger().Printf("%s %s: %v", ctx.Request().Method, ctx.Request().URL.Path, err)
+	}
 	// An upstream that did not answer is not this program failing, so it gets its own page rather than a 500.
 	if upstream, ok := errors.AsType[alborz.UpstreamError](err); ok {
 		// A piece's failure is shown in the notice, which takes a plain answer whole and a page not at all.

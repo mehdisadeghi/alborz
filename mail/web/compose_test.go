@@ -415,6 +415,25 @@ func TestAPostedAgainFormNamesItsGoneUpload(t *testing.T) {
 	}
 }
 
+// A failure of alborz's own leads its line with the prefix a supervisor reads as a log level; a
+// request's fault stays a plain line.
+func TestAFailureLeadsItsLineAsAnError(t *testing.T) {
+	var logged strings.Builder
+	c := Alborz(t, WithLog(&logged), WithErrorPrefix("<3> ")).SignIn(t, User)
+	resp := c.Post(t, "mail.compose", url.Values{"to": {"friend@example.org"}, "subject": {"x"}, "text": {"y"}})
+	if resp.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("a form posted without its multipart type answered %s, want 500", resp.Status)
+	}
+	if !regexp.MustCompile(`(?m)^<3> .+POST /compose:`).MatchString(logged.String()) {
+		t.Errorf("the failure did not lead its line as an error: %s", logged.String())
+	}
+	if resp := c.Post(t, "mail.merged", url.Values{"shown": {"Nowhere"}}, url.Values{"account": {User}}); resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("a shown row that is no folder answered %s, want 400", resp.Status)
+	}
+	if regexp.MustCompile(`(?m)^<3> .+POST /mail/merged`).MatchString(logged.String()) {
+		t.Error("a request's fault was told as an error")
+	}
+}
 
 func TestSendWithoutMessageIDStillSends(t *testing.T) {
 	smtp := SMTP(t)

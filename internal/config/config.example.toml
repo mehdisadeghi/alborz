@@ -13,6 +13,7 @@
 # debug = false                     # LBRZ_DEBUG: verbose logs and local templates/assets.
 # pprof = ""                        # LBRZ_PPROF: optional loopback profiling address.
 # project-url = ""                  # LBRZ_PROJECT_URL: footer link.
+# error-prefix = ""                 # LBRZ_ERROR_PREFIX: prefix leading the lines alborz failed at, e.g. "<3> ", the syslog level a journal reads as an error.
 
 # Optional add-ons (only available when included in the build).
 # motd = ""                        # LBRZ_MOTD: directory of message-of-the-day collections.

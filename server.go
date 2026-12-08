@@ -58,6 +58,7 @@ func CredentialCookieLife() time.Duration { return credentialCookieLife }
 // Server holds all the alborz server state.
 type Server struct {
 	log     *log.Logger
+	errlog  *log.Logger
 	logins  *loginManager
 	Options *Options
 
@@ -155,6 +156,10 @@ type domainUpstreams struct {
 func New(log *log.Logger, options Options) (*Server, error) {
 	s := &Server{log: log, Options: &options,
 		Changes: newChanges(), Outgoing: NewOutgoing(), Schedule: newSchedule(), signInRefused: newRefusals(signInTries, signInWindow)}
+	s.errlog = options.ErrorLog
+	if s.errlog == nil {
+		s.errlog = log
+	}
 	if options.Guarded != nil {
 		s.Outgoing.Guarded = options.Guarded
 	}
@@ -274,6 +279,13 @@ func (s *Server) Logins() []*Login { return s.logins.live() }
 
 // Logger returns this server's logger.
 func (s *Server) Logger() *log.Logger { return s.log }
+
+// Errorf tells what alborz failed at through the error logger, which leads its lines with the prefix
+// a supervisor reads as a log level, such as the syslog level "<3> ". Without a prefix, the server's
+// logger writes the same plain lines.
+func (s *Server) Errorf(format string, args ...any) {
+	s.errlog.Printf(format, args...)
+}
 
 // Domains lists the served mail domains in stable order.
 func (s *Server) Domains() []string {
@@ -494,6 +506,9 @@ func (s *Server) ForgetAccount(username string) {
 type Options struct {
 	Domains  map[string]DomainConfig
 	Provider DomainConfig
+	// ErrorLog writes what alborz failed at, leading the line with a prefix a supervisor reads as a log
+	// level, such as "<3> ", the syslog level for an error. Without it, the server's logger is used.
+	ErrorLog *log.Logger
 	// SaveSetup persists verified first-run configuration before it becomes active.
 	SaveSetup func(SetupConfig, SetupSite) error
 	// Debug logs more, and reads templates and assets from ./templates.

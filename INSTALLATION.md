@@ -27,6 +27,7 @@ TOML file. Example unit for
     Environment=XDG_CACHE_HOME=/var/cache
     Environment=LBRZ_CONFIG=/var/lib/alborz/config.toml
     EnvironmentFile=-/etc/default/alborz
+    Environment="LBRZ_ERROR_PREFIX=<3> "
     ExecStart=/usr/local/bin/alborz
     Restart=on-failure
     NoNewPrivileges=yes
@@ -45,7 +46,10 @@ Keep the host kernel patched (CVE-2026-98432). Alborz disables MPTCP on its
 listeners, which blocks the published exploit but not the kernel bug; a
 container shares the host's kernel.
 
-After starting the service, read its output with `journalctl -u alborz`.
+After starting the service, read its output with `journalctl -u alborz`. The
+unit sets `LBRZ_ERROR_PREFIX` to `<3>`, the syslog level for an error, which
+leads the lines alborz failed at, so `journalctl -u alborz -p err` lists the
+failures alone; alborz writes plain lines when no prefix is set.
 An unconfigured instance prints a local setup address and a one-time setup
 code. Open `/setup`, enter the code and an email address, and review the
 discovered IMAP and SMTP servers (or enter them manually, along with optional

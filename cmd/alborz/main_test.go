@@ -5,13 +5,19 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"io"
 	"net"
+	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"git.mehdix.org/alborz"
 	"git.mehdix.org/alborz/internal/alborztest"
@@ -31,7 +37,7 @@ func startAndStop(t *testing.T, addr, key string, upstreams ...string) (string, 
 			return key, key != ""
 		}
 		return "", false
-	}, &output)
+	}, &output, io.Discard)
 	return output.String(), err
 }
 
@@ -80,7 +86,7 @@ func TestSetupGeneratesAndReusesLoginKey(t *testing.T) {
 	args := []string{"-config", config, "-data-dir", dir, "-addr", "127.0.0.1:0", "-cache=false"}
 	lookup := func(string) (string, bool) { return "", false }
 	var output bytes.Buffer
-	if err := run(ctx, args, lookup, &output); err != nil {
+	if err := run(ctx, args, lookup, &output, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	before, err := os.ReadFile(config)
@@ -109,7 +115,7 @@ func TestSetupGeneratesAndReusesLoginKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	output.Reset()
-	if err := run(ctx, args, lookup, &output); err != nil {
+	if err := run(ctx, args, lookup, &output, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(output.String(), "Owner setup code:") {
@@ -156,5 +162,84 @@ func TestServerLimitsOnlyHeadersAndIdleConnections(t *testing.T) {
 	}
 	if s.ReadTimeout != 0 || s.WriteTimeout != 0 {
 		t.Errorf("read limit %v, write limit %v; want none", s.ReadTimeout, s.WriteTimeout)
+	}
+}
+
+// syncWriter is a buffer a serving goroutine writes while the test reads.
+type syncWriter struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (w *syncWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.b.Write(p)
+}
+
+func (w *syncWriter) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.b.String()
+}
+
+// The flag wires the prefix to the logger, so a failure of alborz's own leads its line as a supervisor
+// reading a log level sees it.
+func TestErrorPrefixLeadsTheFailureLines(t *testing.T) {
+	imap := alborztest.IMAP(t)
+	config, dataDir := filepath.Join(t.TempDir(), "config.toml"), t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	var out, logged syncWriter
+	serve := make(chan error, 1)
+	go func() {
+		serve <- run(ctx, []string{"-config", config, "-addr", "127.0.0.1:0", "-cache=false",
+			"-data-dir", dataDir, "-login-key", testLoginKey, "-error-prefix", "<3> ",
+			alborztest.Domain + "=" + imap.Upstream()},
+			func(string) (string, bool) { return "", false }, &out, &logged)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		if err := <-serve; err != nil {
+			t.Error(err)
+		}
+	})
+	base, deadline := "", time.Now().Add(10*time.Second)
+	for base == "" {
+		for line := range strings.SplitSeq(out.String(), "\n") {
+			if rest, found := strings.CutPrefix(line, "Listening on "); found {
+				base = rest
+			}
+		}
+		if base == "" && time.Now().After(deadline) {
+			t.Fatalf("alborz did not say its listening address: %s", out.String())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &http.Client{Jar: jar, Timeout: 20 * time.Second}
+	resp, err := c.PostForm(base+"/login", url.Values{"username": {alborztest.User}, "password": {alborztest.Password}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	req, err := http.NewRequest("POST", base+"/compose", strings.NewReader(url.Values{"to": {"friend@example.org"}}.Encode()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err = c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	c.CloseIdleConnections()
+	if resp.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("a form posted without its multipart type answered %s, want 500", resp.Status)
+	}
+	if !regexp.MustCompile(`(?m)^<3> .+POST /compose:`).MatchString(logged.String()) {
+		t.Errorf("the failure did not lead its line as an error: %s", logged.String())
 	}
 }

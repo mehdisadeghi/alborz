@@ -10,6 +10,7 @@ StateDirectoryMode=0700
 CacheDirectory=alborz
 WorkingDirectory=/var/lib/alborz
 Environment=XDG_CACHE_HOME=/var/cache
+Environment="LBRZ_ERROR_PREFIX=<3> "
 EnvironmentFile=-/etc/alborz.env
 ExecStart=/usr/bin/alborz -config /var/lib/alborz/config.toml -data-dir /var/lib/alborz -addr 127.0.0.1:1323
 Restart=on-failure

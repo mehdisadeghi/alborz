@@ -98,6 +98,11 @@ directory)
 **-project-url**: where the footer's project name links (default: unset, the
 name is printed as text)
 
+**-error-prefix**: prefix leading the lines alborz failed at. It must lead the
+line for a supervisor reading a log level to see it; `<3> ` is the syslog level
+for an error, which a journal raises to priority 3. Can also be given as
+`LBRZ_ERROR_PREFIX` (default: unset, plain lines)
+
 **-motd**: directory of message-of-the-day collections, one `.toml` file per
 language in the format of `addons/motd/example.toml`, offered as a status bar
 segment; a directory alborz cannot read stops it starting (default: unset, no

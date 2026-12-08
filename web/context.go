@@ -64,6 +64,9 @@ func (ctx *Context) Response() *Response { return ctx.response }
 // Logger is the server's logger.
 func (ctx *Context) Logger() *log.Logger { return ctx.Server.Logger() }
 
+// Errorf tells what failed here through the server's error logger.
+func (ctx *Context) Errorf(format string, args ...any) { ctx.Server.Errorf(format, args...) }
+
 // Param is the path value the route names, unescaped.
 func (ctx *Context) Param(name string) string { return ctx.request.PathValue(name) }
 

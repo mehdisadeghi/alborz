@@ -2,6 +2,7 @@ package alborz_test
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -88,12 +89,7 @@ func text(n *html.Node) string {
 }
 
 func hasClass(m map[string]string, want string) bool {
-	for _, c := range strings.Fields(m["class"]) {
-		if c == want {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(strings.Fields(m["class"]), want)
 }
 
 // rowActions is each control in the page's toolbar that names one of its bulk forms, as a reader

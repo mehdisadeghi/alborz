@@ -122,7 +122,7 @@ type trashPayload struct {
 // trashRecord is the entry's plaintext: the sealed payload, and what caps and the sweep read without a key.
 type trashRecord struct {
 	// To is the payload sealed to the owner's key pair, where the account has one.
-	To keyring.Wrap `json:",omitempty"`
+	To keyring.Wrap
 	// Key is the payload under the instance's key, as an account without a pair keeps its collections.
 	Key   []byte `json:",omitempty"`
 	Guest bool   `json:",omitempty"`
@@ -139,7 +139,7 @@ func (s *Store) Trash(owner string) ([]TrashEntry, error) {
 				return nil
 			}
 			p, err := s.openTrash(tx, owner, rec)
-			if errors.Is(err, keyring.ErrLocked) || errors.Is(err, sealErr) {
+			if errors.Is(err, keyring.ErrLocked) || errors.Is(err, errSeal) {
 				return nil
 			}
 			if err != nil {
@@ -229,8 +229,8 @@ func calendarTitle(cal *ical.Calendar) string {
 
 // firstLine is the first line of a text, which a journal's description keeps as one long line.
 func firstLine(text string) string {
-	if i := strings.IndexByte(text, '\n'); i >= 0 {
-		return strings.TrimRight(text[:i], " \t\r")
+	if line, _, found := strings.Cut(text, "\n"); found {
+		return strings.TrimRight(line, " \t\r")
 	}
 	return text
 }
@@ -630,7 +630,7 @@ func (s *Store) openTrash(tx kv.Tx, owner string, rec trashRecord) (trashPayload
 	case rec.Key != nil:
 		opened, err := keyed(tx).key.Open(rec.Key)
 		if err != nil {
-			return p, sealErr
+			return p, errSeal
 		}
 		plain = opened
 	default:
@@ -661,8 +661,8 @@ func trashID() string {
 	return hex.EncodeToString(b[:])
 }
 
-// sealErr is a payload the instance's key does not open: a leftover of a reset, not an error to report.
-var sealErr = errors.New("store: the trash entry does not open")
+// errSeal is a payload the instance's key does not open: a leftover of a reset, not an error to report.
+var errSeal = errors.New("store: the trash entry does not open")
 
 func slicesSortNewest(entries []TrashEntry) {
 	sort.Slice(entries, func(i, j int) bool { return entries[i].DeletedAt.After(entries[j].DeletedAt) })

@@ -992,8 +992,7 @@ func kindsLeftOut(ctx *web.Context, err error) (string, bool) {
 	counts := map[string]int{}
 	var rest []string
 	for _, one := range joined.Unwrap() {
-		var unsupported *calendar.UnsupportedKindError
-		if errors.As(one, &unsupported) {
+		if unsupported, ok := errors.AsType[*calendar.UnsupportedKindError](one); ok {
 			counts[unsupported.Kind]++
 			continue
 		}

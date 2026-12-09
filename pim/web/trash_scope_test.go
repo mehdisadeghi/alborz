@@ -26,10 +26,9 @@ func TestALocalContactWaitsInTheTrash(t *testing.T) {
 		t.Fatalf("creating answered %s", resp.Status)
 	}
 	list := c.Page(t, "contacts.list")
-	ni := strings.Index(list, `class="notice-name" href="`)
-	rest := list[ni+len(`class="notice-name" href="`):]
-	href := strings.ReplaceAll(rest[:strings.Index(rest, `"`)], "&amp;", "&")
-	contact := c.Follow(t, href)
+	_, rest, _ := strings.Cut(list, `class="notice-name" href="`)
+	href, _, _ := strings.Cut(rest, `"`)
+	contact := c.Follow(t, strings.ReplaceAll(href, "&amp;", "&"))
 	fi := strings.Index(contact, `action="/contacts/`)
 	rest = contact[fi+len(`action="`):]
 	action := strings.ReplaceAll(rest[:strings.Index(rest, `"`)], "&amp;", "&")

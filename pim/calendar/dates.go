@@ -55,10 +55,8 @@ func DateOccurrences(in dav.Collection, dated []contacts.Dated, title func(name 
 				event.Props.SetDate(ical.PropDateTimeStart, first)
 				event.Props.SetDate(ical.PropDateTimeEnd, last)
 				out = append(out, Occurrence{
-					Object: Object{
-						CalendarObject: &caldav.CalendarObject{Path: in.Path + strings.TrimPrefix(contact.Path, "/"), Data: NewCalendar(event.Component)},
-						Account:        in.Account, Calendar: in.Name, ReadOnly: true, Contact: contact.Path,
-					},
+					CalendarObject: &caldav.CalendarObject{Path: in.Path + strings.TrimPrefix(contact.Path, "/"), Data: NewCalendar(event.Component)},
+					Account:        in.Account, Calendar: in.Name, ReadOnly: true, Contact: contact.Path,
 					Event: event, Start: first, End: last,
 				})
 			}

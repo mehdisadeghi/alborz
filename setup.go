@@ -259,6 +259,7 @@ func (s *Server) FinishSetup(code string, site SetupSite) error {
 	if one {
 		var p SetupProvider
 		for _, p = range s.setupProviders {
+			break
 		}
 		if err := s.Options.SaveSetup(SetupConfig{Provider: p.Services()}, site); err != nil {
 			return &SetupError{"storage", err}

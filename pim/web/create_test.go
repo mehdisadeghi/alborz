@@ -54,7 +54,7 @@ func landsOn(t *testing.T, resp *Response, list, account, coll string) string {
 func marked(t *testing.T, page, coll string) bool {
 	t.Helper()
 	rail := Between(page, `<aside id="page-rail">`, `</aside>`)
-	for _, row := range strings.Split(rail, `class="filter-row active"`) {
+	for row := range strings.SplitSeq(rail, `class="filter-row active"`) {
 		if strings.Contains(row, coll+"&quot;") || strings.Contains(row, coll+`"`) {
 			return true
 		}
@@ -112,7 +112,7 @@ func TestANewCollectionShowsWhereTheReaderLands(t *testing.T) {
 			}
 
 			// In one account's list the picker starts on that account's default place, and what is made lands there.
-			list, form = open(url.Values{"account": {User2}})
+			_, form = open(url.Values{"account": {User2}})
 			page = c.Follow(t, form)
 			if chosen := SelectedValue(page, "place"); chosen != User2+"|domain" {
 				t.Fatalf("in the second account's list the picker starts on %q", chosen)

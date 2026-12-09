@@ -89,8 +89,7 @@ main.calendar .date h3:has(.day-annotations) .day-secondary {
 
 .weather-hour-scroll {
   max-inline-size: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: auto hidden;
   overscroll-behavior-x: contain;
   scrollbar-gutter: stable;
   padding-block: var(--space-2);
@@ -137,8 +136,7 @@ main.calendar .date h3:has(.day-annotations) .day-secondary {
 .weather-hour {
   display: grid;
   grid-template-rows: 1rem 1.5rem 1.25rem 1rem;
-  align-items: center;
-  justify-items: center;
+  place-items: center;
   gap: var(--space-1);
   min-block-size: 5.5rem;
   text-align: center;

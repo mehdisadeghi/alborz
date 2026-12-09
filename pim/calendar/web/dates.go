@@ -50,7 +50,7 @@ func contactDates(ctx *web.Context, sites []pim.Site[*caldav.Client], dated map[
 	// the mark says what the day is, so the occasion needs no words of its own.
 	// The year stands beside the name as a year is written: its language's digits, no separators.
 	num := web.GlobalRenderData{Lang: ctx.PageLanguage()}.FormatYear
-	title := func(name string, date contacts.Date, years int) string {
+	title := func(name string, date contacts.Date, _ int) string {
 		year := ""
 		if date.Year > 0 {
 			year = " (" + num(date.Year) + ")"

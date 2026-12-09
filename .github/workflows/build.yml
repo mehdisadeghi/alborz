@@ -31,6 +31,12 @@ jobs:
           cache: true
       - name: Check dependency vulnerabilities
         run: make vuln
+      # gofmt, vet, gopls, golangci-lint and revive; then eslint and stylelint. The Makefile's lint
+      # gate, which until now only a developer's machine ran.
+      - name: Lint Go
+        run: make lint-go
+      - name: Lint browser scripts and styles
+        run: make lint-web
       - name: Vet and test
         run: |
           go vet ./...
@@ -182,6 +188,9 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           merge-multiple: true
+          # The image job's docker build record is a gzip, not a zip;
+          # downloading all artifacts would fail on it.
+          pattern: "!*.dockerbuild"
       - uses: softprops/action-gh-release@v3
         with:
           files: |

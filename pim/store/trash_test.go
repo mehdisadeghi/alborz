@@ -153,9 +153,8 @@ func TestAFedCollectionKeepsNoTrash(t *testing.T) {
 	if _, err := s.Create(c); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.PutObject(Ref{Owner: owner, ID: "feed"}, "e1.ics", "e1", []byte(event), nil, owner); err == nil {
-		// A feed's objects are written by the fetcher, which shares the owner's name; the write may be refused.
-	}
+	// A feed's objects are written by the fetcher, which shares the owner's name; the write may be refused.
+	_, _ = s.PutObject(Ref{Owner: owner, ID: "feed"}, "e1.ics", "e1", []byte(event), nil, owner)
 	entries, err := s.Trash(owner)
 	if err != nil {
 		t.Fatal(err)

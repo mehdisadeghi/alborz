@@ -34,6 +34,8 @@ fmt:
 # golangci-lint (staticcheck included) and revive (go test checks ADR 66's import rule);
 # eslint and stylelint for the browser side. Go tools are pinned in
 # tools/tools.mod, gopls and the others here; all are fetched on first use.
+# Only gopls's own output is a finding: on a machine that has not run it yet,
+# `go run` says it is downloading modules on stderr, and that is not one.
 TOOL ?= $(GO) tool -modfile=tools/tools.mod
 GOPLS ?= $(GO) run golang.org/x/tools/gopls@v0.24.0
 GOLANGCI ?= $(TOOL) golangci-lint
@@ -48,7 +50,7 @@ lint-web:
 lint-go:
 	@out=$$(gofmt -l $(GO_FILES)) && test -z "$$out" || { echo "$$out"; exit 1; }
 	$(GO) vet ./...
-	@out=$$($(GOPLS) check -severity=hint $(GO_FILES) 2>&1) && test -z "$$out" || { echo "$$out"; exit 1; }
+	@out=$$($(GOPLS) check -severity=hint $(GO_FILES)) && test -z "$$out" || { echo "$${out:-gopls failed}"; exit 1; }
 	$(GOLANGCI) run ./...
 	$(REVIVE) -config revive.toml -set_exit_status -exclude ./local/... ./...
 

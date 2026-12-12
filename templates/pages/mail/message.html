@@ -172,7 +172,8 @@
           <tbody>
           <tr>
             <th colspan="2">
-              <div class="subject-row">
+              {{/* The row follows the subject's direction, so the star trails it in its own reading order. */}}
+              <div class="subject-row" dir="{{.Message.Envelope.Subject | subjectdir}}">
               <h1 dir="{{.Message.Envelope.Subject | subjectdir}}"{{with $.GlobalData.MessageLang .Message.Envelope.Subject}} lang="{{.}}"{{end}}>
                {{if .Message.Envelope.Subject}}
                   {{/* The subject is the way to the folder narrowed to it: the repetitive mail, codes

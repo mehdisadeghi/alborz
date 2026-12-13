@@ -1,6 +1,6 @@
 module git.mehdix.org/alborz
 
-go 1.27.4
+go 1.27.5
 
 // Listeners on Linux use plain TCP: Go 1.24+ defaults them to MPTCP, the
 // path to remote code execution in CVE-2026-98432 (golang/go#82717).
@@ -31,11 +31,11 @@ require (
 	gitlab.com/golang-commonmark/linkify v0.0.0-20200225224916-64bca66f6ad3
 	go.etcd.io/bbolt v1.5.0
 	go.guido-berhoerster.org/managesieve v0.8.1
-	golang.org/x/crypto v0.58.1-0.20261009181718-2f1f834330b2
+	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.45.0
-	golang.org/x/net v0.62.0
-	golang.org/x/sys v0.49.0
-	golang.org/x/text v0.43.0
+	golang.org/x/net v0.64.0
+	golang.org/x/sys v0.50.0
+	golang.org/x/text v0.44.0
 	jaytaylor.com/html2text v0.0.0-20230321000545-74c2419ad056
 )
 

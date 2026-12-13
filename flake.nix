@@ -9,7 +9,8 @@
       packages = each (system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
-          # go.mod asks for Go 1.27.3; nixpkgs' default Go may lag behind.
+          # go.mod asks for a newer Go than nixpkgs' go_1_27 (1.27.4 at the
+          # locked nixpkgs); this build fails until nixpkgs catches up.
           alborz = pkgs.buildGo127Module {
             pname = "alborz";
             version = self.shortRev or "dirty";

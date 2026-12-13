@@ -392,7 +392,7 @@ func (ctx *Context) InScope() []*alborz.Login {
 func Scoped(h HandlerFunc) HandlerFunc {
 	return func(ctx *Context) error {
 		if ctx.Unified && ctx.Request().Method == http.MethodGet {
-			return ctx.FoundRedirect(ctx.Request().URL.Path + AccountQuery(ctx.Login.Username()))
+			return ctx.FoundRedirect(AccountURL(ctx.Request().URL.RequestURI(), ctx.Login.Username()))
 		}
 		return h(ctx)
 	}

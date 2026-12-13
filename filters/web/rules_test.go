@@ -129,6 +129,18 @@ func TestAStaleAutoReplyEditKeepsAnotherBrowsersSave(t *testing.T) {
 	}
 }
 
+// The account scoping redirect keeps the request's query: next and the prefill survive the hop.
+func TestScopingAFormRedirectKeepsItsQuery(t *testing.T) {
+	a := Alborz(t, WithSieve(Sieve(t)))
+	c := a.SignIn(t, User)
+	c.SignIn(t, User2)
+	resp := c.Get(t, "filters.rules.create", url.Values{"next": {a.Path("mail.mailbox", "INBOX")}, "subject": {"Audit"}})
+	at := resp.Header.Get("Location")
+	if resp.StatusCode != http.StatusFound || !strings.Contains(at, "next=") || !strings.Contains(at, "subject=Audit") || !strings.Contains(at, "account=") {
+		t.Errorf("scoping answered %s to %q, want the query kept with an account", resp.Status, at)
+	}
+}
+
 // A script made from the merged list is saved to the account picked, and lands on the merged list it came from.
 func TestAScriptMadeFromTheMergedListLandsThere(t *testing.T) {
 	sieve := Sieve(t)

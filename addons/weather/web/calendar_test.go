@@ -75,7 +75,7 @@ func TestCalendarWeatherUsesLocalDaysAndOneForecast(t *testing.T) {
 			now := time.Now().In(loc)
 			from, to := now.AddDate(0, 0, -1), now.AddDate(0, 0, 7)
 			shown := c.Page(t, "weather.calendar", url.Values{"from": {from.Format(time.DateOnly)}, "to": {to.Format(time.DateOnly)}})
-			if !strings.Contains(shown, "21") {
+			if !strings.Contains(shown, T(t, "weather.celsius", 21)) {
 				t.Errorf("missing the forecast temperature in %s", shown)
 			}
 			for i := -1; i <= 7; i++ {

@@ -20,6 +20,13 @@ import (
 var localizers = map[string]*i18n.Localizer{}
 var bundle = i18n.NewBundle(language.English)
 
+// keys are the "language, message ID" pairs already registered, so a second bundle repeating one is
+// caught at startup; plural forms of one key share their ID and pass together.
+var keys = map[string]bool{}
+
+// ResetKeysForTest clears the registration ledger between test runs.
+func ResetKeysForTest() { keys = map[string]bool{} }
+
 func init() {
 	bundle.RegisterUnmarshalFunc("toml", toml.Unmarshal)
 	if err := RegisterFS(locales.FS); err != nil {
@@ -32,8 +39,17 @@ func init() {
 func RegisterFS(fsys fs.FS) error {
 	for _, code := range Languages {
 		name := code + ".toml"
-		if _, err := bundle.LoadMessageFileFS(fsys, name); err != nil {
+		msgs, err := bundle.LoadMessageFileFS(fsys, name)
+		if err != nil {
 			return fmt.Errorf("load %s: %w", name, err)
+		}
+		seen := map[string]bool{}
+		for _, m := range msgs.Messages {
+			k := code + "\x00" + m.ID
+			if keys[k] && !seen[k] {
+				return fmt.Errorf("key %q in %s is already registered by another bundle", m.ID, name)
+			}
+			seen[k], keys[k] = true, true
 		}
 		localizers[code] = i18n.NewLocalizer(bundle, code, "en")
 	}

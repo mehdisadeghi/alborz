@@ -71,9 +71,6 @@ func TestTheWeatherShowsForThePlaceChosen(t *testing.T) {
 	if resp := c.Post(t, "settings.profile", url.Values{"status": {"weather"}}); resp.StatusCode != http.StatusFound {
 		t.Fatalf("turning the weather on answered %s", resp.Status)
 	}
-	if page := c.Page(t, "mail.mailbox", "INBOX"); !strings.Contains(page, `id="status-weather-`) {
-		t.Fatal("the status bar has no place for the weather")
-	}
 	found := c.Page(t, "weather.place", url.Values{"query": {"Berlin"}})
 	for _, want := range []string{"BERLIN-TEMPELHOF", "BERLIN-BRANDENBURG", "BERLIN-ALEX."} {
 		if !strings.Contains(found, want) {

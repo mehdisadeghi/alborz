@@ -54,6 +54,9 @@ func condition(ww, cover float64) (Condition, bool) {
 	if math.IsNaN(cover) {
 		return Condition{}, false
 	}
+	if math.IsInf(cover, 1) {
+		return cloudCover[len(cloudCover)-1].Condition, true
+	}
 	for _, c := range cloudCover {
 		if cover < c.below {
 			return c.Condition, true

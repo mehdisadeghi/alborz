@@ -95,9 +95,15 @@ func (cs Collections) On(lang string, t time.Time) Day {
 	}
 	if !ok {
 		for _, any := range cs {
+			if len(any.Texts) == 0 {
+				continue
+			}
 			c = any
 			break
 		}
+	}
+	if len(c.Texts) == 0 {
+		return Day{}
 	}
 	y, m, d := t.Date()
 	day := time.Date(y, m, d, 0, 0, 0, 0, time.UTC).Unix() / int64(24*time.Hour/time.Second)

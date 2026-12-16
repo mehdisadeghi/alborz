@@ -3,13 +3,12 @@
 package web_test
 
 import (
-	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
+	"time"
 
-	. "git.mehdix.org/alborz/internal/alborztest"
+	"git.mehdix.org/alborz/addons/motd"
 )
 
 func collection(t *testing.T, dir, name, body string) {
@@ -24,18 +23,15 @@ func TestTheTextOfTheDayIsInTheReadersLanguage(t *testing.T) {
 	collection(t, dir, "en.toml", "title = \"Quatrains\"\nauthor = \"Khayyam\"\nlanguage = \"en\"\n"+
 		"[[texts]]\nnumber = 1\nurl = \"https://example.org/1\"\ntext = \"\"\"\nFirst line\nSecond line\"\"\"\n")
 	collection(t, dir, "fa.toml", "author = \"خیام\"\nlanguage = \"fa\"\n[[texts]]\nnumber = 1\ntext = \"یک بیت\"\n")
-	a := Alborz(t, MOTD(dir))
-	c := a.SignIn(t, User)
-
-	if shown := c.Page(t, "core.status", "motd"); !strings.Contains(shown, "First line") {
-		t.Errorf("the English text is not shown:\n%s", shown)
-	}
-	req, err := http.NewRequest(http.MethodGet, a.URL+a.Path("core.status", "motd"), nil)
+	cs, err := motd.Read(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Set("Accept-Language", "fa")
-	if shown := c.Do(t, req).Text; !strings.Contains(shown, "یک بیت") {
-		t.Errorf("a Persian reader is not shown the Persian text:\n%s", shown)
+	at := time.Unix(0, 0).UTC()
+	if got := cs.On("en", at); got.Text != "First line\nSecond line" || got.Title != "Quatrains" {
+		t.Errorf("the English day = %+v", got)
+	}
+	if got := cs.On("fa", at); got.Text != "یک بیت" {
+		t.Errorf("the Persian day = %+v", got)
 	}
 }

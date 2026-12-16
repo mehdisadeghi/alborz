@@ -153,6 +153,9 @@ type Hour struct {
 // Hours are the steps from now on, at most count of them, the hour in progress first; a forecast all
 // in the past has none.
 func (f Forecast) Hours(now time.Time, count int) []Hour {
+	if count <= 0 {
+		return nil
+	}
 	var out []Hour
 	for i, t := range f.Steps {
 		if t.Before(now) {

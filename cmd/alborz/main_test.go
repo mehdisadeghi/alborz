@@ -160,6 +160,10 @@ func TestServerLimitsHeadersIdleAndInFlight(t *testing.T) {
 	if s.ReadHeaderTimeout <= 0 || s.IdleTimeout <= 0 {
 		t.Errorf("header limit %v, idle limit %v; want both set", s.ReadHeaderTimeout, s.IdleTimeout)
 	}
+	if s.ReadTimeout <= 0 || s.WriteTimeout <= 0 {
+		t.Errorf("read limit %s, write limit %s", s.ReadTimeout, s.WriteTimeout)
+	}
+
 }
 
 // syncWriter is a buffer a serving goroutine writes while the test reads.

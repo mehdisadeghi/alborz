@@ -13,7 +13,10 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strconv"
 	"strings"
+	"syscall"
+	"time"
 
 	"git.mehdix.org/alborz"
 	"github.com/BurntSushi/toml"
@@ -81,6 +84,8 @@ func Load(fs *flag.FlagSet, lookup func(string) (string, bool)) (*File, error) {
 	return c, nil
 }
 
+// ApplyEnvironment sets each flag from its LBRZ_* environment variable, which wins over the command
+// line's own value, as the usage states.
 func ApplyEnvironment(fs *flag.FlagSet, lookup func(string) (string, bool)) error {
 	var failure error
 	fs.VisitAll(func(f *flag.Flag) {
@@ -126,7 +131,11 @@ func (c *File) Servers(options *alborz.Options, upstreams []string, lookup func(
 		previous := options.Domains
 		options.Domains = make(map[string]alborz.DomainConfig)
 		for _, domain := range strings.FieldsFunc(domainList, func(r rune) bool { return r == ',' || r == ' ' }) {
-			options.Domains[domain] = previous[domain]
+			if config, ok := previous[domain]; ok {
+				options.Domains[domain] = config
+			} else {
+				options.Domains[domain] = alborz.DomainConfig{}
+			}
 		}
 	}
 	provider := alborz.DomainConfig{}
@@ -262,12 +271,63 @@ func (c *File) SaveSetup(cfg alborz.SetupConfig, site alborz.SetupSite) error {
 	return nil
 }
 
+// lock takes the write lock, naming its holder, and recovers one a crashed run left behind.
+func (c *File) lock() (*os.File, error) {
+	path := c.path + ".lock"
+	for attempt := range 2 {
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if err == nil {
+			if _, err := f.WriteString(strconv.Itoa(os.Getpid())); err != nil {
+				f.Close()
+				return nil, err
+			}
+			return f, nil
+		}
+		if attempt > 0 || !errors.Is(err, os.ErrExist) || !staleLock(path) {
+			return nil, err
+		}
+		os.Remove(path)
+	}
+	panic("unreachable")
+}
+
+// lockGrace is how long an empty lock file may sit before a holder that died
+// before writing its pid counts as gone.
+const lockGrace = time.Minute
+
+// staleLock reports whether a lock file names a holder that is gone; an empty
+// file is a holder that has not written its pid yet, stale only past lockGrace.
+func staleLock(path string) bool {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return errors.Is(err, os.ErrNotExist)
+	}
+	if len(strings.TrimSpace(string(raw))) == 0 {
+		info, err := os.Stat(path)
+		return err != nil || time.Since(info.ModTime()) > lockGrace
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+	if err != nil || pid <= 0 {
+		return true
+	}
+	proc, err := os.FindProcess(pid)
+	if err != nil {
+		return true
+	}
+	// EPERM and the Windows stub mean a holder exists, not that it is gone;
+	// a finished process reports its own error, not ESRCH.
+	if err := proc.Signal(syscall.Signal(0)); err != nil {
+		return !errors.Is(err, syscall.EPERM) && runtime.GOOS != "windows"
+	}
+	return false
+}
+
 // Keep existing comments and refuse to replace a file changed since it was read.
 func (c *File) write(raw []byte) error {
 	if err := os.MkdirAll(filepath.Dir(c.path), 0700); err != nil {
 		return err
 	}
-	lock, err := os.OpenFile(c.path+".lock", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	lock, err := c.lock()
 	if err != nil {
 		return fmt.Errorf("cannot lock configuration %s: %w", c.path, err)
 	}

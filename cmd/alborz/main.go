@@ -25,18 +25,19 @@ import (
 	"git.mehdix.org/alborz/internal/config"
 )
 
-// serveProfiles listens only locally: a heap profile holds passwords and mail.
-func serveProfiles(addr string) error {
+// serveProfiles listens only locally: a heap profile holds passwords and mail. The close func shuts
+// the listener at shutdown.
+func serveProfiles(addr string) (func() error, error) {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if ip, err := netip.ParseAddr(host); host != "localhost" && (err != nil || !ip.IsLoopback()) {
-		return fmt.Errorf("the profiles hold the process's memory; give a loopback address such as localhost:6060")
+		return nil, fmt.Errorf("the profiles hold the process's memory; give a loopback address such as localhost:6060")
 	}
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/debug/pprof/", pprof.Index)
@@ -45,7 +46,7 @@ func serveProfiles(addr string) error {
 	mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() { log.Printf("profiles: %v", server.Serve(ln)) }()
-	return nil
+	return server.Close, nil
 }
 
 func main() {
@@ -170,9 +171,11 @@ servers, every other address goes to the provider, e.g.:
 		options.CacheDir = filepath.Join(dir, alborz.AppName)
 	}
 	if profileAddr != "" {
-		if err := serveProfiles(profileAddr); err != nil {
+		stop, err := serveProfiles(profileAddr)
+		if err != nil {
 			return fmt.Errorf("-pprof %s: %v", profileAddr, err)
 		}
+		defer func() { _ = stop() }()
 	}
 
 	logger := log.New(stderr, "", log.LstdFlags)
@@ -242,9 +245,10 @@ servers, every other address goes to the provider, e.g.:
 	return server.Shutdown(shutdown)
 }
 
-// newServer bounds what a client may hold open while sending nothing: the request headers, and a
-// connection between requests, for longer than a proxy keeps one. A body and a response have no limit of
-// their own, since an upload, the event stream and a page waiting on IMAP all outlast any fixed one.
+// newServer bounds what a client may hold open: the request headers, a connection between requests,
+// and a body or a response in flight. The write bound covers the longest export; the event stream
+// extends its own deadline while it writes, so a live stream is never truncated.
 func newServer(handler http.Handler) *http.Server {
-	return &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 3 * time.Minute}
+	return &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 5 * time.Minute,
+		WriteTimeout: time.Hour, IdleTimeout: 3 * time.Minute}
 }

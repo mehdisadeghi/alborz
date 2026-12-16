@@ -58,6 +58,9 @@ func handleEvents(ctx *Context) error {
 				return nil
 			}
 			res.Flush()
+			// The stream keeps its own write deadline, so the server's WriteTimeout
+			// never truncates a stream that is still writing; a stalled one still dies.
+			_ = http.NewResponseController(res).SetWriteDeadline(time.Now().Add(2 * livePing))
 		case change, ok := <-changes:
 			if !ok {
 				return nil

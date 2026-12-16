@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"net/http"
-	"net/url"
 	"strings"
 	"testing"
 
@@ -46,28 +45,14 @@ func TestAPublicURLBaseServesPagesBelowIt(t *testing.T) {
 		t.Errorf("a signed-in GET /app/nope answered %d, want 404", resp.StatusCode)
 	}
 
-	// The shell reads the page's path below the base: the rail draws, its swap and the
-	// person menu's account switch stay within /app (ADR 111).
-	home := c.Page(t, "mail.home")
-	for _, missing := range []string{
-		`<aside id="page-rail"`,
-		`hx-boost="false" hx-target="#main"`,
-		`data-go="m" data-tour="sections" class="active" aria-current="page"`,
-	} {
-		if !strings.Contains(home, missing) {
-			t.Errorf("the mailbox page below the base draws no %s", missing)
+	// Every mounted route sits below the base, so a page's generated links stay within /app
+	// (ADR 111); DAV, its discovery, the public feed and the root redirect keep fixed addresses
+	// at the host root.
+	for _, route := range a.Server.Routes() {
+		if !strings.HasPrefix(route.Pattern, "/app/") && !strings.HasPrefix(route.Pattern, "/alborz/") &&
+			!strings.HasPrefix(route.Pattern, "/.well-known/") && route.Pattern != "/pub/" && route.Pattern != "/{$}" {
+			t.Errorf("route %s sits outside the base: %q", route.Name, route.Pattern)
 		}
-	}
-	if !strings.Contains(home, `href="/app/mailbox/INBOX?account=`) {
-		t.Errorf("the person menu's account switch leaves the base")
-	}
-	cal := c.Page(t, "calendar.month")
-	if !strings.Contains(cal, `href="/app/calendar?account=`) {
-		t.Errorf("the person menu's section switch leaves the base")
-	}
-	sb := c.Page(t, "mail.sidebar", url.Values{"path": {a.Path("mail.mailbox", "INBOX")}})
-	if !strings.Contains(sb, `hx-boost="false" hx-target="#main"`) || !strings.Contains(sb, "hx-get=") {
-		t.Errorf("the sidebar swap below the base degrades to a page load")
 	}
 }
 

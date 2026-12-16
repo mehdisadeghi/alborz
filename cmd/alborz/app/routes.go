@@ -32,7 +32,7 @@ func Mount(s *web.Server, options Options) error {
 	// every emitted href find it (ADR 111).
 	base := s.Base()
 	// DAV clients send their password with every request and hold no session.
-	dav := s.Group("", "dav")
+	dav := s.Group("", "dav", web.Secure)
 
 	page := s.Group(base, "", web.Compress, web.SameOrigin, web.Secure, web.Prepare)
 	public := page.Group("", "", web.Accounts, web.Noticed)
@@ -79,7 +79,7 @@ func Mount(s *web.Server, options Options) error {
 	web.Fallback(app)
 	if base != "" {
 		// The host's root names the application below the base (ADR 111).
-		s.Group("", "core").GET("root", "/{$}", func(ctx *web.Context) error {
+		s.Group("", "core", web.Secure).GET("root", "/{$}", func(ctx *web.Context) error {
 			return ctx.FoundRedirect(base + "/")
 		})
 	}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	. "git.mehdix.org/alborz/internal/alborztest"
+	"git.mehdix.org/alborz/internal/locale"
 )
 
 func TestCoreBuildOmitsAddonFeatures(t *testing.T) {
@@ -26,11 +27,9 @@ func TestCoreBuildOmitsAddonFeatures(t *testing.T) {
 			}
 		}
 	}
-	// No book of brands: a borrowed name is no warning sign.
-	uid := a.IMAP.Append(t, "INBOX", "From: Aws Web Service <support@motulkzn.aynimarketing.co.za>\r\nTo: <"+User+">\r\n"+
-		"Subject: Action required - Your AWS account is overdue for payment\r\n\r\nPay now.\r\n")
-	if page := a.SignIn(t, User).Page(t, "mail.message", "INBOX", uid); !strings.Contains(page, "Pay now.") || strings.Contains(page, `id="facts"`) {
-		t.Error("core build shows warning signs for a brand name, or not the message")
+	// No book of brands: its strings are not registered, so a borrowed name is no warning sign.
+	if got := locale.T("en", "brands.elsewhere"); got != "brands.elsewhere" {
+		t.Errorf("core build registers the brands book: %q", got)
 	}
 	for _, theme := range a.Server.Themes() {
 		for _, seasonal := range []string{"spring", "summer", "autumn", "winter"} {

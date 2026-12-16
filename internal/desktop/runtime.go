@@ -81,7 +81,8 @@ func Start(ctx context.Context, options Options) (*Instance, bool, error) {
 		}
 	}()
 	port := ln.Addr().(*net.TCPAddr).Port
-	origin := fmt.Sprintf("http://localhost:%d", port)
+	// The listener is IPv4-only, so the address the browser and the file get names it as it is bound.
+	origin := fmt.Sprintf("http://127.0.0.1:%d", port)
 	service, err := options.New(options.DataDir, origin)
 	if err != nil {
 		return nil, false, err
@@ -92,7 +93,7 @@ func Start(ctx context.Context, options Options) (*Instance, bool, error) {
 		}
 	}()
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Host != fmt.Sprintf("localhost:%d", port) || (r.Header.Get("Origin") != "" && r.Header.Get("Origin") != origin) {
+		if r.Host != fmt.Sprintf("127.0.0.1:%d", port) || (r.Header.Get("Origin") != "" && r.Header.Get("Origin") != origin) {
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}
@@ -149,7 +150,7 @@ func openExisting(ctx context.Context, path string, open func(string) error) err
 		if err == nil {
 			address := string(data)
 			u, err := url.Parse(address)
-			if err != nil || u.Scheme != "http" || u.Hostname() != "localhost" || u.Port() == "" || u.Path != "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+			if err != nil || u.Scheme != "http" || (u.Hostname() != "localhost" && u.Hostname() != "127.0.0.1") || u.Port() == "" || u.Path != "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 				return errors.New("invalid desktop instance address")
 			}
 			return open(address)

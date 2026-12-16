@@ -127,16 +127,18 @@ func handleNotificationOff(ctx *web.Context) error {
 		return err
 	}
 	// A rotated subscription can leave older endpoints for this browser. Turning it off ends all of them.
-	current := false
+	current, owned := false, false
 	for _, d := range devices {
-		if ctx.Server.Pushes.ID(d) == id && d.Session == ctx.Session().ID {
-			current = true
+		if ctx.Server.Pushes.ID(d) == id {
+			owned = true
+			current = d.Session == ctx.Session().ID
 			break
 		}
 	}
-	if current {
+	switch {
+	case current:
 		err = ctx.Server.Pushes.SignedOut(account, ctx.Session().ID)
-	} else {
+	case owned:
 		err = ctx.Server.Pushes.Remove(account, id)
 	}
 	if err != nil {

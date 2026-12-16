@@ -197,6 +197,16 @@ func Alborz(t *testing.T, opts ...Option) *App {
 	return a
 }
 
+// Store is the account's store, as its handlers reach it.
+func (a *App) Store(user string) alborz.Store {
+	for _, l := range a.Server.Logins() {
+		if l.Username() == user {
+			return l.Store()
+		}
+	}
+	return nil
+}
+
 // Close stops alborz before the test ends.
 func (a *App) Close() { a.stop() }
 

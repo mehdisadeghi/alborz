@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/mail"
 	"strings"
 
 	"git.mehdix.org/alborz"
@@ -49,6 +50,19 @@ func handleForwardingCreate(ctx *web.Context) error {
 	return renderForwarding(ctx, "filters/forwarding-create")
 }
 
+// validAddress is a bare addr-spec: no display name, no control characters.
+// Quoted local parts are refused on purpose: net/mail returns them unquoted, so the
+// equality test would pass a string the Sieve script never saw.
+func validAddress(s string) bool {
+	a, err := mail.ParseAddress(s)
+	return err == nil && a.Address == s && !hasControl(s)
+}
+
+// hasControl is true when s carries a character Sieve's line model cannot carry.
+func hasControl(s string) bool {
+	return strings.ContainsFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f })
+}
+
 func changeForwarding(ctx *web.Context, change func(f *filters.Forwarding)) error {
 	return ctx.DoSieve(func(c alborz.SieveClient) error {
 		return filters.ChangeForwarding(c, ctx.FormValue("loaded"), change)
@@ -57,7 +71,7 @@ func changeForwarding(ctx *web.Context, change func(f *filters.Forwarding)) erro
 
 func handleForwardingAdd(ctx *web.Context) error {
 	address := strings.TrimSpace(ctx.FormValue("address"))
-	if !strings.Contains(address, "@") {
+	if !validAddress(address) {
 		data, err := forwardingData(ctx)
 		if err != nil {
 			return err

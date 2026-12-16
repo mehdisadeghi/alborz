@@ -59,7 +59,7 @@ func blockRule(value string, domain bool, junk string) Rule {
 
 func (r Rule) block() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# rule: %s\n", strings.ReplaceAll(r.Name, "\n", " "))
+	fmt.Fprintf(&b, "# rule: %s\n", strings.NewReplacer("\n", " ", "\r", " ").Replace(r.Name))
 	join := "allof"
 	if r.Any {
 		join = "anyof"

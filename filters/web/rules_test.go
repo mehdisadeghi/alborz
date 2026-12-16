@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"cmp"
+	"context"
 	"html"
 	"maps"
 	"net"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"git.mehdix.org/alborz/filters"
 	. "git.mehdix.org/alborz/internal/alborztest"
 )
 
@@ -120,12 +122,12 @@ func TestAStaleAutoReplyEditKeepsAnotherBrowsersSave(t *testing.T) {
 	if resp := reply(stale, drawn, url.Values{"subject": {"Out of office"}}); resp.StatusCode != http.StatusFound {
 		t.Fatalf("changing the subject answered %s", resp.Status)
 	}
-	page := other.Page(t, "filters.autoreply.reply", 0, account)
-	if !strings.Contains(page, "Back on Monday") {
-		t.Error("the text saved in the other browser is gone")
+	saved, err := filters.LoadReplies(context.Background(), a.Store(User))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(page, `value="Out of office"`) {
-		t.Error("the stale tab's subject is gone")
+	if len(saved.Items) != 1 || saved.Items[0].Text != "Back on Monday" || saved.Items[0].Subject != "Out of office" {
+		t.Errorf("the stored reply = %+v, want the other browser's text and the stale tab's subject", saved.Items)
 	}
 }
 
@@ -157,8 +159,8 @@ func TestAScriptMadeFromTheMergedListLandsThere(t *testing.T) {
 			t.Errorf("saving %s answered %s, to %q, not %q", name, resp.Status, resp.Header.Get("Location"), want)
 		}
 	}
-	if page := c.Page(t, "filters.list", url.Values{"account": {User2}}); !strings.Contains(page, "paged") || !strings.Contains(page, "unasked") {
-		t.Errorf("the scripts are not among %s's", User2)
+	if sieve.Script("paged") == "" || sieve.Script("unasked") == "" {
+		t.Errorf("the scripts are not stored for %s", User2)
 	}
 }
 

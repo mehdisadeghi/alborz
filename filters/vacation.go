@@ -125,7 +125,7 @@ func (v Reply) dated() bool { return v.From != "" || v.Until != "" }
 func (v Reply) script() string {
 	var b strings.Builder
 	b.WriteString("# Auto-reply, composed on the Auto-reply page.\n")
-	fmt.Fprintf(&b, "# reply: %s\n", strings.ReplaceAll(v.Name, "\n", " "))
+	fmt.Fprintf(&b, "# reply: %s\n", strings.NewReplacer("\n", " ", "\r", " ").Replace(v.Name))
 	need := []string{"vacation"}
 	if v.dated() {
 		need = append(need, "date", "relational")

@@ -176,7 +176,9 @@ func handleProfile(ctx *web.Context) error {
 	if v, ok := given("timezone"); ok {
 		reading.Timezone = v
 	}
-	reading.PreferHTML = ctx.FormValue("prefer_html") != ""
+	if _, ok := sent["prefer_html"]; ok || sent["reading_preferences"] != nil {
+		reading.PreferHTML = ctx.FormValue("prefer_html") != ""
+	}
 	if fdow, ok := given("first_day_of_week"); ok && fdow != "" {
 		reading.FirstDayOfWeek, err = locale.ReadInt(fdow)
 		if err != nil || reading.FirstDayOfWeek < 1 || reading.FirstDayOfWeek > 7 {
@@ -192,7 +194,9 @@ func handleProfile(ctx *web.Context) error {
 	if reading.Secondary == calsys.Of(reading.Primary).Name() {
 		reading.Secondary = ""
 	}
-	reading.NoWeekNumbers = ctx.FormValue("week_numbers") == ""
+	if _, ok := sent["week_numbers"]; ok || sent["datetime_preferences"] != nil {
+		reading.NoWeekNumbers = ctx.FormValue("week_numbers") == ""
+	}
 	if v, ok := given("default_account"); ok {
 		if v != "" && v != drawn.Writing.DefaultAccount && v != shown.Writing.DefaultAccount && ctx.LoginFor(v) == nil {
 			return render(http.StatusUnprocessableEntity, ctx.Tf("account.notsignedin", v), shown)
@@ -202,7 +206,9 @@ func handleProfile(ctx *web.Context) error {
 	if v, ok := given("reply_position"); ok {
 		p.Writing.ReplyBelowQuote = v == "below"
 	}
-	p.Writing.NoDirectionPart = ctx.FormValue("direction_part") == ""
+	if _, ok := sent["direction_part"]; ok || sent["writing_preferences"] != nil {
+		p.Writing.NoDirectionPart = ctx.FormValue("direction_part") == ""
+	}
 	if _, ok := sent["pool_signatures"]; ok || sent["writing_preferences"] != nil {
 		p.Writing.PoolSignatures = ctx.FormValue("pool_signatures") != ""
 	}
@@ -227,13 +233,17 @@ func handleProfile(ctx *web.Context) error {
 			p.Display.TextSize = v
 		}
 	}
-	p.Display.AlignByScript = ctx.FormValue("align_script") != ""
+	if _, ok := sent["align_script"]; ok || sent["account_preferences"] != nil {
+		p.Display.AlignByScript = ctx.FormValue("align_script") != ""
+	}
 	if _, ok := sent["show_account_names"]; ok || sent["account_preferences"] != nil {
 		p.Display.HideAccountNames = ctx.FormValue("show_account_names") == ""
 	}
 	p.Display.Status = chosen(p.Display.Status, segments(ctx), sent["status"])
 	p.Display.Addons = chosen(p.Display.Addons, addons(ctx), sent["addon"])
-	p.Display.PhoneBar = ctx.FormValue("phone_bar") != ""
+	if _, ok := sent["phone_bar"]; ok || sent["account_preferences"] != nil {
+		p.Display.PhoneBar = ctx.FormValue("phone_bar") != ""
+	}
 	var lockAfter time.Duration
 	if v, ok := given("lock_minutes"); ok {
 		minutes, err := locale.ReadInt(v)

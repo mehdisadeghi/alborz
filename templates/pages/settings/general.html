@@ -77,6 +77,7 @@
 
         <section class="settings-section" aria-labelledby="reading">
           <h2 id="reading">{{$.T "settings.reading"}}</h2>
+          <input type="hidden" name="reading_preferences" value="1">
           {{ template "field" (dict "label" ($.T "settings.perpage") "name" "messages_per_page" "type" "number" "value" .Reading.MessagesPerPage "min" 1 "max" .MaxPerPage "required" true) }}
 
           <div class="action-group">
@@ -141,6 +142,7 @@
 
         <section class="settings-section" aria-labelledby="datetime">
           <h2 id="datetime">{{$.T "settings.datetime"}}</h2>
+          <input type="hidden" name="datetime_preferences" value="1">
           {{ template "field" (dict "label" ($.T "settings.timezone") "name" "timezone" "dir" "ltr" "value" .Reading.Timezone "list" "zones" "placeholder" .GlobalData.Timezone.String "hint" ($.T "settings.tzhint")) }}
           {{ template "zone-list" }}
 

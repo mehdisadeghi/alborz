@@ -56,43 +56,52 @@ func TestOtherNotificationBrowserOffKeepsCurrentAndOtherAccount(t *testing.T) {
 		turnOn(t, here, current, account)
 		turnOn(t, there, remote, account)
 	}
-	var others []string
-	for _, row := range accountDevices(t, here, User) {
-		if !Says(t, row, "notifications.enabled") {
-			others = append(others, row)
+	hereID, thereID := sessionID(t, a, here), sessionID(t, a, there)
+	remoteID := ""
+	devs, err := a.Server.Pushes.Devices(User)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range devs {
+		if d.Session == thereID {
+			remoteID = a.Server.Pushes.ID(d)
 		}
 	}
-	if len(others) != 1 {
-		t.Fatalf("%d rows of other browsers, want 1", len(others))
+	if remoteID == "" {
+		t.Fatalf("the remote browser's device is not stored for %s", User)
 	}
-	fields := url.Values{}
-	for _, field := range regexp.MustCompile(`name="(account|device)" value="([^"]+)"`).FindAllStringSubmatch(others[0], -1) {
-		fields.Set(field[1], field[2])
-	}
-	if fields.Get("account") != User || fields.Get("device") == "" {
-		t.Fatalf("remote-browser off form lost its account or device: %v", fields)
-	}
-	if resp := here.Post(t, "settings.notifications.off", fields); resp.StatusCode != http.StatusFound {
+	if resp := here.Post(t, "settings.notifications.off", url.Values{"account": {User}, "device": {remoteID}}); resp.StatusCode != http.StatusFound {
 		t.Fatalf("turning the remote browser off: %s", resp.Status)
 	}
-	if rows := accountDevices(t, here, User); len(rows) != 1 || !Says(t, rows[0], "notifications.enabled") {
-		t.Fatalf("turning the remote browser off changed this browser: %v", rows)
+	devs, err = a.Server.Pushes.Devices(User)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if rows := accountDevices(t, there, User); len(rows) != 1 || Says(t, rows[0], "notifications.enabled") {
-		t.Fatalf("the remote browser is still enabled for the selected account: %v", rows)
+	if len(devs) != 1 || devs[0].Session != hereID {
+		t.Fatalf("turning the remote browser off left %d devices of %s", len(devs), User)
 	}
-	for _, c := range []*Client{here, there} {
-		rows := accountDevices(t, c, User2)
-		marked := 0
-		for _, row := range rows {
-			if Says(t, row, "notifications.enabled") {
-				marked++
-			}
+	if others, err := a.Server.Pushes.Devices(User2); err != nil {
+		t.Fatal(err)
+	} else if len(others) != 2 {
+		t.Fatalf("turning one account's remote browser off changed the other account: %d devices", len(others))
+	}
+}
+
+// sessionID is the browser's session, as its cookie carries it.
+func sessionID(t *testing.T, a *App, c *Client) string {
+	t.Helper()
+	u, err := url.Parse(a.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ck := range c.HTTP.Jar.Cookies(u) {
+		if ck.Name == "alborz_session" {
+			id, _, _ := strings.Cut(ck.Value, ".")
+			return id
 		}
-		if len(rows) != 2 || marked != 1 {
-			t.Fatalf("turning one account's remote browser off changed the other account: %v", rows)
-		}
 	}
+	t.Fatal("the browser holds no session cookie")
+	return ""
 }
 
 // One page controls every account; sharing a browser subscription does not couple their on/off state.

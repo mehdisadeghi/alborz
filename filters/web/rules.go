@@ -129,7 +129,9 @@ func ruleFromForm(ctx *web.Context) (filters.Rule, error) {
 		return r, errors.New(ctx.T("filters.conditionneeded"))
 	case r.Folder == "" && !r.MarkRead && !r.Star && !r.Discard && r.Forward == "":
 		return r, errors.New(ctx.T("filters.actionneeded"))
-	case r.Forward != "" && !strings.Contains(r.Forward, "@"):
+	case hasControl(r.Name) || hasControl(r.Folder) || slices.ContainsFunc(r.Conditions, func(c filters.Condition) bool { return hasControl(c.Value) }):
+		return r, errors.New(ctx.T("filters.badcondition"))
+	case r.Forward != "" && !validAddress(r.Forward):
 		return r, fmt.Errorf(ctx.T("filters.notanaddress"), r.Forward)
 	}
 	return r, nil
@@ -156,8 +158,14 @@ func handleRuleSave(ctx *web.Context) error {
 		return web.RenderRefused(ctx, "filters/rule-edit", data, err.Error())
 	}
 	made := -1
+	stale := false
 	err = changeRules(ctx, func(rules []filters.Rule) []filters.Rule {
-		if index >= 0 && index < len(rules) {
+		if index >= len(rules) {
+			// The list shrank under the form: refuse rather than append at a stale place.
+			stale = index >= 0
+			return rules
+		}
+		if index >= 0 {
 			r.Off = rules[index].Off
 			rules[index] = r
 			return rules
@@ -165,6 +173,9 @@ func handleRuleSave(ctx *web.Context) error {
 		made = len(rules)
 		return append(rules, r)
 	})
+	if stale {
+		return web.NewError(http.StatusConflict, "the rule list changed under this form")
+	}
 	if err == nil && made >= 0 {
 		ctx.Made(ctx.T("notice.rulecreated"), r.Name,
 			ctx.URL("filters.rule", made),
@@ -177,7 +188,7 @@ func handleRuleSave(ctx *web.Context) error {
 func handleBlock(ctx *web.Context) error {
 	value := strings.ToLower(strings.TrimSpace(ctx.FormValue("value")))
 	domain := ctx.FormValue("domain") != ""
-	if value == "" || (domain && strings.ContainsRune(value, '@')) || (!domain && !strings.ContainsRune(value, '@')) {
+	if value == "" || hasControl(value) || (domain && strings.ContainsRune(value, '@')) || (!domain && !strings.ContainsRune(value, '@')) {
 		return web.NewError(http.StatusBadRequest, "nothing to block")
 	}
 	junk, err := mail.RoleFolder(ctx.Request().Context(), ctx.Login, "junk")

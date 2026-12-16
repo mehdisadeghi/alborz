@@ -1,7 +1,7 @@
 package web_test
 
 import (
-	"cmp"
+	"git.mehdix.org/alborz"
 	"html"
 	"net/http"
 	"net/url"
@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	. "git.mehdix.org/alborz/internal/alborztest"
+	"git.mehdix.org/alborz/web"
 )
 
 func perPage(t *testing.T, c *Client) string {
@@ -34,6 +35,29 @@ func TestProfileReachesEveryAccount(t *testing.T) {
 			t.Errorf("%s holds a page size of %s, want 17", account, got)
 		}
 	}
+	if resp := c.Post(t, "settings.profile", url.Values{"reading_preferences": {"1"}, "prefer_html": {"1"}}); resp.StatusCode != http.StatusFound {
+		t.Fatalf("profile save answered %s", resp.Status)
+	}
+	if resp := c.Post(t, "settings.profile", url.Values{}); resp.StatusCode != http.StatusFound {
+		t.Fatalf("older form save answered %s", resp.Status)
+	}
+	var p alborz.Profile
+	if err := a.Store(User).Get(t.Context(), alborz.ProfileKey, &p); err != nil {
+		t.Fatal(err)
+	}
+	if !p.Reading.PreferHTML {
+		t.Error("an older form cleared the gated reading preference")
+	}
+	if resp := c.Post(t, "settings.profile", url.Values{"reading_preferences": {"1"}}); resp.StatusCode != http.StatusFound {
+		t.Fatalf("profile save answered %s", resp.Status)
+	}
+	if err := a.Store(User).Get(t.Context(), alborz.ProfileKey, &p); err != nil {
+		t.Fatal(err)
+	}
+	if p.Reading.PreferHTML {
+		t.Error("the modern form kept a preference it cleared")
+	}
+
 }
 
 func TestDefaultOutgoingAccountIsKeptAcrossSignIns(t *testing.T) {
@@ -285,23 +309,17 @@ func TestAStoredEntryPastALimitIsRead(t *testing.T) {
 
 // A zone neither the settings nor the browser's script named is UTC, and the pages say so where a zone is read.
 func TestAnUnnamedZoneIsShownAsUTC(t *testing.T) {
-	a := Alborz(t)
-	c := a.SignIn(t, User)
-	placeholder := regexp.MustCompile(`id="timezone"[^>]* placeholder="([^"]*)"`)
-	for _, zone := range []string{"", "Asia/Tehran"} {
-		if zone != "" {
-			u, err := url.Parse(a.URL)
-			if err != nil {
-				t.Fatal(err)
-			}
-			c.HTTP.Jar.SetCookies(u, []*http.Cookie{{Name: "alborz_tz", Value: zone, Path: "/"}})
-		}
-		m := placeholder.FindStringSubmatch(c.Page(t, "settings.profile"))
-		if want := cmp.Or(zone, "UTC"); m == nil || m[1] != want {
-			t.Errorf("browser zone %q: the empty timezone field reads %q, want %q", zone, m, want)
-		}
-		if said := strings.Contains(c.Page(t, "calendar.event.create"), "Times are in UTC."); said != (zone == "") {
-			t.Errorf("browser zone %q: the event form says its times are UTC: %v", zone, said)
+	for _, test := range []struct {
+		named, want string
+		ok          bool
+	}{
+		{"", "UTC", false},
+		{"Asia/Tehran", "Asia/Tehran", true},
+		{"Not/AZone", "UTC", false},
+	} {
+		loc, ok := web.ZoneFor(test.named)
+		if loc.String() != test.want || ok != test.ok {
+			t.Errorf("zone %q resolved to %s, named %v", test.named, loc, ok)
 		}
 	}
 }

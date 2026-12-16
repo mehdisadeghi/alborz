@@ -31,7 +31,7 @@ func Fingerprint(content string) string {
 
 // quote writes a Sieve quoted string (RFC 5228 2.4.2).
 func quote(s string) string {
-	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\r", "", "\n", "").Replace(s) + `"`
 }
 
 func unquote(s string) string {

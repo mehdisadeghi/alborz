@@ -424,13 +424,13 @@ func TestAFailureLeadsItsLineAsAnError(t *testing.T) {
 	if resp.StatusCode != http.StatusInternalServerError {
 		t.Fatalf("a form posted without its multipart type answered %s, want 500", resp.Status)
 	}
-	if !regexp.MustCompile(`(?m)^<3> .+POST /compose:`).MatchString(logged.String()) {
+	if !regexp.MustCompile(`(?m)^<3> .+POST "/compose":`).MatchString(logged.String()) {
 		t.Errorf("the failure did not lead its line as an error: %s", logged.String())
 	}
 	if resp := c.Post(t, "mail.merged", url.Values{"shown": {"Nowhere"}}, url.Values{"account": {User}}); resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("a shown row that is no folder answered %s, want 400", resp.Status)
 	}
-	if regexp.MustCompile(`(?m)^<3> .+POST /mail/merged`).MatchString(logged.String()) {
+	if regexp.MustCompile(`(?m)^<3> .+POST "/mail/merged"`).MatchString(logged.String()) {
 		t.Error("a request's fault was told as an error")
 	}
 }

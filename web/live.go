@@ -13,8 +13,16 @@ import (
 // livePing keeps proxies from dropping an idle stream.
 const livePing = 25 * time.Second
 
+// maxEventStreams caps the streams one browser holds open at once.
+const maxEventStreams = 4
+
 func handleEvents(ctx *Context) error {
 	s := ctx.Session()
+	if s.streams.Add(1) > maxEventStreams {
+		s.streams.Add(-1)
+		return NewError(http.StatusTooManyRequests, "too many event streams")
+	}
+	defer s.streams.Add(-1)
 	// The stream outlives its request, so each change rechecks the session's accounts.
 	mine := func(account string) bool {
 		live, _ := s.Accounts()
@@ -33,6 +41,10 @@ func handleEvents(ctx *Context) error {
 	ping := time.NewTicker(livePing)
 	defer ping.Stop()
 	for {
+		// A sign-out that leaves the browser with no account ends its session, and the stream with it.
+		if s.expired(time.Now()) {
+			return nil
+		}
 		if s.Locked(time.Now()) {
 			fmt.Fprint(res, "event: locked\ndata:\n\n")
 			res.Flush()

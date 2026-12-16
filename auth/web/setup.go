@@ -140,10 +140,15 @@ func handleSetup(ctx *web.Context) error {
 			if setupErr.Field == "caldav" || setupErr.Field == "carddav" || setupErr.Field == "sieve" {
 				key = "setup.additionalerror"
 			}
-			text = ctx.T(key) + " " + setupErr.Err.Error()
+			text = ctx.T(key)
 			var dnsErr *net.DNSError
-			if setupErr.Field == "discovery" && (errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &dnsErr) && dnsErr.IsTimeout)) {
-				text = ctx.T("setup.discoverytimeout")
+			if setupErr.Field == "discovery" {
+				// A resolver's own words name the query; say only that discovery fell over.
+				if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &dnsErr) && dnsErr.IsTimeout) {
+					text = ctx.T("setup.discoverytimeout")
+				}
+			} else {
+				text += " " + setupErr.Err.Error()
 			}
 			if setupErr.Field == "email" {
 				d.ShowServers = false

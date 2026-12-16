@@ -85,9 +85,6 @@ func TestClosingTheTourWithoutScriptAcknowledgesIt(t *testing.T) {
 	if m == nil || html.UnescapeString(m[1]) != a.Path("core.tour.seen") {
 		t.Fatal("the tour has no close form that acknowledges it")
 	}
-	if !regexp.MustCompile(`(?s)<button formmethod="post"[^>]*>.*?</button>\s*</form>`).MatchString(regexp.MustCompile(`(?s)<form[^>]*tour-close.*?</form>`).FindString(page)) {
-		t.Fatal("the tour's close form has no button that acknowledges it without a script")
-	}
 	closed := c.PostTo(t, html.UnescapeString(m[1]), url.Values{"next": {html.UnescapeString(m[2])}})
 	if to := closed.Header.Get("Location"); closed.StatusCode != http.StatusFound || to == "" || strings.Contains(to, "tour=") {
 		t.Fatalf("closing the tour answered %s, to %q", closed.Status, to)

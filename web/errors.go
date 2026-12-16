@@ -67,7 +67,7 @@ func (s *Server) fail(ctx *Context, err error) {
 	}
 
 	if errors.Is(err, alborz.ErrUnreadable) {
-		s.Logger().Printf("%s %s: %v", ctx.Request().Method, ctx.Request().URL.Path, err)
+		s.Logger().Printf("%s %q: %v", ctx.Request().Method, ctx.Request().URL.Path, err)
 		if err := renderInfo(ctx, code, ctx.T("unreadable")); err == nil {
 			return
 		}
@@ -76,9 +76,9 @@ func (s *Server) fail(ctx *Context, err error) {
 	// A 500 is alborz failing, so it is told through the error logger; a 4xx is the request's, and a
 	// 502 a server not answering, neither of which is this program's fault.
 	if code == http.StatusInternalServerError {
-		s.Errorf("%s %s: %v", ctx.Request().Method, ctx.Request().URL.Path, err)
+		s.Errorf("%s %q: %v", ctx.Request().Method, ctx.Request().URL.Path, err)
 	} else {
-		s.Logger().Printf("%s %s: %v", ctx.Request().Method, ctx.Request().URL.Path, err)
+		s.Logger().Printf("%s %q: %v", ctx.Request().Method, ctx.Request().URL.Path, err)
 	}
 	// An upstream that did not answer is not this program failing, so it gets its own page rather than a 500.
 	if upstream, ok := errors.AsType[alborz.UpstreamError](err); ok {

@@ -52,6 +52,11 @@ func userZone(ctx *Context) (*time.Location, bool) {
 			tz = c.Value
 		}
 	}
+	return ZoneFor(tz)
+}
+
+// ZoneFor resolves a timezone name, UTC where none is named or none loads.
+func ZoneFor(tz string) (*time.Location, bool) {
 	if tz != "" {
 		if loc, err := time.LoadLocation(tz); err == nil {
 			return loc, true

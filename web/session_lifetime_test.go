@@ -102,27 +102,6 @@ func TestExpiredRememberedSessionCannotReturnFromStorage(t *testing.T) {
 	}
 }
 
-func TestRememberedLookupDoesNotCountAsActivity(t *testing.T) {
-	s, secret := newSession()
-	s.seen = time.Now().Add(-24 * time.Hour)
-	s.expires = time.Now().Add(time.Hour)
-	s.Remember("one@example.org", sessionKey(secret).Seal([]byte("password")))
-	ss := newSessions(nil, nil)
-	ss.put(s)
-	before := s.lastSeen()
-	ctx, out := sessionRequest(ss, s, secret)
-	ctx.request.Header.Set(unaskedHeader, "1")
-	if ctx.lookupSession() == nil {
-		t.Fatal("valid session was lost")
-	}
-	if !s.lastSeen().Equal(before) {
-		t.Fatal("a background lookup renewed the remembered session")
-	}
-	if len(out.Result().Cookies()) != 0 {
-		t.Fatal("a background lookup refreshed the cookie")
-	}
-}
-
 func TestRememberingAfterFreshAuthenticationDoesNotUseTheOldCookieAge(t *testing.T) {
 	s, secret := newSession()
 	s.created = time.Now().Add(-90 * 24 * time.Hour)
@@ -284,5 +263,26 @@ func TestFullAttachmentCacheStaysUsable(t *testing.T) {
 	case <-done:
 	case <-time.After(time.Second):
 		t.Fatal("the cache stayed locked after refusing an attachment")
+	}
+}
+
+func TestRememberedLookupDoesNotCountAsActivity(t *testing.T) {
+	s, secret := newSession()
+	s.seen = time.Now().Add(-24 * time.Hour)
+	s.expires = time.Now().Add(time.Hour)
+	s.Remember("one@example.org", sessionKey(secret).Seal([]byte("password")))
+	ss := newSessions(nil, nil)
+	ss.put(s)
+	before := s.seen
+	ctx, out := sessionRequest(ss, s, secret)
+	ctx.request.Header.Set(unaskedHeader, "1")
+	if ctx.lookupSession() == nil {
+		t.Fatal("valid session was lost")
+	}
+	if !s.seen.Equal(before) {
+		t.Fatal("a background lookup renewed the remembered session")
+	}
+	if len(out.Result().Cookies()) != 0 {
+		t.Fatal("a background lookup refreshed the cookie")
 	}
 }

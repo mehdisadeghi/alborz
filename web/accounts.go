@@ -310,7 +310,7 @@ func (ctx *Context) RestoreRememberedAccounts() bool {
 		wg.Go(func() {
 			s, err := ctx.Server.Restore(c.address, c.password, ctx.RealIP())
 			if err != nil {
-				ctx.Logger().Printf("Login failed for %q: %v", c.address, err)
+				ctx.Logger().Printf("Login failed for %q from %s: %v", c.address, ctx.RealIP(), err)
 				refused[i] = err
 				return
 			}

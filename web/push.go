@@ -123,6 +123,7 @@ func (s *Server) pushTo(client *http.Client, account string, d alborz.PushDevice
 		if err := s.Pushes.Remove(account, s.Pushes.ID(d)); err != nil {
 			s.Logger().Printf("push %s: %v", account, err)
 		}
+		s.Recheck(account)
 	case status/100 != 2:
 		s.Logger().Printf("push %s: the push service answered %d", account, status)
 	}

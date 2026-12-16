@@ -66,6 +66,9 @@ func Secure(next HandlerFunc) HandlerFunc {
 		h := ctx.Response().Header()
 		// `style-src 'unsafe-inline'` is required for e-mails with embedded stylesheets.
 		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'; form-action 'self'; base-uri 'none'")
+		h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+		h.Set("Referrer-Policy", "same-origin")
+		h.Set("Permissions-Policy", "geolocation=(), camera=(), microphone=()")
 		h.Set("X-Frame-Options", "SAMEORIGIN")
 		h.Set("X-Content-Type-Options", "nosniff")
 		// DNS prefetching has privacy implications
@@ -243,9 +246,9 @@ func Noticed(next HandlerFunc) HandlerFunc {
 		if session := ctx.lookupSession(); session != nil && session.hasNotice() {
 			return err
 		}
-		ctx.Logger().Printf("POST %s answered %d with no notice", ctx.Request().URL.Path, status)
+		ctx.Logger().Printf("POST %q answered %d with no notice", ctx.Request().URL.Path, status)
 		if ctx.Server.strictNotices {
-			return fmt.Errorf("POST %s answered %d with no notice: say what it did, or ctx.Quiet()",
+			return fmt.Errorf("POST %q answered %d with no notice: say what it did, or ctx.Quiet()",
 				ctx.Request().URL.Path, status)
 		}
 		return err

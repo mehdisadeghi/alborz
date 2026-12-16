@@ -90,6 +90,7 @@ const savedPage = async key => {
 		return undefined;
 	}
 	if (saved && saved.headers.get(SHELL_HEADER) !== VERSION) {
+		await cache.delete(key);
 		return undefined;
 	}
 	return saved;

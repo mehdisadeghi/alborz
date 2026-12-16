@@ -105,18 +105,17 @@ func (ss *Sessions) holdsLogin(id string, login *alborz.Login) bool {
 func (ss *Sessions) SignOut(id, account string) error {
 	pushErr := ss.pushes.SignedOut(account, id)
 	ss.mu.Lock()
-	s := ss.live[id]
-	if s != nil {
-		ss.mu.Unlock()
-		if s := s.remove(account); s != nil {
-			s.Close()
+	defer ss.mu.Unlock()
+	if s := ss.live[id]; s != nil {
+		gone, empty := s.removeAccount(account)
+		if gone != nil {
+			gone.Close()
 		}
-		if live, _ := s.Accounts(); len(live) == 0 && !s.remembered() {
-			return errors.Join(pushErr, ss.delete(id))
+		if empty {
+			return errors.Join(pushErr, ss.deleteLocked(id))
 		}
 		return errors.Join(pushErr, ss.Save(s))
 	}
-	defer ss.mu.Unlock()
 	rec, ok := ss.records.Load(id)
 	if !ok {
 		return pushErr

@@ -272,9 +272,17 @@ func (ctx *Context) EndSession() {
 	}
 	live, _ := session.Accounts()
 	for _, s := range live {
+		if err := ctx.Server.Pushes.SignedOut(s.Username(), session.ID); err != nil {
+			ctx.Logger().Printf("failed to end push subscription: %v", err)
+		}
 		ctx.Server.ForgetAccount(s.Username())
 		session.remove(s.Username())
 		s.Close()
+	}
+	for _, name := range session.rememberNames() {
+		if err := ctx.Server.Pushes.SignedOut(name, session.ID); err != nil {
+			ctx.Logger().Printf("failed to end push subscription: %v", err)
+		}
 	}
 	if err := ctx.Server.Sessions.delete(session.ID); err != nil {
 		ctx.Logger().Printf("failed to forget the session: %v", err)

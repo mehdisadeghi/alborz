@@ -195,8 +195,12 @@ func (ctx *Context) RealIP() string {
 			return ip.Unmap().String()
 		}
 	}
-	// Every hop is trusted, so the farthest is the best guess.
-	return strings.TrimSpace(hops[0])
+	// Every hop is trusted, so the farthest is the best guess, normalized as the others are.
+	farthest := strings.TrimSpace(hops[0])
+	if ip, err := netip.ParseAddr(strings.Trim(farthest, "[]")); err == nil {
+		return ip.Unmap().String()
+	}
+	return farthest
 }
 
 // ForwardedPrefix is the path a trusted proxy says alborz is served below, and whether it said one.

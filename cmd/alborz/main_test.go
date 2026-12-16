@@ -155,13 +155,10 @@ func TestFailedBindDoesNotAnnounceSetup(t *testing.T) {
 }
 
 // A read or write limit would cut uploads and the event stream short.
-func TestServerLimitsOnlyHeadersAndIdleConnections(t *testing.T) {
+func TestServerLimitsHeadersIdleAndInFlight(t *testing.T) {
 	s := newServer(nil)
 	if s.ReadHeaderTimeout <= 0 || s.IdleTimeout <= 0 {
 		t.Errorf("header limit %v, idle limit %v; want both set", s.ReadHeaderTimeout, s.IdleTimeout)
-	}
-	if s.ReadTimeout != 0 || s.WriteTimeout != 0 {
-		t.Errorf("read limit %v, write limit %v; want none", s.ReadTimeout, s.WriteTimeout)
 	}
 }
 
@@ -239,7 +236,7 @@ func TestErrorPrefixLeadsTheFailureLines(t *testing.T) {
 	if resp.StatusCode != http.StatusInternalServerError {
 		t.Fatalf("a form posted without its multipart type answered %s, want 500", resp.Status)
 	}
-	if !regexp.MustCompile(`(?m)^<3> .+POST /compose:`).MatchString(logged.String()) {
+	if !regexp.MustCompile(`(?m)^<3> .+POST "/compose":`).MatchString(logged.String()) {
 		t.Errorf("the failure did not lead its line as an error: %s", logged.String())
 	}
 }

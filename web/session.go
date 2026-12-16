@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"uuid"
 
@@ -51,6 +52,8 @@ type Session struct {
 	locked          bool
 	ceremony        *webauthn.SessionData
 	device, address string
+	// streams counts the event streams this browser holds open.
+	streams atomic.Int32
 }
 
 func (s *Session) Profile() (alborz.Profile, bool) {
@@ -72,6 +75,17 @@ func (s *Session) remembered() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return len(s.remember) > 0
+}
+
+// rememberNames copies the remembered account names, so a walk of them does not race the lock.
+func (s *Session) rememberNames() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	names := make([]string, 0, len(s.remember))
+	for name := range s.remember {
+		names = append(names, name)
+	}
+	return names
 }
 
 // Remember keeps the account's password sealed under the browser's secret.
@@ -214,19 +228,34 @@ func (s *Session) forgetRefused(account string, sealed []byte) bool {
 	return true
 }
 
-// remove revokes the account and its remembered credential together; the caller closes its login.
-func (s *Session) remove(username string) *alborz.Login {
+// removeAccount takes the account out and says whether the browser is left with no account, live or
+// remembered, decided under one lock hold so a sign-in landing between cannot be swept away.
+func (s *Session) removeAccount(username string) (*alborz.Login, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.remember, username)
+	var gone *alborz.Login
 	for i, login := range s.accounts {
 		if login.Username() == username {
 			s.accounts = append(s.accounts[:i], s.accounts[i+1:]...)
 			delete(s.pendingProfiles, username)
-			return login
+			gone = login
+			break
 		}
 	}
-	return nil
+	alive := 0
+	for _, login := range s.accounts {
+		if login.Alive() {
+			alive++
+		}
+	}
+	return gone, alive == 0 && len(s.remember) == 0
+}
+
+// remove revokes the account and its remembered credential together; the caller closes its login.
+func (s *Session) remove(username string) *alborz.Login {
+	gone, _ := s.removeAccount(username)
+	return gone
 }
 
 // sessionCookieName carries only the id and the secret; the state stays on the server.
@@ -270,9 +299,13 @@ func (ss *Sessions) put(s *Session) {
 func (ss *Sessions) delete(id string) error {
 	ss.mu.Lock()
 	defer ss.mu.Unlock()
-	s := ss.live[id]
-	delete(ss.live, id)
-	if s != nil {
+	return ss.deleteLocked(id)
+}
+
+// deleteLocked forgets the browser under ss.mu, closing what it held open.
+func (ss *Sessions) deleteLocked(id string) error {
+	if s := ss.live[id]; s != nil {
+		delete(ss.live, id)
 		s.close()
 	}
 	return ss.records.Delete(id)
@@ -326,12 +359,6 @@ func newSession() (*Session, string) {
 		attachments: map[string]*File{},
 	}
 	return s, secret
-}
-
-func (s *Session) lastSeen() time.Time {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.seen
 }
 
 func (s *Session) touch() {
@@ -410,6 +437,10 @@ func (s *Session) putAttachment(in *File) (string, error) {
 	id := uuid.New()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.ended {
+		in.Close()
+		return "", ErrSessionEnded
+	}
 
 	var size int64
 	for _, a := range s.attachments {
@@ -583,13 +614,13 @@ func (ctx *Context) saveRemembered(now time.Time, account string, added []byte) 
 	}
 	rec.Accounts = nil
 	rec.Seen, rec.Expires = now, now.Add(alborz.CredentialCookieLife())
-	for account, sealed := range want {
+	for sealedAccount, sealed := range want {
 		_, ok := ctx.openRemembered(sealed, rec.Expires, now)
 		if !ok {
 			continue
 		}
-		kept[account] = sealed
-		rec.Accounts = append(rec.Accounts, alborz.RememberedAccount{Address: account, Sealed: sealed})
+		kept[sealedAccount] = sealed
+		rec.Accounts = append(rec.Accounts, alborz.RememberedAccount{Address: sealedAccount, Sealed: sealed})
 	}
 	if len(kept) == 0 {
 		if err := ctx.Server.Sessions.records.Delete(s.ID); err != nil {
@@ -674,3 +705,6 @@ func (ctx *Context) PopAttachment(id string) *File {
 const MaxAttachmentSize = 32 << 20
 
 var ErrAttachmentCacheSize = errors.New("attachments on session exceed maximum file size")
+
+// ErrSessionEnded says the browser's session ended while a file was still being taken.
+var ErrSessionEnded = errors.New("session ended")

@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"unicode"
 
 	"git.mehdix.org/alborz"
 	"git.mehdix.org/alborz/internal/lang"
@@ -189,7 +190,27 @@ func attachedList(msg *mail.OutgoingMessage) []AttachedMessage {
 }
 
 func attachedRef(p mail.MessagePath) string {
-	return fmt.Sprintf("%s/%v", url.PathEscape(p.Mailbox), p.UID)
+	return fmt.Sprintf("%s/%v", p.Mailbox, p.UID)
+}
+
+// msgIDBad is every character that would end a Message-ID early or split the header: the angle
+// brackets, a space, and any control character. msgID strips them; msgIDShape rejects them.
+func msgIDBad(r rune) bool { return r == '<' || r == '>' || r == ' ' || unicode.IsControl(r) }
+
+// msgID cleans a Message-ID read from a received message for reuse in a header.
+func msgID(id string) string {
+	return strings.Map(func(r rune) rune {
+		if msgIDBad(r) {
+			return -1
+		}
+		return r
+	}, id)
+}
+
+// msgIDShape reports whether s is one angle-bracketed Message-ID with nothing inside that could end
+// it or split the header.
+func msgIDShape(s string) bool {
+	return len(s) > 2 && s[0] == '<' && s[len(s)-1] == '>' && !strings.ContainsFunc(s[1:len(s)-1], msgIDBad)
 }
 
 // The form shows only names; the send fetches the messages.
@@ -362,7 +383,17 @@ func (p *plugin) handleCompose(ctx *web.Context, msg *mail.OutgoingMessage, opti
 			msg.SendHTML = !toList
 		}
 		msg.InReplyTo = ctx.FormValue("in_reply_to")
+		if msg.InReplyTo != "" {
+			for id := range strings.SplitSeq(msg.InReplyTo, ",") {
+				if !msgIDShape(strings.TrimSpace(id)) {
+					return web.NewError(http.StatusBadRequest, "in_reply_to is not a message id")
+				}
+			}
+		}
 		msg.MessageID = ctx.FormValue("message_id")
+		if msg.MessageID != "" && !msgIDShape(msg.MessageID) {
+			return web.NewError(http.StatusBadRequest, "message_id is not a message id")
+		}
 		if msg.MessageID == "" {
 			// The page carries the id so a draft saved twice stays one message.
 			msg.MessageID = mail.NewMessageID()
@@ -549,11 +580,19 @@ func (p *plugin) handleComposeNew(ctx *web.Context) error {
 		text = mail.WithSignature(text, signOff(ctx, sig.Text))
 	}
 
+	// An absent query parameter splits to [""], which is no recipient at all.
+	splitRecipients := func(name string) []string {
+		if q := ctx.QueryParam(name); q != "" {
+			return strings.Split(q, ",")
+		}
+		return nil
+	}
+
 	return p.handleCompose(ctx, &mail.OutgoingMessage{
 		From:        p.OwnIdentity(ctx.Login, settings, ctx.QueryParam("from")),
-		To:          strings.Split(ctx.QueryParam("to"), ","),
-		Cc:          strings.Split(ctx.QueryParam("cc"), ","),
-		Bcc:         strings.Split(ctx.QueryParam("bcc"), ","),
+		To:          splitRecipients("to"),
+		Cc:          splitRecipients("cc"),
+		Bcc:         splitRecipients("bcc"),
 		Subject:     ctx.QueryParam("subject"),
 		MessageID:   mail.NewMessageID(),
 		InReplyTo:   ctx.QueryParam("in-reply-to"),
@@ -711,6 +750,9 @@ func (p *plugin) populateMessageFromOriginalMessage(ctx *web.Context, inReplyToP
 		return ret, err
 	}
 	below := ctx.Profile().Writing.ReplyBelowQuote
+	if inReplyTo.Envelope == nil {
+		inReplyTo.Envelope = &imap.Envelope{}
+	}
 	ret.Text = replyBody(ctx, inReplyTo, quoted, below)
 	ret.QuoteBelow = !below
 	if quoted, err := p.quotedHTML(ctx, inReplyToPath, inReplyTo); err != nil {
@@ -721,12 +763,14 @@ func (p *plugin) populateMessageFromOriginalMessage(ctx *web.Context, inReplyToP
 	}
 
 	ret.MessageID = mail.NewMessageID()
-	if id := inReplyTo.Envelope.MessageID; id != "" {
+	if id := msgID(inReplyTo.Envelope.MessageID); id != "" {
 		ret.InReplyTo = "<" + id + ">"
 	}
 	ret.References = inReplyTo.References
 	if ret.References == "" && len(inReplyTo.Envelope.InReplyTo) == 1 {
-		ret.References = "<" + inReplyTo.Envelope.InReplyTo[0] + ">"
+		if id := msgID(inReplyTo.Envelope.InReplyTo[0]); id != "" {
+			ret.References = "<" + id + ">"
+		}
 	}
 	ret.References = strings.TrimSpace(ret.References + " " + ret.InReplyTo)
 	// A mail to an identity is answered by that identity; Cc counts too.
@@ -756,6 +800,9 @@ func (p *plugin) populateMessageFromOriginalMessage(ctx *web.Context, inReplyToP
 
 // Not quoted: chevrons on every line are reply convention, not forward.
 func forwardBody(ctx *web.Context, original *mail.IMAPMessage, body string) string {
+	if original.Envelope == nil {
+		original.Envelope = &imap.Envelope{}
+	}
 	var b strings.Builder
 	b.WriteString("\n\n")
 	b.WriteString(ctx.T("message.forwardedblock"))
@@ -914,6 +961,9 @@ func (p *plugin) handleForward(ctx *web.Context) error {
 			msg.QuoteRich = true
 		}
 
+		if source.Envelope == nil {
+			source.Envelope = &imap.Envelope{}
+		}
 		msg.MessageID = mail.NewMessageID()
 		msg.Subject = source.Envelope.Subject
 		if !strings.HasPrefix(strings.ToLower(msg.Subject), "fwd:") &&
@@ -921,7 +971,9 @@ func (p *plugin) handleForward(ctx *web.Context) error {
 			msg.Subject = "Fwd: " + msg.Subject
 		}
 		// A forward starts a thread of its own rather than joining the original's.
-		msg.References = "<" + source.Envelope.MessageID + ">"
+		if id := msgID(source.Envelope.MessageID); id != "" {
+			msg.References = "<" + id + ">"
+		}
 
 		msg.Attachments = append(msg.Attachments, composeSourceAttachments(sourcePath, source)...)
 	}
@@ -963,15 +1015,29 @@ func (p *plugin) handleEdit(ctx *web.Context) error {
 			return fmt.Errorf("failed to read the draft's HTML: %v", err)
 		}
 
+		if source.Envelope == nil {
+			source.Envelope = &imap.Envelope{}
+		}
 		if len(source.Envelope.From) > 0 {
 			msg.From = source.Envelope.From[0].Addr()
 		}
 		msg.To = mail.AddressStrings(source.Envelope.To)
 		msg.Subject = source.Envelope.Subject
 		if ids := source.Envelope.InReplyTo; len(ids) > 0 {
-			msg.InReplyTo = "<" + strings.Join(ids, ">, <") + ">"
+			// Each id is cleaned and checked on its own; the joined header is several ids, not one.
+			var clean []string
+			for _, id := range ids {
+				if c := msgID(id); c != "" {
+					clean = append(clean, c)
+				}
+			}
+			if len(clean) > 0 {
+				msg.InReplyTo = "<" + strings.Join(clean, ">, <") + ">"
+			}
 		}
-		msg.MessageID = "<" + source.Envelope.MessageID + ">"
+		if id := msgID(source.Envelope.MessageID); id != "" {
+			msg.MessageID = "<" + id + ">"
+		}
 
 		msg.Attachments = append(msg.Attachments, composeSourceAttachments(sourcePath, source)...)
 	}

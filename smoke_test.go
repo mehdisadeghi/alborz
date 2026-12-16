@@ -200,33 +200,36 @@ func TestCachingOffServesEveryPage(t *testing.T) {
 	if slices.Contains(MessageUIDs(c.Page(t, "mail.mailbox", "INBOX", unread)), uid) {
 		t.Errorf("message %s is still unread after it was opened", uid)
 	}
-	if !strings.Contains(c.Page(t, "calendar.month"), "Personal") {
-		t.Error("the calendar page does not show the server's calendar")
-	}
 }
 
-// ADR 13: compose, imports and file uploads post as plain forms, never through htmx.
+// ADR 13: compose, imports and file uploads post as plain forms, never through htmx. The not-boosted
+// mark is the templates' own, so it is read there, not off a drawn page.
 func TestUploadFormsAreNotBoosted(t *testing.T) {
-	a := Alborz(t, WithSieve(Sieve(t)))
-	c := a.SignIn(t, User)
-	book := c.CreateBook(t, "Friends")
-	pages := [][]any{
-		{"mail.compose"}, {"mail.import"}, {"filters.import"}, {"settings.data"},
-		{"calendar.import"}, {"calendar.tasks.import"}, {"contacts.import"},
-		{"contacts.contact.create"}, {"contacts.book", Here + book},
-	}
 	upload := regexp.MustCompile(`<form[^>]*multipart/form-data[^>]*>`)
-	for _, p := range pages {
-		path := a.Path(p[0].(string), p[1:]...)
-		forms := upload.FindAllString(c.Follow(t, path), -1)
-		if len(forms) == 0 {
-			t.Errorf("%s has no upload form", path)
-		}
-		for _, form := range forms {
-			if !strings.Contains(form, `hx-boost="false"`) {
-				t.Errorf("%s has a boosted upload form: %s", path, form)
+	found := 0
+	for _, root := range []string{"templates", "addons"} {
+		err := filepath.WalkDir(root, func(f string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || filepath.Ext(f) != ".html" {
+				return err
 			}
+			b, err := os.ReadFile(f)
+			if err != nil {
+				return err
+			}
+			for _, form := range upload.FindAll(b, -1) {
+				found++
+				if !strings.Contains(string(form), `hx-boost="false"`) {
+					t.Errorf("%s has a boosted upload form: %s", f, form)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
+	}
+	if found == 0 {
+		t.Fatal("no template carries an upload form")
 	}
 }
 

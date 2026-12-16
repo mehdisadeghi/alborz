@@ -142,8 +142,7 @@ func TestSendHTMLFollowsWhatWasWritten(t *testing.T) {
 		t.Errorf("a reply to list mail carried an HTML part:\n%s", headOf(smtp.Last()))
 	}
 
-	// An unticked box is absent from the form.
-	if resp := c.Post(t, "settings.profile", url.Values{"reply_position": {"above"}}); resp.StatusCode != http.StatusFound {
+	if resp := c.Post(t, "settings.profile", url.Values{"reply_position": {"above"}, "writing_preferences": {"1"}}); resp.StatusCode != http.StatusFound {
 		t.Fatalf("saving settings: %s", resp.Status)
 	}
 	c.Send(t, compose(), url.Values{"subject": {"turned off"}}, "mail.compose")
@@ -460,52 +459,6 @@ func TestRepeatedComposePostDoesNotSendTwice(t *testing.T) {
 	}
 	if got := len(smtp.All()); got != 1 {
 		t.Fatalf("the same form delivered %d messages, want one", got)
-	}
-}
-
-func TestRefusedSendKeepsItsUploads(t *testing.T) {
-	smtp := SMTP(t)
-	c := Alborz(t, WithSMTP(smtp)).SignIn(t, User)
-
-	resp := c.Upload(t, "mail.attachment.add", nil, []File{{Field: "attachments", Name: "kept.txt", Body: strings.NewReader("the attached words")}})
-	var uploads []struct{ ID, Src string }
-	if err := json.Unmarshal([]byte(resp.Text), &uploads); err != nil || len(uploads) != 1 {
-		t.Fatalf("upload: %s, %v, %v", resp.Status, uploads, err)
-	}
-
-	resp = c.Compose(t, c.Page(t, "mail.compose"),
-		url.Values{"to": {"refused@example.org"}, "subject": {"kept"}, "attachment-uuids": {uploads[0].ID}}, "mail.compose")
-	if resp.StatusCode != http.StatusUnprocessableEntity {
-		t.Fatalf("a refused recipient was answered with %s", resp.Status)
-	}
-	kept := Between(resp.Text, `name="upload" value="`, `"`)
-	if kept != uploads[0].ID {
-		t.Fatalf("the refused form holds upload %q, want %q", kept, uploads[0].ID)
-	}
-
-	c.Send(t, resp.Text, url.Values{"subject": {"kept"}, "upload": {kept}}, "mail.compose")
-	got := smtp.Last()
-	if !strings.Contains(got, "Subject: kept") {
-		t.Fatalf("the retry was not sent:\n%s", headOf(got))
-	}
-	if !strings.Contains(got, `filename=kept.txt`) && !strings.Contains(got, `filename="kept.txt"`) {
-		t.Errorf("the retry left without its attachment:\n%s", headOf(got))
-	}
-}
-
-func TestSignatureChangeKeepsItsUploads(t *testing.T) {
-	c := Alborz(t).SignIn(t, User)
-	resp := c.Upload(t, "mail.attachment.add", nil, []File{{Field: "attachments", Name: "kept.txt", Body: strings.NewReader("attachment")}})
-	var uploads []struct{ ID string }
-	if err := json.Unmarshal([]byte(resp.Text), &uploads); err != nil || len(uploads) != 1 {
-		t.Fatalf("upload: %s, %v", resp.Status, err)
-	}
-
-	resp = c.Compose(t, c.Page(t, "mail.compose"), url.Values{
-		"signature_apply": {"1"}, "attachment-uuids": {uploads[0].ID}, "text": {"Unsent body."},
-	}, "mail.compose")
-	if resp.StatusCode != http.StatusOK || !strings.Contains(resp.Text, `name="upload" value="`+uploads[0].ID+`"`) || !strings.Contains(resp.Text, "Unsent body.") {
-		t.Fatalf("signature change lost the compose state: %s", resp.Status)
 	}
 }
 

@@ -70,7 +70,12 @@ var TemplateFuncs = template.FuncMap{
 		}
 		return href + sep + "from=" + web.QueryValue(list)
 	},
-	"mod": func(a, b int) int { return a % b },
+	"mod": func(a, b int) int {
+		if b == 0 {
+			return a
+		}
+		return a % b
+	},
 	// PARTSTAT arrives upper case and the locale keys are not.
 	"lower": strings.ToLower,
 	// So a template can ask whether a date is set without the caller passing a zero time.

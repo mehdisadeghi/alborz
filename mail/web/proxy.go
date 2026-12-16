@@ -6,7 +6,6 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	"git.mehdix.org/alborz/web"
@@ -73,7 +72,7 @@ func proxyImageBody(resp *http.Response) ([]byte, string, error) {
 	if mediaType == "" || mediaType == "application/octet-stream" {
 		mediaType = http.DetectContentType(body)
 	}
-	if !strings.HasPrefix(mediaType, "image/") {
+	if !shownTypes[mediaType] {
 		return nil, "", web.NewError(http.StatusBadRequest, "invalid resource type")
 	}
 	return body, mediaType, nil

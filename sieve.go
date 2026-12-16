@@ -120,7 +120,10 @@ func (s *Server) SieveEnabled(domain string) bool {
 }
 
 func (s *Server) dialSieve(domain, username, password string) (SieveClient, error) {
-	d, _ := s.upstreamsFor(domain)
+	d, ok := s.upstreamsFor(domain)
+	if !ok {
+		return nil, fmt.Errorf("no ManageSieve upstream for domain %q", domain)
+	}
 	if d.sieve.host == "" {
 		return nil, fmt.Errorf("ManageSieve is disabled for domain %q", domain)
 	}

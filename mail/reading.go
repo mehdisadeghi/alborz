@@ -86,6 +86,7 @@ func ZipAttachments(ctx context.Context, login *alborz.Login, mboxName string, u
 		}
 		archive := zip.NewWriter(open(env))
 		if err := writeAttachments(archive, entity, map[string]int{}, ""); err != nil {
+			archive.Close()
 			return err
 		}
 		return archive.Close()
@@ -368,8 +369,10 @@ func unsubscribeMail(settings *Settings, trust deliveryTrust, msg *IMAPMessage) 
 	}
 	// The request leaves from the account the list wrote to, not the browser's active one.
 	q.Set("account", trust.owner(msg))
-	if from := writeAs(settings, trust, msg, msg.Envelope.To, msg.Envelope.Cc); from != "" {
-		q.Set("from", from)
+	if msg.Envelope != nil {
+		if from := writeAs(settings, trust, msg, msg.Envelope.To, msg.Envelope.Cc); from != "" {
+			q.Set("from", from)
+		}
 	}
 	return q
 }
@@ -552,7 +555,7 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 	}
 	sent := sentFolder(sb.Mailboxes)
 	needsThread := func() bool {
-		return msg != nil && (len(msg.Envelope.InReplyTo) > 0 || msg.References != "" || (sent != "" && r.Mailbox == sent))
+		return msg != nil && msg.Envelope != nil && (len(msg.Envelope.InReplyTo) > 0 || msg.References != "" || (sent != "" && r.Mailbox == sent))
 	}
 	// Left to the page, the place and the thread take a queue turn of their own instead of holding the body up.
 	deferContext := func() bool { return r.Deferrable && (!placed || needsThread() || r.Merged) }
@@ -625,9 +628,11 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 			Header:  messageRootHeader(msg),
 			Trusted: trusted,
 			Auth:    authResults,
-			Subject: msg.Envelope.Subject,
 			From:    envelopeSender(msg.Envelope),
 			Known:   p.knownTo(r.Logins),
+		}
+		if msg.Envelope != nil {
+			evidence.Subject = msg.Envelope.Subject
 		}
 		if evidence.From != "" {
 			evidence.Name = msg.Envelope.From[0].Name
@@ -661,7 +666,7 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 	trust := p.newDeliveryTrust(r.Login, r.Settings)
 	// The alias shows only where To and Cc do not already name it.
 	deliveredTo := trust.alias(msg)
-	if addressed(deliveredTo, msg.Envelope.To, msg.Envelope.Cc) {
+	if msg.Envelope != nil && addressed(deliveredTo, msg.Envelope.To, msg.Envelope.Cc) {
 		deliveredTo = ""
 	}
 	opened := &Opened{Message: msg, Part: part, PartPath: partPath, Rail: sb, PermanentFlags: permanentFlags,

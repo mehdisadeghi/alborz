@@ -185,6 +185,9 @@ func (att *FormAttachment) WriteTo(w io.Writer) (int64, error) { return io.Copy(
 func (att *FormAttachment) MIMEType() string {
 	// TODO: retain params, e.g. "charset"?
 	t, _, _ := mime.ParseMediaType(att.ContentType)
+	if t == "" {
+		return "application/octet-stream"
+	}
 	return t
 }
 
@@ -296,9 +299,8 @@ func writeAttachment(mw *mail.Writer, att Attachment) error {
 	if err != nil {
 		return fmt.Errorf("failed to create attachment: %v", err)
 	}
-	defer aw.Close()
-
 	if _, err := att.WriteTo(aw); err != nil {
+		aw.Close()
 		return fmt.Errorf("failed to write attachment: %v", err)
 	}
 	if err := aw.Close(); err != nil {
@@ -355,9 +357,11 @@ func (msg *OutgoingMessage) WriteMessage(w io.Writer) error {
 		h.SetAddressList("Reply-To", replyTo)
 	}
 	if msg.Sender != "" {
-		if addr, err := aLabels(msg.Sender); err == nil {
-			h.SetAddressList("Sender", []*mail.Address{addr})
+		addr, err := aLabels(msg.Sender)
+		if err != nil {
+			return err
 		}
+		h.SetAddressList("Sender", []*mail.Address{addr})
 	}
 	if msg.InReplyTo != "" {
 		h.Set("In-Reply-To", msg.InReplyTo)

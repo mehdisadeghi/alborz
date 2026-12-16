@@ -26,8 +26,11 @@ func wholeView(form url.Values) (query, view string, whole bool) {
 		return "", "", false
 	}
 	next, err := url.Parse(form.Get("next"))
-	// A conversation is decided by THREAD; asking it again here would duplicate that page.
-	if err != nil || next.Query().Get("thread") != "" {
+	if err != nil {
+		return "", "", false
+	}
+	// A conversation is decided by THREAD; the whole-list intent does not reach it.
+	if next.Query().Get("thread") != "" {
 		return "", "", false
 	}
 	view = next.Query().Get("view")

@@ -158,7 +158,10 @@ func refuseLocal(_, address string, _ syscall.RawConn) error {
 // sharedAddressSpace is carrier-grade NAT (RFC 6598), which netip's IsPrivate omits.
 var sharedAddressSpace = netip.MustParsePrefix("100.64.0.0/10")
 
+// thisHost is the whole "this host" block: Go's IsGlobalUnicast excludes only 0.0.0.0 itself.
+var thisHost = netip.MustParsePrefix("0.0.0.0/8")
+
 func publicAddr(ip netip.Addr) bool {
 	ip = ip.Unmap()
-	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !sharedAddressSpace.Contains(ip)
+	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !sharedAddressSpace.Contains(ip) && !thisHost.Contains(ip)
 }

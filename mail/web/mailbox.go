@@ -404,7 +404,7 @@ func (p *plugin) handleNewMailbox(ctx *web.Context) error {
 			return render(http.StatusUnprocessableEntity, ctx.T("form.destinationneeded"))
 		}
 		data.SelectedAccount = account
-		if name == "" {
+		if badName(name) || delimiterOnly(name, location.Delimiter) {
 			return render(http.StatusUnprocessableEntity, ctx.T("form.nameneeded"))
 		}
 
@@ -421,6 +421,16 @@ func (p *plugin) handleNewMailbox(ctx *web.Context) error {
 	}
 
 	return render(http.StatusOK, "")
+}
+
+// badName reports a folder name that is empty, the parent reference "..", or carries a control char.
+func badName(name string) bool {
+	return name == "" || name == ".." || strings.ContainsFunc(name, func(r rune) bool { return r < 0x20 || r == 0x7f })
+}
+
+// delimiterOnly reports whether name is a bare dot or nothing but the folder's delimiter.
+func delimiterOnly(name string, delim rune) bool {
+	return name == "." || (delim != 0 && strings.Trim(name, string(delim)) == "")
 }
 
 func locationByKey(groups []NewMailboxLocationGroup, key string) (*NewMailboxLocation, string) {
@@ -508,17 +518,21 @@ func (p *plugin) handleRenameMailbox(ctx *web.Context) error {
 		return render(http.StatusOK, "")
 	}
 	name = strings.TrimSpace(ctx.FormValue("name"))
-	if name == "" {
+	var delim rune
+	old := mbox.Name()
+	for _, info := range ibase.Mailboxes {
+		if info.Name() == old {
+			delim = info.Delim
+			break
+		}
+	}
+	if badName(name) || delimiterOnly(name, delim) {
 		return render(http.StatusUnprocessableEntity, ctx.T("form.nameneeded"))
 	}
-	old := mbox.Name()
 	renamed := name
-	for _, info := range ibase.Mailboxes {
-		if info.Name() == old && info.Delim != 0 {
-			if at := strings.LastIndex(old, string(info.Delim)); at >= 0 {
-				renamed = old[:at+1] + name
-			}
-			break
+	if delim != 0 {
+		if at := strings.LastIndex(old, string(delim)); at >= 0 {
+			renamed = old[:at+1] + name
 		}
 	}
 	if renamed == old {
@@ -863,6 +877,9 @@ func (p *plugin) handleUnifiedAct(ctx *web.Context) error {
 	var act mail.Act
 	switch action {
 	case "move":
+		if to == "" {
+			return web.NewError(http.StatusBadRequest, "no target folder to move to")
+		}
 		act = p.MoveToRole(to, &landed)
 	case "flag":
 		add, del := mail.FlagColorFlags(ctx.FormValue("color"))

@@ -27,7 +27,10 @@ func handleGetAttachment(ctx *web.Context) error {
 	if !shownTypes[mimeType] {
 		mimeType = "application/octet-stream"
 		ctx.Response().Header().Set("Content-Disposition",
-			mime.FormatMediaType("attachment", map[string]string{"filename": held.Filename}))
+			downloadName(held.Filename, "attachment", ""))
+	} else {
+		// An inline raster stays an image, never a page of its own.
+		ctx.Response().Header().Set("X-Content-Type-Options", "nosniff")
 	}
 	return ctx.Stream(http.StatusOK, mimeType, held.Open())
 }

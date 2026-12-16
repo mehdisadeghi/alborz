@@ -80,7 +80,10 @@ func (s *Server) PasswdEnabled(domain string) bool {
 // current password counts against the reader as a refused sign-in does (ADR 30). The password
 // the login keeps for DAV and the account's own key are sealed under the new one.
 func (s *Server) ChangePassword(ctx context.Context, l *Login, current, next, from string) error {
-	d, _ := s.upstreamsFor(l.domain)
+	d, ok := s.upstreamsFor(l.domain)
+	if !ok {
+		return errors.New("no password server for the domain")
+	}
 	if d.passwd.network == "" {
 		return errors.ErrUnsupported
 	}

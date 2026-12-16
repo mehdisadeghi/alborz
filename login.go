@@ -120,6 +120,7 @@ type Login struct {
 	username, password string
 	domain             string
 	closed             chan struct{}
+	closeOnce          sync.Once
 	pings              chan struct{}
 	// recheck asks the reaper whether a login past its idle limit is still wanted.
 	recheck chan struct{}
@@ -494,13 +495,7 @@ func (l *Login) SetMailBasicAuth(req *http.Request) {
 }
 
 // Close ends the login.
-func (l *Login) Close() {
-	select {
-	case <-l.closed:
-	default:
-		close(l.closed)
-	}
-}
+func (l *Login) Close() { l.closeOnce.Do(func() { close(l.closed) }) }
 
 // Locked reports an account whose encryption is on and whose key this login could not open: its password
 // changed and no other login held the key.

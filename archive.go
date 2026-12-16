@@ -22,7 +22,9 @@ const (
 	archiveFormat   = 1
 	// ArchiveMaxSize bounds an archive read: it is held whole, so a broken one writes nothing.
 	ArchiveMaxSize = 256 << 20
-	settingsDir    = "settings"
+	// ArchiveMaxFiles caps the entries an archive holds, each read whole.
+	ArchiveMaxFiles = 4096
+	settingsDir     = "settings"
 )
 
 // ErrNotArchive is a file that is not an archive alborz wrote, or one cut short.
@@ -129,8 +131,18 @@ func readArchive(r io.Reader) (map[string][]byte, error) {
 			continue
 		}
 		name := path.Clean(h.Name)
+		// An entry named "" cleans to ".", which names no file.
+		if name == "." {
+			continue
+		}
 		if path.IsAbs(name) || name == ".." || strings.HasPrefix(name, "../") {
 			return nil, fmt.Errorf("%w: %q leaves the archive", ErrNotArchive, h.Name)
+		}
+		if len(files) >= ArchiveMaxFiles {
+			return nil, fmt.Errorf("%w: over %d files", ErrNotArchive, ArchiveMaxFiles)
+		}
+		if _, dup := files[name]; dup {
+			return nil, fmt.Errorf("%w: %q appears twice", ErrNotArchive, h.Name)
 		}
 		if files[name], err = io.ReadAll(tr); err != nil {
 			return nil, fmt.Errorf("%w: %v", ErrNotArchive, err)
@@ -140,8 +152,11 @@ func readArchive(r io.Reader) (map[string][]byte, error) {
 		return nil, fmt.Errorf("%w: over %d MiB", ErrNotArchive, ArchiveMaxSize>>20)
 	}
 	var manifest archiveManifestRecord
-	if err := json.Unmarshal(files[archiveManifest], &manifest); err != nil || manifest.Format == 0 {
+	if err := json.Unmarshal(files[archiveManifest], &manifest); err != nil {
 		return nil, fmt.Errorf("%w: no %s", ErrNotArchive, archiveManifest)
+	}
+	if manifest.Format != archiveFormat {
+		return nil, fmt.Errorf("%w: format %d, not %d", ErrNotArchive, manifest.Format, archiveFormat)
 	}
 	return files, nil
 }
@@ -182,7 +197,7 @@ func importSettings(ctx context.Context, l *Login, files map[string][]byte) ([]I
 	var notes []ImportNote
 	for _, file := range slices.Sorted(maps.Keys(files)) {
 		name, ok := strings.CutSuffix(file, ".json")
-		if !ok || name == httpPasswordKey || name == keyEntry {
+		if !ok || name == "" || name == httpPasswordKey || name == keyEntry {
 			continue
 		}
 		if !json.Valid(files[file]) {

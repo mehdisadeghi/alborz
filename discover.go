@@ -16,7 +16,8 @@ func srvName(service, domain string) string {
 func discoverTCPContext(ctx context.Context, service, name string) (string, error) {
 	_, addrs, err := net.DefaultResolver.LookupSRV(ctx, service, "tcp", name)
 	if dnsErr, ok := err.(*net.DNSError); ok {
-		if dnsErr.IsTemporary {
+		// A name that does not exist means no service; any other failure is worth surfacing.
+		if !dnsErr.IsNotFound {
 			return "", err
 		}
 	} else if err != nil {

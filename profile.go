@@ -80,7 +80,7 @@ type Page struct {
 // Within is the page in a list of total rows. A page past the end is the
 // last one: the list may have shrunk since the link was drawn.
 func (p Page) Within(total int) Page {
-	p.Number = min(p.Number, max(0, (total-1)/p.Size))
+	p.Number = min(p.Number, max(0, (total-1)/max(1, p.Size)))
 	return p
 }
 

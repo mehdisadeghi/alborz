@@ -68,6 +68,8 @@ func streamMbox(ctx *web.Context, refs []mail.Ref, name string, strip bool) erro
 		refs = refs[n:]
 		s := ctx.LoginFor(run[0].Account)
 		if s == nil {
+			// The run is dropped, and the file says nothing; say it in the log.
+			ctx.Logger().Printf("export: account %s is signed out, %d messages skipped", run[0].Account, len(run))
 			continue
 		}
 		err := mail.ExportRun(ctx.Request().Context(), ctx.Logger(), s, run, archive, strip, ctx.T("mailbox.attachmentremoved"), begin, res.Flush)

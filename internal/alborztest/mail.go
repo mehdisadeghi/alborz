@@ -18,7 +18,7 @@ func (c *Client) Compose(t *testing.T, page string, fields url.Values, route str
 	}
 	form := url.Values{
 		"message_id":  {mid},
-		"in_reply_to": {Between(page, `name="in_reply_to" value="`, `"`)},
+		"in_reply_to": {strings.NewReplacer("&lt;", "<", "&gt;", ">").Replace(Between(page, `name="in_reply_to" value="`, `"`))},
 		"from":        {User}, "to": {"friend@example.org"},
 		"subject": {"direction"}, "text": {"سلام\n\nEnglish."},
 	}

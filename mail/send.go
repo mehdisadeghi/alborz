@@ -463,5 +463,5 @@ func (p *Mailboxes) OwnIdentity(login *alborz.Login, settings *Settings, want st
 
 // ReplyIdentity answers a mail to an identity by that identity; Cc counts too.
 func (p *Mailboxes) ReplyIdentity(login *alborz.Login, settings *Settings, msg *IMAPMessage) string {
-	return writeAs(settings, p.newDeliveryTrust(login, settings), msg, msg.Envelope.To, msg.Envelope.Cc)
+	return writeAs(settings, p.newDeliveryTrust(login, settings), msg, envOf(*msg).To, envOf(*msg).Cc)
 }

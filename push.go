@@ -172,13 +172,12 @@ func (p *Pushes) SignedOut(account, session string) error {
 // gets each item at most once (ADR 74). What was sent longer than pushSentKeep ago is let go.
 func (p *Pushes) Claim(endpoint, item string, now time.Time) (bool, error) {
 	sent := pushOwner + "/sent/" + p.names.Of(endpoint) + "/"
-	first := false
+	fresh := false
 	err := p.db.Update(func(tx kv.Tx) error {
 		at := sent + p.names.Of(item)
 		if tx.Get(at) != nil {
 			return nil
 		}
-		first = true
 		err := kv.DeleteExpired(tx, sent, now, func(_ string, sealed []byte) (time.Time, bool) {
 			var when time.Time
 			raw, err := p.key.Open(sealed)
@@ -194,9 +193,14 @@ func (p *Pushes) Claim(endpoint, item string, now time.Time) (bool, error) {
 		if err != nil {
 			return err
 		}
-		return tx.Put(at, p.key.Seal(stamp))
+		if err := tx.Put(at, p.key.Seal(stamp)); err != nil {
+			return err
+		}
+		fresh = true
+		return nil
 	})
-	return first, err
+	// Only a committed claim counts as the first; a rolled-back one wrote nothing.
+	return fresh && err == nil, err
 }
 
 // reseal moves the account's devices under the key the ring gives it now.

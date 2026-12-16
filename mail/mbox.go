@@ -331,6 +331,9 @@ func messageHeaders(raw []byte) (string, time.Time) {
 
 const mboxSeparator = "From "
 
+// maxImportMessage bounds one message of an import, so a huge .eml cannot pin the heap.
+const maxImportMessage = 128 << 20
+
 // A file that does not open with a separator is one message, as a dropped .eml is.
 func mboxMessages(r io.Reader) func() ([]byte, error) {
 	buffered := bufio.NewReader(r)
@@ -341,9 +344,12 @@ func mboxMessages(r io.Reader) func() ([]byte, error) {
 				return nil, io.EOF
 			}
 			done = true
-			raw, err := io.ReadAll(buffered)
+			raw, err := io.ReadAll(io.LimitReader(buffered, maxImportMessage+1))
 			if err == nil && len(raw) == 0 {
 				return nil, io.EOF
+			}
+			if len(raw) > maxImportMessage {
+				return nil, fmt.Errorf("message larger than %d bytes", maxImportMessage)
 			}
 			return pgp.CRLF(raw), err
 		}
@@ -355,7 +361,11 @@ func mboxMessages(r io.Reader) func() ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		return io.ReadAll(message)
+		raw, err := io.ReadAll(io.LimitReader(message, maxImportMessage+1))
+		if len(raw) > maxImportMessage {
+			return nil, fmt.Errorf("message larger than %d bytes", maxImportMessage)
+		}
+		return raw, err
 	}
 }
 

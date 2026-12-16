@@ -37,6 +37,9 @@ var Build = sync.OnceValues(func() (full, short string) {
 			continue
 		}
 		// A pseudo-version ends in the commit's first twelve digits.
+		if len(s.Value) < 12 {
+			continue
+		}
 		if _, mark, ok := strings.Cut(full, "-"+s.Value[:12]); ok {
 			return full, s.Value[:7] + mark
 		}
@@ -433,6 +436,9 @@ func (s *Server) parseIMAPUpstream(domain string) error {
 		d.imap.tls = true
 	case "imap+insecure":
 		d.imap.insecure = true
+	case "imap":
+	default:
+		return fmt.Errorf("domain %q: unknown scheme %q", domain, u.Scheme)
 	}
 
 	d.imap.host = hostWithDefaultPort(u.Host, u.Scheme == "imaps", "993", "143")
@@ -479,6 +485,9 @@ func (s *Server) parseSMTPUpstream(domain string) error {
 		d.smtp.tls = true
 	case "smtp+insecure":
 		d.smtp.insecure = true
+	case "smtp":
+	default:
+		return fmt.Errorf("domain %q: unknown scheme %q", domain, u.Scheme)
 	}
 
 	d.smtp.host = hostWithDefaultPort(u.Host, u.Scheme == "smtps", "465", "587")

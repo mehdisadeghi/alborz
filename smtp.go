@@ -7,7 +7,10 @@ import (
 )
 
 func (s *Server) dialSMTP(domain string) (*smtp.Client, error) {
-	d, _ := s.upstreamsFor(domain)
+	d, ok := s.upstreamsFor(domain)
+	if !ok {
+		return nil, fmt.Errorf("no SMTP upstream for domain %q", domain)
+	}
 	if d.smtp.host == "" {
 		return nil, fmt.Errorf("SMTP is disabled for domain %q", domain)
 	}

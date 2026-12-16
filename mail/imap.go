@@ -278,6 +278,9 @@ type IMAPMessage struct {
 
 // Date is the sender's Date, or INTERNALDATE when that did not parse.
 func (msg *IMAPMessage) Date() time.Time {
+	if msg.FetchMessageBuffer == nil {
+		return time.Time{}
+	}
 	if msg.Envelope != nil && !msg.Envelope.Date.IsZero() {
 		return msg.Envelope.Date
 	}

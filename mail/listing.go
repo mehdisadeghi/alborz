@@ -266,6 +266,13 @@ func (p *Mailboxes) gather(ctx context.Context, logins []*alborz.Login, spec lis
 	return merged, down, nil
 }
 
+func envOf(m IMAPMessage) *imap.Envelope {
+	if m.FetchMessageBuffer == nil || m.Envelope == nil {
+		return &imap.Envelope{}
+	}
+	return m.Envelope
+}
+
 func unifiedLess(sortKey string, reverse bool) func(a, b IMAPMessage) int {
 	byDate := func(a, b IMAPMessage) int {
 		return b.Date().Compare(a.Date())
@@ -274,11 +281,11 @@ func unifiedLess(sortKey string, reverse bool) func(a, b IMAPMessage) int {
 	switch sortKey {
 	case "from":
 		cmp = func(a, b IMAPMessage) int {
-			return strings.Compare(strings.ToLower(envelopeName(a.Envelope.From)), strings.ToLower(envelopeName(b.Envelope.From)))
+			return strings.Compare(strings.ToLower(envelopeName(envOf(a).From)), strings.ToLower(envelopeName(envOf(b).From)))
 		}
 	case "subject":
 		cmp = func(a, b IMAPMessage) int {
-			return strings.Compare(strings.ToLower(a.Envelope.Subject), strings.ToLower(b.Envelope.Subject))
+			return strings.Compare(strings.ToLower(envOf(a).Subject), strings.ToLower(envOf(b).Subject))
 		}
 	case "size":
 		cmp = func(a, b IMAPMessage) int {

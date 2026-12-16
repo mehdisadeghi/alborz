@@ -3,7 +3,6 @@ package mail
 import (
 	"fmt"
 	"net/mail"
-	"net/url"
 	"strconv"
 	"strings"
 
@@ -24,12 +23,8 @@ func ParseUID(s string) (imap.UID, error) {
 
 // ParseMessageRef reads the mailbox and uid a form names.
 func ParseMessageRef(mboxString, uidString string) (string, imap.UID, error) {
-	mboxName, err := url.PathUnescape(mboxString)
-	if err != nil {
-		return "", 0, fmt.Errorf("invalid mailbox name: %v", err)
-	}
 	uid, err := ParseUID(uidString)
-	return mboxName, uid, err
+	return mboxString, uid, err
 }
 
 // ParseUIDs reads the UIDs a form names.

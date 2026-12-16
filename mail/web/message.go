@@ -2,7 +2,6 @@ package web
 
 import (
 	"fmt"
-	"html/template"
 	"io"
 	"mime"
 	"net/http"
@@ -25,7 +24,7 @@ type MessageRenderData struct {
 	View           any
 	MailboxPage    int
 	ContextPending bool
-	ContextURL     template.URL
+	ContextURL     string
 
 	// AuthResults is what the receiving server said about the sender's domain.
 	AuthResults *mail.AuthResults
@@ -85,7 +84,11 @@ func handleDownloadMessage(ctx *web.Context, plain bool) error {
 				// No charset can be right for a whole message whose parts each name their own.
 				return ctx.Stream(http.StatusOK, "text/plain; charset=utf-8", lit)
 			}
-			ctx.Response().Header().Set("Content-Disposition", downloadName(env.Subject, fmt.Sprint(uid), ".eml"))
+			name := ""
+			if env != nil {
+				name = env.Subject
+			}
+			ctx.Response().Header().Set("Content-Disposition", downloadName(name, fmt.Sprint(uid), ".eml"))
 			return ctx.Stream(http.StatusOK, "message/rfc822", lit)
 		}))
 	})
@@ -103,7 +106,7 @@ func withMessageRef(ctx *web.Context, f func(string, imap.UID) error) error {
 // into an error page; ended cleanly, a short file would look complete.
 func streamed(ctx *web.Context, err error) error {
 	if err != nil && ctx.Response().Committed {
-		ctx.Logger().Printf("%s: %v", ctx.Request().URL.Path, err)
+		ctx.Logger().Printf("%q: %v", ctx.Request().URL.Path, err)
 		panic(http.ErrAbortHandler)
 	}
 	return err
@@ -112,7 +115,11 @@ func streamed(ctx *web.Context, err error) error {
 func handleDownloadAttachments(ctx *web.Context) error {
 	return withMessageRef(ctx, func(mboxName string, uid imap.UID) error {
 		return streamed(ctx, mail.ZipAttachments(ctx.Request().Context(), ctx.Login, mboxName, uid, func(env *imap.Envelope) io.Writer {
-			ctx.Response().Header().Set("Content-Disposition", downloadName(env.Subject, fmt.Sprint(uid), ".zip"))
+			name := ""
+			if env != nil {
+				name = env.Subject
+			}
+			ctx.Response().Header().Set("Content-Disposition", downloadName(name, fmt.Sprint(uid), ".zip"))
 			ctx.Response().Header().Set("Content-Type", "application/zip")
 			ctx.Response().WriteHeader(http.StatusOK)
 			return ctx.Response()
@@ -134,9 +141,7 @@ func handleDownloadPart(ctx *web.Context, mboxName string, uid imap.UID, partPat
 		}
 		// Never serve text/html and the like inline.
 		if mimeType != "text/plain" || strings.EqualFold(disposition, "attachment") {
-			ctx.Response().Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{
-				"filename": name,
-			}))
+			ctx.Response().Header().Set("Content-Disposition", downloadName(name, "part", ""))
 		}
 		if size >= 0 {
 			ctx.Response().Header().Set("Content-Length", fmt.Sprint(size))
@@ -239,7 +244,11 @@ func (p *plugin) handleGetPart(ctx *web.Context) error {
 
 	ibase := assembleIMAPBase(ctx, web.NewBaseRenderData(ctx), mboxName, shown.Rail, railView)
 	ibase.SidebarAccounts = p.sidebarAccounts(ctx)
-	ibase.WithTitle(msg.Envelope.Subject).WithItem()
+	if msg.Envelope == nil {
+		msg.Envelope = &imap.Envelope{}
+	}
+	subject := msg.Envelope.Subject
+	ibase.WithTitle(subject).WithItem()
 	mbox := ibase.Mailbox
 
 	nav := neighbours(ctx, mbox.Name(), shown.Place)
@@ -251,15 +260,20 @@ func (p *plugin) handleGetPart(ctx *web.Context) error {
 		}
 	}
 	contextURL := *ctx.Request().URL
+	// A folder whose count the server never sent has no page to place the message in.
+	mailboxPage := 0
+	if mbox.NumMessages != nil {
+		mailboxPage = int(*mbox.NumMessages-msg.SeqNum) / messagesPerPage
+	}
 	data := &MessageRenderData{
 		ContextPending:     shown.DeferContext,
-		ContextURL:         template.URL(contextURL.RequestURI()),
+		ContextURL:         contextURL.RequestURI(),
 		IMAPBaseRenderData: *ibase,
 		Message:            msg,
 		Part:               msg.PartByPath(partPath),
 		AsText:             asText,
 		View:               view.Body,
-		MailboxPage:        int(*mbox.NumMessages-msg.SeqNum) / messagesPerPage,
+		MailboxPage:        mailboxPage,
 		Neighbours:         nav,
 		Query:              query,
 		AuthResults:        shown.AuthResults,

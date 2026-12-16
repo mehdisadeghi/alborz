@@ -8,7 +8,7 @@ returns to the browser. **Quit Alborz** stops the local server. The normal
 Closing the browser leaves Alborz running; launching again opens the same instance.
 The desktop server listens only on
 `127.0.0.1:1323` by default (override with `-addr 127.0.0.1:<port>` or `addr` in
-`config.toml`), with the browser address `http://localhost:1323`. A conflicting
+`config.toml`), with the browser address `http://127.0.0.1:1323`. A conflicting
 process on that port produces an explicit startup error.
 
 First launch shows a one-time setup code. Copy it into the browser setup page.

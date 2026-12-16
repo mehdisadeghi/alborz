@@ -279,10 +279,6 @@ func followers(t *testing.T, f *feed) (first, second *Client, path string) {
 	return first, second, path
 }
 
-func TestAnotherAlborzFollowsTheSameList(t *testing.T) {
-	followers(t, startFeed(t))
-}
-
 func TestARenameTravels(t *testing.T) {
 	first, second, path := followers(t, startFeed(t))
 	resp := first.Post(t, "calendar.collection", url.Values{"name": {"Feasts"}, "color": {"#654321"}}, path)

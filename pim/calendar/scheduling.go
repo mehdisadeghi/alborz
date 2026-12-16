@@ -460,9 +460,12 @@ type Attendee struct {
 	Status string
 }
 
-func ReadInvitation(cal *ical.Calendar, mine []string) *Invitation {
+func ReadInvitation(cal *ical.Calendar, mine []string) (*Invitation, error) {
 	event := itip.Series(cal)
 	if event == nil {
+		if len(cal.Events()) == 0 {
+			return nil, errors.New("the invitation carries no event")
+		}
 		event = cal.Events()[0].Component
 	}
 	inv := &Invitation{Method: itip.Method(cal)}
@@ -489,5 +492,5 @@ func ReadInvitation(cal *ical.Calendar, mine []string) *Invitation {
 			inv.Mine = who.Status
 		}
 	}
-	return inv
+	return inv, nil
 }

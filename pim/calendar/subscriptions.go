@@ -86,7 +86,10 @@ func feedBehindPage(u *url.URL) (string, bool) {
 	cid := strings.TrimRight(u.Query().Get("cid"), "=")
 	id, err := base64.RawStdEncoding.DecodeString(cid)
 	if err != nil {
-		return "", false
+		// A cid pasted from a URL carries the URL-safe alphabet.
+		if id, err = base64.RawURLEncoding.DecodeString(cid); err != nil {
+			return "", false
+		}
 	}
 	// Escaped as Google's public address is, so both pastes meet as one.
 	return fmt.Sprintf(googleFeedFormat, url.QueryEscape(string(id))), true
@@ -110,13 +113,13 @@ type feeds struct {
 
 	// Both are by feed address: accounts following one feed share its fetch.
 	mu       sync.Mutex
-	fetching map[string]bool
+	fetching map[string]chan struct{}
 	failed   map[string]time.Time
 }
 
 func openFeeds(srv *alborz.Server, st *store.Store) *feeds {
 	f := &feeds{client: srv.Outgoing.Remote(alborz.RoundTripTimeout), log: srv.Logger(), store: st,
-		fetching: map[string]bool{}, failed: map[string]time.Time{}}
+		fetching: map[string]chan struct{}{}, failed: map[string]time.Time{}}
 	srv.Schedule.Add(feedTick, f.round)
 	return f
 }
@@ -137,15 +140,18 @@ func refreshEvery(cal *ical.Calendar) time.Duration {
 // GET, a failed one changes nothing.
 func (f *feeds) refresh(ctx context.Context, url string) error {
 	f.mu.Lock()
-	if f.fetching[url] {
+	if ch, ok := f.fetching[url]; ok {
 		f.mu.Unlock()
+		<-ch
 		return nil
 	}
-	f.fetching[url] = true
+	ch := make(chan struct{})
+	f.fetching[url] = ch
 	f.mu.Unlock()
 	defer func() {
 		f.mu.Lock()
 		delete(f.fetching, url)
+		close(ch)
 		f.mu.Unlock()
 	}()
 

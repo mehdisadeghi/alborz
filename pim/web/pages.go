@@ -1237,7 +1237,10 @@ func (pg Page) HandleExportAll(list, filename string) func(*web.Context) error {
 				return err
 			}
 			// Two collections of one name are two files.
-			name := coll.Name
+			name := strings.ReplaceAll(path.Base(strings.ReplaceAll(coll.Name, "\\", "/")), ":", "")
+			if name == "/" || name == "." || name == ".." {
+				name = "export"
+			}
 			if taken[name]++; taken[name] > 1 {
 				name = fmt.Sprintf("%s %d", name, taken[name])
 			}

@@ -315,17 +315,17 @@ func logDAVExchange(l *log.Logger, req *http.Request, resp *http.Response, err e
 		}
 	}
 	if err != nil {
-		l.Printf("dav: %s %s error=%v%s", req.Method, req.URL.Path, err, q)
+		l.Printf("dav: %s %q error=%v%s", req.Method, req.URL.Path, err, q)
 		return
 	}
 	b, e := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	if e != nil {
-		l.Printf("dav: %s %s status=%d read error=%v%s", req.Method, req.URL.Path, resp.StatusCode, e, q)
+		l.Printf("dav: %s %q status=%d read error=%v%s", req.Method, req.URL.Path, resp.StatusCode, e, q)
 		return
 	}
 	resp.Body = io.NopCloser(bytes.NewReader(b))
-	l.Printf("dav: %s %s status=%d bytes=%d events=%d todos=%d cards=%d%s",
+	l.Printf("dav: %s %q status=%d bytes=%d events=%d todos=%d cards=%d%s",
 		req.Method, req.URL.Path, resp.StatusCode, len(b),
 		bytes.Count(b, []byte("BEGIN:VEVENT")), bytes.Count(b, []byte("BEGIN:VTODO")),
 		bytes.Count(b, []byte("BEGIN:VCARD")), q)

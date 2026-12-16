@@ -283,14 +283,19 @@ func (pg Page) HandleAnswer(p *dav.Provider, accept bool) func(*web.Context) err
 		if !here || home != account {
 			return alborz.NotFound("notfound.invitation")
 		}
-		if _, err := p.Store.Share(ref, account); err != nil {
-			return alborz.NotFound("notfound.invitation")
-		}
 		c, err := p.Store.Collection(ref)
 		if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				return alborz.NotFound("notfound.invitation")
+			}
 			return err
 		}
+		// The ended and answered gate stands inside Answer's transaction, so an answer landing between
+		// cannot be swept away.
 		if err := p.Store.Answer(ref, account, accept); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				return alborz.NotFound("notfound.invitation")
+			}
 			return err
 		}
 		back := ctx.NextOr(ctx.URL(pg.section(ctx, c.Components).List))

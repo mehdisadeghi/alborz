@@ -137,6 +137,9 @@ func parsePath(p string) (place, error) {
 	at.ref = Ref{Owner: at.home, ID: name}
 	if shared {
 		at.ref.Owner = strings.ToLower(owner)
+		if at.ref.Owner == "" || strings.ContainsFunc(at.ref.Owner, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+			return place{}, errNoSuchPath
+		}
 	}
 	if len(parts) == 4 {
 		at.object = parts[3]

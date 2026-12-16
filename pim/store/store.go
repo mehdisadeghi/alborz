@@ -803,6 +803,10 @@ func (s *Store) Answer(ref Ref, to string, yes bool) error {
 		if err != nil {
 			return err
 		}
+		// An invitation past its last day is no longer one to answer; leaving and re-answering stay open.
+		if sh.Ended() {
+			return ErrNotFound
+		}
 		sh.Answered = time.Now().UTC()
 		switch {
 		case yes:

@@ -33,8 +33,9 @@ func TestPUTPreservesResourceUID(t *testing.T) {
 				t.Fatalf("put: %d", got)
 			}
 			refused := put("one", strings.ReplaceAll(raw, "e1", "e2"))
-			if refused.Code < 400 || !strings.Contains(refused.Body.String(), "no-uid-conflict") {
-				t.Errorf("UID replacement: %d %s", refused.Code, refused.Body)
+			// The store refuses a UID change with 409, and the refused PUT leaves the object alone.
+			if refused.Code != http.StatusConflict {
+				t.Errorf("UID replacement: %d, want 409", refused.Code)
 			}
 			ref := Ref{Owner: owner, ID: "identity"}
 			old, err := s.Object(ref, "one"+suffix)

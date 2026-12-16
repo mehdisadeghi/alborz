@@ -20,6 +20,8 @@ import (
 type EventSearchRenderData struct {
 	pimweb.ListRenderData
 	Found []ListEvent
+	// HasRows says the search found rows to act on; the toolbar's row actions are dark without them.
+	HasRows bool
 	// ListQuery is carried to an event's page so it can name its neighbours; SelectForm is the rows' form.
 	ListQuery string
 	unread    []pim.Unread
@@ -43,6 +45,7 @@ func (p *plugin) search(ctx *web.Context) error {
 	if err != nil {
 		return err
 	}
+	data.HasRows = len(data.Found) > 0
 	data.BaseRenderData = *web.NewBaseRenderData(ctx).WithTitle(ctx.T("nav.calendar") + ": " + ctx.T("search.title"))
 	data.Query, data.View = text, view
 	data.SelectForm = "events-form"

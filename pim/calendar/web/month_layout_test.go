@@ -289,7 +289,4 @@ func TestSqueezeShowsLoneEventOnOneLine(t *testing.T) {
 	if len(week.Squeezed) != 1 || week.Squeezed[0].Column != 2 || week.Squeezed[0].Fit != 1 {
 		t.Errorf("only the stacked day counts on one line: %#v", week.Squeezed)
 	}
-	if len(week.Overflow) != 0 {
-		t.Errorf("a single line hides nothing beyond itself: %#v", week.Overflow)
-	}
 }

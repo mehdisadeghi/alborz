@@ -23,7 +23,6 @@ func TestFoldReadsEveryCaseAsOne(t *testing.T) {
 		{"كتاب", "کتاب", true},
 		// A letter with a mark is another letter, and text without case is itself.
 		{"Bar", "Bär", false},
-		{"کتاب", "کتاب", true},
 		{"کتاب", "کباب", false},
 	} {
 		if got := Fold(tc.a) == Fold(tc.b); got != tc.same {

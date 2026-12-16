@@ -3,16 +3,16 @@
 {{ end }}
 
 {{ define "before-main" }}
-    {{ template "next-form" (dict "id" "events-form" "next" $.GlobalData.URL.RequestURI) }}
+    {{ template "next-form" (dict "id" "events-form" "next" $.GlobalData.URL.RequestURI "bulk" true) }}
 {{ end }}
 
 
 {{ define "main" }}
         {{ template "toolbar-head" (dict "g" . "title" ($.T "search.title") "selectall" true "newhref" (url "calendar.event.create") "back" .GlobalData.URL.RequestURI "newlabel" ($.T "calendar.new")) }}
           <span class="icon-group">
-            {{ template "action-icon" (dict "icon" "trash" "label" ($.T "common.delete") "class" "icon-danger" "form" "events-form" "formaction" (url "calendar.events.delete") "priority" 11) }}
+            {{ template "action-icon" (dict "icon" "trash" "label" ($.T "common.delete") "class" "icon-danger" "form" "events-form" "formaction" (and .HasRows (url "calendar.events.delete")) "priority" 11) }}
           </span>
-          {{ template "pim-copy-menu" (dict "g" $ "form" "events-form" "action" (url "calendar.events.copy")) }}
+          {{ template "pim-copy-menu" (dict "g" $ "form" "events-form" "action" (url "calendar.events.copy") "disabled" (not .HasRows)) }}
         {{ template "toolbar-end" }}
             {{ template "pim-list-controls" (dict
                "search" (dict "g" $ "query" .Query "placeholder" ($.T "calendar.searchph") "button" ($.T "mailbox.search"))

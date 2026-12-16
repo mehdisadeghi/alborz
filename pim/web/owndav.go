@@ -123,8 +123,14 @@ type davAccess struct {
 func (p *davPasswords) authenticate(srv *web.Server, username, password, source string) (davAccess, error) {
 	username = strings.ToLower(username)
 	now := time.Now()
+	refuse := func(err error) error {
+		if errors.As(err, new(alborz.AuthError)) {
+			srv.Logger().Printf("DAV auth refused for %q from %s", username, source)
+		}
+		return err
+	}
 	if was, ok := p.known(username, password, now); ok && was.refused != nil {
-		return davAccess{}, was.refused
+		return davAccess{}, refuse(was.refused)
 	}
 	device, err := srv.CheckDevicePassword(username, password, source, davPasswordLife)
 	switch {
@@ -133,7 +139,7 @@ func (p *davPasswords) authenticate(srv *web.Server, username, password, source 
 			keys: device.Keys(password)}, nil
 	case errors.As(err, new(alborz.AuthError)):
 		p.keep(username, password, err, now)
-		return davAccess{}, err
+		return davAccess{}, refuse(err)
 	case !errors.Is(err, alborz.ErrNoDevicePassword):
 		return davAccess{}, err
 	}
@@ -144,7 +150,7 @@ func (p *davPasswords) authenticate(srv *web.Server, username, password, source 
 	if err == nil || errors.As(err, new(alborz.AuthError)) {
 		p.keep(username, password, err, now)
 	}
-	return davAccess{}, err
+	return davAccess{}, refuse(err)
 }
 
 // readMethods are what a read-only device password may ask.

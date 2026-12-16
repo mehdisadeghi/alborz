@@ -168,6 +168,16 @@ func OpenMirror(dir string, kind Kind, root seal.Root, ring *keyring.Ring, gone 
 	return m, nil
 }
 
+// live reports whether the mirror still holds its db open; Close shuts it once closed is set.
+func (m *Mirror) live() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return !m.closed
+}
+
+// errMirrorClosed says a read or a sync met a mirror whose db Close has shut.
+var errMirrorClosed = errors.New("dav: mirror closed")
+
 func (m *Mirror) Close() error {
 	if m == nil {
 		return nil
@@ -212,6 +222,9 @@ func (m *Mirror) open(k string, sealed []byte, v any) error {
 }
 
 func scan[T any](m *Mirror, prefix string) ([]T, error) {
+	if !m.live() {
+		return nil, errMirrorClosed
+	}
 	var out []T
 	err := m.db.View(func(tx kv.Tx) error {
 		return tx.Scan(prefix, func(k string, sealed []byte) error {
@@ -225,6 +238,9 @@ func scan[T any](m *Mirror, prefix string) ([]T, error) {
 }
 
 func (m *Mirror) held(u, coll string) (mirrored, bool, error) {
+	if !m.live() {
+		return mirrored{}, false, errMirrorClosed
+	}
 	var h mirrored
 	var ok bool
 	err := m.db.View(func(tx kv.Tx) error {
@@ -653,7 +669,7 @@ func (m *Mirror) Forget(username string) {
 
 // Refresh syncs every held collection now; a sync under way is followed by a new one, as it may predate the change.
 func (m *Mirror) Refresh(ctx context.Context, who Principal, next http.RoundTripper) error {
-	if m == nil {
+	if m == nil || !m.live() {
 		return nil
 	}
 	u := m.user(who)
@@ -665,7 +681,8 @@ func (m *Mirror) Refresh(ctx context.Context, who Principal, next http.RoundTrip
 	ctx, cancel := context.WithTimeout(ctx, syncBudget)
 	defer cancel()
 	for _, h := range all {
-		for range 2 {
+		// A sync under way is waited out, then followed by a new one, as the doc promises.
+		for {
 			done, began := m.start(ctx, u, h.target())
 			select {
 			case <-done:
@@ -682,6 +699,9 @@ func (m *Mirror) Refresh(ctx context.Context, who Principal, next http.RoundTrip
 
 // round syncs the collections read since start ahead of staleness.
 func (m *Mirror) round(ctx context.Context, now time.Time) {
+	if !m.live() {
+		return
+	}
 	m.mu.Lock()
 	var users []string
 	for u, r := range m.readers {

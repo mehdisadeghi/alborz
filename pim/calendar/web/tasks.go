@@ -17,6 +17,7 @@ import (
 	"git.mehdix.org/alborz/search"
 	"git.mehdix.org/alborz/web"
 	"github.com/emersion/go-ical"
+	"github.com/emersion/go-webdav"
 	"github.com/emersion/go-webdav/caldav"
 )
 
@@ -383,6 +384,9 @@ func (p *plugin) move(ctx *web.Context) error {
 		},
 		Do: func(ctx *web.Context, ref pim.Ref[*caldav.Client]) error {
 			co, err := calendar.GetObject(ctx.Request().Context(), ref.Client, ref.Path)
+			if code, _ := webdav.HTTPErrorCode(err); code == http.StatusNotFound {
+				return alborz.NotFound("notfound.task")
+			}
 			if err != nil {
 				return fmt.Errorf("failed to get task: %w", err)
 			}

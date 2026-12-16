@@ -86,7 +86,7 @@ func (g scaleGuard) held(put *http.Request) ([]string, error) {
 		return nil, nil
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("dav: reading %s before writing it: %s", put.URL.Path, resp.Status)
+		return nil, fmt.Errorf("dav: reading %q before writing it: %s", put.URL.Path, resp.Status)
 	}
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {

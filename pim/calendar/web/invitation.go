@@ -47,7 +47,10 @@ func handleInvitationReply(ctx *web.Context) error {
 	if request == nil {
 		return web.NewError(http.StatusBadRequest, "this message carries no invitation")
 	}
-	inv := calendar.ReadInvitation(request, nil)
+	inv, err := calendar.ReadInvitation(request, nil)
+	if err != nil {
+		return web.NewError(http.StatusBadRequest, err.Error())
+	}
 	if inv.Organizer == "" {
 		return web.NewError(http.StatusBadRequest, "the invitation names no organizer to answer")
 	}
@@ -94,7 +97,12 @@ func messageInvitation(ctx *web.Context, msg *mail.IMAPMessage, mboxName string,
 		ctx.Logger().Printf("failed to read the account's addresses: %v", err)
 		return nil
 	}
-	return calendar.ReadInvitation(cal, mine)
+	inv, err := calendar.ReadInvitation(cal, mine)
+	if err != nil {
+		ctx.Logger().Printf("invitation not read: %v", err)
+		return nil
+	}
+	return inv
 }
 
 // invitationAt reads the scheduling message one mail carries; nil for none.
@@ -126,6 +134,10 @@ func sendScheduling(ctx *web.Context, msg *ical.Calendar, to []string) error {
 func (p *plugin) deleteEvent(ctx *web.Context, ref pim.Ref[*caldav.Client]) error {
 	co, err := calendar.GetObject(ctx.Request().Context(), ref.Client, ref.Path)
 	// An event that does not read has no attendees to tell, and is still the reader's to delete.
+	if code, _ := webdav.HTTPErrorCode(err); code == http.StatusNotFound {
+		// The object is already gone, so the delete below would have nothing to remove.
+		return nil
+	}
 	if err != nil && !errors.Is(err, alborz.ErrUnreadable) {
 		return err
 	}
@@ -204,7 +216,10 @@ func (p *plugin) applyInvitation(ctx *web.Context) error {
 	if msg == nil {
 		return web.NewError(http.StatusBadRequest, "this message carries no invitation")
 	}
-	inv := calendar.ReadInvitation(msg, nil)
+	inv, err := calendar.ReadInvitation(msg, nil)
+	if err != nil {
+		return web.NewError(http.StatusBadRequest, err.Error())
+	}
 	back := ctx.NextOr(ctx.URL("calendar.month"))
 
 	groups, err := p.writableGroups(ctx, calendar.SupportsEvent)
@@ -218,7 +233,10 @@ func (p *plugin) applyInvitation(ctx *web.Context) error {
 	var stored *caldav.CalendarObject
 	if at := p.FindByUID(ctx.Request().Context(), ctx.Login, groups, inv.UID); at != "" {
 		if stored, err = calendar.GetObject(ctx.Request().Context(), c, at); err != nil {
-			return err
+			if code, _ := webdav.HTTPErrorCode(err); code != http.StatusNotFound {
+				return err
+			}
+			stored = nil
 		}
 	}
 	if stored == nil && (inv.Cancelled() || inv.Answer()) {

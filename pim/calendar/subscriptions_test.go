@@ -37,7 +37,7 @@ func feedsAt(t *testing.T, client *http.Client) (*feeds, *keyring.Ring) {
 		t.Fatal(err)
 	}
 	return &feeds{client: client, log: log.Default(), store: store.New(db, root, ring),
-		fetching: map[string]bool{}, failed: map[string]time.Time{}}, ring
+		fetching: map[string]chan struct{}{}, failed: map[string]time.Time{}}, ring
 }
 
 // shared are an account's settings as its mail server keeps them, which every alborz reads.

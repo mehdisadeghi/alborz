@@ -53,7 +53,6 @@
       {{ template "action-icon" (dict "icon" $junkIcon "label" $junkLabel "form" "messages-form" "formaction" (and .Messages $junkAction) "priority" 13 "swap" true) }}
       {{ with $trashAction }}{{ template "action-icon" (dict "icon" "trash" "label" $trashLabel "class" "icon-danger" "form" "messages-form" "formaction" (and $.Messages .) "priority" 11 "final" $trashFinal "swap" true) }}{{ end }}
     </span>
-    </span>
 
     {{ $flagAction := printf "%s%v" (url "mail.messages.flag" .Mailbox.Name) $.GlobalData.AccountQuery }}{{ if .Merged }}{{ $flagAction = printf "%s?action=flag" $act }}{{ end }}
     {{ template "flag-menu" (dict

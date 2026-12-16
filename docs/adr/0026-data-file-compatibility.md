@@ -3,7 +3,7 @@
 Status: accepted, amended by ADR 51 (owner-prefixed keys replace
 buckets) and ADR 70 (every record sealed; `alborz.sessions`,
 `alborz.settings` and `alborz.pim` moved to format 2 without a
-fallback reader).
+fallback reader). Amends ADR 24.
 
 ## Context
 
@@ -83,7 +83,7 @@ fields it does not know.
 
 ## References
 
-- RFC 5464; ADR 27, ADR 51, ADR 53, ADR 54, ADR 59, ADR 70
+- RFC 5464; ADR 24, ADR 27, ADR 51, ADR 53, ADR 54, ADR 59, ADR 70
 - `data.go` (`openData`, `dataMeta`, `Server.Data`, `noteFormats`),
   `records.go` (`sessionsOwner`, `settingsOwner`, `openTimeout`,
   `CheckKey`), `internal/record/record.go` (`Keep`), `store.go`

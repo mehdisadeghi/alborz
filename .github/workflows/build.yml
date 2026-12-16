@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 # A newer push to a branch supersedes the run still going; a tag's run always finishes.
 concurrency:
@@ -115,8 +115,11 @@ jobs:
           esac
           export VERSION
           install -D -m 755 "$BIN" dist/alborz
-          go tool -modfile=tools/tools.mod nfpm package -f contrib/packaging/nfpm.yaml -p deb -t .
-          go tool -modfile=tools/tools.mod nfpm package -f contrib/packaging/nfpm.yaml -p rpm -t .
+          deb_arch="$ARCH"; rpm_arch="$ARCH"
+          if [ "${{ matrix.goarch }}" = arm ]; then deb_arch=armhf; rpm_arch=armv7hl; fi
+          ARCH="$deb_arch" go tool -modfile=tools/tools.mod nfpm package -f contrib/packaging/nfpm.yaml -p deb -t .
+          ARCH="$rpm_arch" go tool -modfile=tools/tools.mod nfpm package -f contrib/packaging/nfpm.yaml -p rpm -t .
+          sha256sum ./*.deb ./*.rpm > "packages-${NAME}-linux-${ARCH}.sha256"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -125,6 +128,7 @@ jobs:
             ${{ matrix.variant }}-linux-*
             *.deb
             *.rpm
+            packages-*.sha256
           if-no-files-found: error
 
   desktop-macos:
@@ -183,14 +187,13 @@ jobs:
   release:
     needs: [build, desktop-macos, desktop-windows]
     if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
         with:
           merge-multiple: true
-          # The image job's docker build record is a gzip, not a zip;
-          # downloading all artifacts would fail on it.
-          pattern: "!*.dockerbuild"
       - uses: softprops/action-gh-release@v3
         with:
           files: |
@@ -199,6 +202,7 @@ jobs:
             alborz*.rpm
             alborz-*-macos-*
             alborz-*-windows-*
+            packages-*.sha256
           fail_on_unmatched_files: true
           # The commits since the previous tag are the release notes;
           # writing them by hand duplicates what the history already says.

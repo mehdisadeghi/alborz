@@ -82,11 +82,11 @@ requires keeping that login alive while a push device is active.
     into other folders does not push.
 16. Event reminders: every minute (`reminderTick`), for each account
     with a live, unlocked login and at least one device, alborz queries
-    event calendars within 24 hours of the tick (`reminderReach`),
+    event calendars for the window from the previous tick to this one,
     expands recurrences, and pushes each `DISPLAY` or `AUDIO` alarm
-    whose trigger falls between the previous tick and this one. Floating
-    times use the profile's timezone. `REPEAT` and `EMAIL` alarms and
-    triggers beyond `reminderReach` are ignored.
+    whose trigger falls in it. Floating
+    times use the profile's timezone. `REPEAT` and `EMAIL` alarms are
+    ignored.
 17. A login needed by an active device whose session is still valid MUST
     be kept past `LoginIdle` (30 minutes). When the last device for an
     account is turned off or its session expires or signs out, the login

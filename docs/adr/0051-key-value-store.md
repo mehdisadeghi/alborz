@@ -2,7 +2,7 @@
 
 Status: accepted, amended by ADR 70 (keyed names and sealed values),
 ADR 72 (per-account and per-collection keys) and ADR 107 (device
-passwords).
+passwords). Amends ADR 26.
 
 ## Context
 

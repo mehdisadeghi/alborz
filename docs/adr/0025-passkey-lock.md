@@ -2,7 +2,7 @@
 
 Status: accepted, amended by ADR 29 (session cookie secret), ADR 95
 (cross-tab lock coordination and concealment) and ADR 97 (60-day
-remembered session inactivity).
+remembered session inactivity). Amends ADR 19.
 
 ## Context
 

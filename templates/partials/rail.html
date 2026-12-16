@@ -53,7 +53,7 @@
   {{/* A DAV account's heading is its whole set of collections: it is current only while no single collection is open. */}}
   {{ $on := and (eq $acct $.urlaccount) (not $narrowed) (not $inRow) }}{{ if ne $.kind "dav" }}{{ $on = eq $acct $.urlaccount }}{{ end }}
   <details class="acct-folders" data-rail-key="{{$acct}}"{{ if eq $acct $.urlaccount }} open{{ end }}>
-    <summary id="rail-head-{{$acct}}" class="aside-account{{ if $on }} active{{ end }}"{{ if and (eq $.kind "dav") $.g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>{{ template "account-legend" (dict "g" $.g "account" $acct) }}<a href="{{$.path}}{{ account (qsep $.path) $acct }}" title="{{$acct}}" dir="ltr"{{ if $on }} aria-current="true"{{ end }}>{{ template "ltr" $acct }}</a></summary>
+    <summary id="rail-head-{{idpart $acct}}" class="aside-account{{ if $on }} active{{ end }}"{{ if and (eq $.kind "dav") $.g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>{{ template "account-legend" (dict "g" $.g "account" $acct) }}<a href="{{$.path}}{{ account (qsep $.path) $acct }}" title="{{$acct}}" dir="ltr"{{ if $on }} aria-current="true"{{ end }}>{{ template "ltr" $acct }}</a></summary>
     {{ if eq $.kind "mail" }}
     {{ template "rail-mail-account" (dict "account" $acct "data" $.data) }}
     {{ else if eq $.kind "dav" }}
@@ -73,7 +73,7 @@
   {{ range .accounts }}
   {{ if $davrows }}
   {{/* The heading opens every collection, as an account heading does among several. */}}
-  <a id="rail-head-{{.Username}}" class="aside-account rail-account-empty{{ if and $merged (not $inRow) }} active{{ end }}" href="{{$.path}}" title="{{.Username}}"{{ if and $merged (not $inRow) }} aria-current="true"{{ end }}{{ if $.g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>{{ template "account-legend" (dict "g" $.g "account" .Username) }}{{ template "ltr" .Username }}</a>
+  <a id="rail-head-{{idpart .Username}}" class="aside-account rail-account-empty{{ if and $merged (not $inRow) }} active{{ end }}" href="{{$.path}}" title="{{.Username}}"{{ if and $merged (not $inRow) }} aria-current="true"{{ end }}{{ if $.g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>{{ template "account-legend" (dict "g" $.g "account" .Username) }}{{ template "ltr" .Username }}</a>
   {{ else }}
   <a class="aside-account rail-mobile rail-account-settings" href="{{url "mail.account"}}{{ account "?" .Username }}" title="{{$.g.T "settings.account"}}: {{.Username}}" dir="ltr">{{ template "account-legend" (dict "g" $.g "account" .Username) }}{{ template "ltr" .Username }}</a>
   {{ end }}
@@ -128,7 +128,7 @@
 
 {{/* dict: g path account. A section's trash, as a rail row. */}}
 {{ define "rail-trash" }}
-<ul id="rail-trash{{ with .account }}-{{ . }}{{ end }}" class="rail-views"{{ if .g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>
+<ul id="rail-trash{{ with .account }}-{{ idpart . }}{{ end }}" class="rail-views"{{ if .g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>
   <li{{ if eq .g.GlobalData.URL.Path .path }} class="active"{{ end }}><a href="{{.path}}{{ account "?" .account }}"{{ if eq .g.GlobalData.URL.Path .path }} aria-current="true"{{ end }}>{{.g.T "aside.trash"}}</a></li>
 </ul>
 {{ end }}
@@ -148,7 +148,7 @@
   <li class="folder-li">
     <details class="folder-branch" data-rail-key="colors:{{.account}}"{{ if .view }} open{{ end }}>
       <summary{{ if eq .view "starred" }} class="active"{{ end }}><a href="{{$base}}{{qsep $base}}view=starred">{{.g.T "aside.starred"}}</a></summary>
-      <ul id="rail-colors{{ with .account }}-{{ . }}{{ end }}"{{ if .g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>
+      <ul id="rail-colors{{ with .account }}-{{ idpart . }}{{ end }}"{{ if .g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}>
         {{ range flagcolors .g }}
         <li{{ if eq $.view .Name }} class="active"{{ end }}><a href="{{$base}}{{qsep $base}}view={{.Name}}"><span class="flag-star flag-{{.Name}}">&#9733;</span> {{.Label}}</a></li>
         {{ end }}
@@ -165,7 +165,7 @@
   <li class="folder-li">
     <details class="folder-branch" data-rail-key="{{.key}}"{{ if .open }} open{{ end }}>
       <summary>{{.label}}</summary>
-      <ul id="rail-{{.key}}"{{ if .g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}{{ if not .rows }} hidden{{ end }}>
+      <ul id="rail-{{idpart .key}}"{{ if .g.GlobalData.Swap }} hx-swap-oob="true"{{ end }}{{ if not .rows }} hidden{{ end }}>
         {{ $d := . }}
         {{ range .rows }}
         <li{{ if .Active }} class="active"{{ end }}><a href="{{.Href}}" dir="auto">{{.Label}}</a>{{ with .Edit }}<a class="filter-edit icon-button" href="{{.}}" title="{{$d.editlabel}}" aria-label="{{$d.editlabel}}">{{ template "icon" "edit" }}</a>{{ end }}</li>

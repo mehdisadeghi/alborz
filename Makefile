@@ -84,7 +84,7 @@ shot:
 # make packages NAME=alborz-minimal GOARCH=arm GOARM=7
 .PHONY: packages
 packages: export NAME ?= alborz
-packages: export VERSION ?= $(patsubst v%,%,$(shell git describe --tags --always))
+packages: export VERSION ?= $(patsubst v%,%,$(shell git describe --tags --always --match v*))
 packages: export ARCH = $(GOARCH)$(GOARM)
 packages: GOARCH ?= $(shell $(GO) env GOHOSTARCH)
 packages:

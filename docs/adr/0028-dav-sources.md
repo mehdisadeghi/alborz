@@ -1,7 +1,7 @@
 # ADR 28: Multiple DAV sources per account
 
 Status: accepted, amended by ADR 31 (per-source transport and
-credentials), amended by ADR 104 (the `peer` source).
+credentials), amended by ADR 104 (the `peer` source). Amends ADR 22.
 
 ## Context
 

@@ -30,7 +30,7 @@ whole page with a 500.
 5. A calendar or task page MUST render what it read with 200. What it
    could not read, a whole calendar or one object, is left out, logged
    once per page with its cause, and named in one warning notice
-   (`notice.calendarunread`). A series not expanded is still drawn at
+   (`notice.unread`). A series not expanded is still drawn at
    its own start (ADR 10 rule 5) and counted as not read.
 6. A single object read (`calendar.GetObject`) that does not parse is
    `alborz.ErrUnreadable`, answered 502 with the `unreadable` message

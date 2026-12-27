@@ -2,6 +2,8 @@ package alborz
 
 import (
 	"net/http"
+	"net/netip"
+	"strings"
 	"testing"
 	"time"
 )
@@ -18,6 +20,28 @@ func TestRefuseLocalKeepsToPublicAddresses(t *testing.T) {
 		if err := refuseLocal("tcp", addr, nil); err != nil {
 			t.Errorf("%s was refused: %v", addr, err)
 		}
+	}
+}
+
+func TestPublicAddrTeredoChecksBothHalves(t *testing.T) {
+	// Server 93.184.216.34, client 93.184.216.34 (XOR 0xffff): both public.
+	if !publicAddr(netip.MustParseAddr("2001:0:5db8:d822::5db8:d822")) {
+		t.Error("public Teredo address refused")
+	}
+	// Server 10.0.0.1, client public: must refuse on the server half.
+	if publicAddr(netip.MustParseAddr("2001:0:0a00:1::5db8:d822")) {
+		t.Error("Teredo with private server half allowed")
+	}
+	// Server public, client 10.0.0.1 (XOR 0xffff = f5ff:fffe): must refuse.
+	if publicAddr(netip.MustParseAddr("2001:0:5db8:d822::f5ff:fffe")) {
+		t.Error("Teredo with private client half allowed")
+	}
+}
+
+func TestRemoteClientRefusesResolvedLoopbackHostname(t *testing.T) {
+	_, err := NewOutgoing().Remote(time.Second).Get("https://localhost:1/")
+	if err == nil || !strings.Contains(err.Error(), "not a public address") {
+		t.Errorf("a hostname resolving to loopback was dialled: %v", err)
 	}
 }
 

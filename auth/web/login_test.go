@@ -12,6 +12,7 @@ import (
 
 // A sign-in goes on to the page that asked for it, and never off the site.
 func TestSignInStaysOnTheSite(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	// A desktop acknowledges its first tour separately from the sign-in.
 	c := a.SignIn(t, User)
@@ -34,6 +35,7 @@ func TestSignInStaysOnTheSite(t *testing.T) {
 }
 
 func TestAccountsScopeAndSignOut(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	c.SignIn(t, User2)
@@ -61,6 +63,7 @@ func TestAccountsScopeAndSignOut(t *testing.T) {
 }
 
 func TestSignOutOfAllAccounts(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	c.SignIn(t, User2)
@@ -78,6 +81,7 @@ func TestSignOutOfAllAccounts(t *testing.T) {
 }
 
 func TestGetLoginCannotAddAnAccount(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.Client()
 	resp := c.Get(t, "auth.login", url.Values{"username": {User}, "password": {Password}, "remember-me": {"on"}})
@@ -95,6 +99,7 @@ func TestGetLoginCannotAddAnAccount(t *testing.T) {
 }
 
 func TestRememberedLoginSurvivesRestart(t *testing.T) {
+	t.Parallel()
 	for _, remember := range []bool{true, false} {
 		name := "remembered"
 		if !remember {
@@ -136,6 +141,7 @@ func TestRememberedLoginSurvivesRestart(t *testing.T) {
 }
 
 func TestRemovingLastRememberedAccountDeletesPersistedCredentials(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	a := Alborz(t, DataDir(dir))
 	c := a.Client()
@@ -173,6 +179,7 @@ func TestRemovingLastRememberedAccountDeletesPersistedCredentials(t *testing.T) 
 
 // A mail server that takes no connection is named in the sign-in's alert, with why.
 func TestSignInSaysWhichServerDidNotAnswer(t *testing.T) {
+	t.Parallel()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

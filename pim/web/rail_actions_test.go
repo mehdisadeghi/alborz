@@ -23,6 +23,7 @@ func railActions(page string) []string {
 // The rail holds the same actions on a section's list and on the pages its actions open: entering
 // one neither adds nor removes an action, and the open one is the marked row.
 func TestTheRailKeepsItsActionsOnThePagesTheyOpen(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct{ list, new, imp string }{
 		"the calendar": {"calendar.month", "New calendar", "Import events"},
 		"the tasks":    {"calendar.tasks", "New task list", "Import tasks"},

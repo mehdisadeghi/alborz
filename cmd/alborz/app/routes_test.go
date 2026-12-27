@@ -26,6 +26,7 @@ var wildcard = regexp.MustCompile(`\{[^}]*\}`)
 // Every route but the few open ones answers a locked session with the lock, so a new route is locked
 // unless it is named open here.
 func TestALockedSessionReachesOnlyTheWayBackIn(t *testing.T) {
+	t.Parallel()
 	imap, dir := IMAP(t), t.TempDir()
 	a := Alborz(t, WithIMAP(imap), DataDir(dir))
 	resp := a.Client().Post(t, "auth.login", url.Values{"username": {User}, "password": {Password}, "remember-me": {"on"}})
@@ -100,6 +101,7 @@ func TestALockedSessionReachesOnlyTheWayBackIn(t *testing.T) {
 
 // A header anyone can send marks cookies Secure only from a proxy in front.
 func TestTheForwardedSchemeIsTakenOnlyFromATrustedProxy(t *testing.T) {
+	t.Parallel()
 	for _, trusted := range []bool{false, true} {
 		var proxies []string
 		if trusted {

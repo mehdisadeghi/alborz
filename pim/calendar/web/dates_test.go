@@ -32,6 +32,7 @@ func eventRow(page, text string) string {
 // A birthday counted in Solar Hijri comes round on the day that calendar gives it, which the Gregorian
 // leap years move: Farvardin 1 lands on 20 March in the years the Gregorian calendar has a leap day.
 func TestASolarHijriBirthdayComesRoundOnItsOwnDay(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	book := c.CreateBook(t, "People")
 	a.Put(t, book+"parvin.vcf", "text/vcard", dated("parvin", "Parvin Etesami", "BDAY;CALSCALE=PERSIAN:13680101\r\n"))
@@ -51,6 +52,7 @@ func month(page string) url.Values { return url.Values{"month": {page}} }
 // A contact's dates are a calendar of their own: on the month, the agenda and the day, each named for
 // the person and the occasion, counted in years where the card names one, and leading to the contact.
 func TestContactsDatesAreDrawnAsACalendar(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	c.CreateCalendar(t, "Plans", "")
 	book := c.CreateBook(t, "People")
@@ -123,6 +125,7 @@ func TestContactsDatesAreDrawnAsACalendar(t *testing.T) {
 // A date falls on its day every year: across the new year under the year it falls in, and the leap day
 // on 28 February where the year has none.
 func TestContactsDatesFallEveryYear(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	book := c.CreateBook(t, "People")
 	a.Put(t, book+"jan.vcf", "text/vcard", dated("jan", "Simin Daneshvar", "BDAY:19210103\r\n"))
@@ -151,6 +154,7 @@ func TestContactsDatesFallEveryYear(t *testing.T) {
 // The rail shows and hides the calendar as it does a collection, shown until hidden, and its page
 // keeps its colour.
 func TestContactsDatesAreShownHiddenAndColoured(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	plans, work := Here+c.CreateCalendar(t, "Plans", ""), Here+c.CreateCalendar(t, "Work", "")
 	dates := datesOf(User)
@@ -213,6 +217,7 @@ func TestContactsDatesAreShownHiddenAndColoured(t *testing.T) {
 
 // Each account's dates are its own calendar: the merged page draws every account's, an account's page its own.
 func TestContactsDatesInMergedAndSingleScope(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	c.SignIn(t, User2)
 	c.CreateCalendar(t, "Plans", "")
@@ -249,6 +254,7 @@ func TestContactsDatesInMergedAndSingleScope(t *testing.T) {
 
 // Nothing is written to the calendar, it is no place to file an event, and nothing serves or exports it.
 func TestContactsDatesAreReadOnly(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	plans := c.CreateCalendar(t, "Plans", "")
 	a.Put(t, plans+"review.ics", "text/calendar", Event("review", "Review"))
@@ -328,6 +334,7 @@ func TestContactsDatesAreReadOnly(t *testing.T) {
 // The calendar is drawn from the cards as they are: one changed or removed by another device, a book
 // hidden on the contacts' rail and a book on another server each show on the next page.
 func TestContactsDatesFollowTheCards(t *testing.T) {
+	t.Parallel()
 	remote := DAVBooks + "team/"
 	d := DAV(t, Book(remote, "Team"), Object(remote+"simin.vcf", dated("simin", "Simin Daneshvar", "BDAY:19210428\r\n")))
 	a, c := SignedIn(t, User, WithDAV(d))
@@ -385,6 +392,7 @@ func TestContactsDatesFollowTheCards(t *testing.T) {
 
 // With no copy kept, every page asks the server, which may answer with cards the query did not ask for.
 func TestContactsDatesWithoutACache(t *testing.T) {
+	t.Parallel()
 	remote := DAVBooks + "team/"
 	d := DAV(t, Calendar(DAVHome+"work/", "Work"), Book(remote, "Team"),
 		Object(remote+"simin.vcf", dated("simin", "Simin Daneshvar", "BDAY:19210428\r\n")), Object(remote+"plain.vcf", dated("plain", "Sohrab Sepehri", "")))

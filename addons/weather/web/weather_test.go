@@ -65,6 +65,7 @@ func dwdAndNominatim(t *testing.T) (*httptest.Server, *atomic.Int32) {
 }
 
 func TestTheWeatherShowsForThePlaceChosen(t *testing.T) {
+	t.Parallel()
 	srv, searched := dwdAndNominatim(t)
 	a := Alborz(t, Weather(weather.Sources{Stations: srv.URL + "/stations.cfg", Forecasts: srv.URL + "/mosmix/"}))
 	c := a.SignIn(t, User)
@@ -94,6 +95,7 @@ func TestTheWeatherShowsForThePlaceChosen(t *testing.T) {
 }
 
 func TestAPlaceServerIsNamedAndAskedOnlyWhenConfigured(t *testing.T) {
+	t.Parallel()
 	srv, searched := dwdAndNominatim(t)
 	policy := srv.URL + "/policy"
 	a := Alborz(t, Weather(weather.Sources{Stations: srv.URL + "/stations.cfg", Forecasts: srv.URL + "/mosmix/", Places: srv.URL + "/", PlacesPolicy: policy}))

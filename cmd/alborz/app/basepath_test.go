@@ -10,6 +10,7 @@ import (
 
 // A public URL with a path serves every page below it, and names the base from the host's root.
 func TestAPublicURLBaseServesPagesBelowIt(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, PublicURL("https://example.test/app"))
 	if got, want := a.Path("auth.login"), "/app/login"; got != want {
 		t.Errorf("login path = %q, want %q", got, want)
@@ -58,6 +59,7 @@ func TestAPublicURLBaseServesPagesBelowIt(t *testing.T) {
 
 // A proxy that strips a path alborz does not serve is refused where it is told of, not half-served.
 func TestAProxyPrefixMustMatchTheBase(t *testing.T) {
+	t.Parallel()
 	ask := func(a *App, prefix string) (int, string) {
 		t.Helper()
 		req, err := http.NewRequest(http.MethodGet, a.URL+"/app/login", nil)

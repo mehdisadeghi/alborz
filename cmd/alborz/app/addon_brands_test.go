@@ -13,6 +13,7 @@ import (
 // The book's alarm ships in every language: its two strings are registered per language, and a
 // message kept as not junk shows no warning signs.
 func TestABorrowedBrandNameIsAWarningSign(t *testing.T) {
+	t.Parallel()
 	const bucket = "us-east-1-7adb01a9680d025b.s3.us-east-1.amazonaws.com"
 	a := Alborz(t)
 	a.IMAP.Append(t, "INBOX", "From: Aws Web Service <support@motulkzn.aynimarketing.co.za>\r\nTo: <"+User+">\r\n"+

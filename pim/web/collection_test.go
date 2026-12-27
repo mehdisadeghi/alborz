@@ -36,6 +36,7 @@ func mixed(t *testing.T, c *Client) (personal, chores, work string) {
 
 // A collection of events and tasks opened from the tasks is a page of the tasks: their rail, their crumb.
 func TestACollectionsPageShowsTheSectionItWasOpenedFrom(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	personal, chores, work := mixed(t, c)
 	tasks := a.Path("calendar.tasks")
@@ -72,6 +73,7 @@ func TestACollectionsPageShowsTheSectionItWasOpenedFrom(t *testing.T) {
 
 // The rail of a collection's page leaves none of the section's out: not one unticked, not another account's.
 func TestACollectionsPageRailListsEveryCollectionOfItsSection(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	personal, chores, _ := mixed(t, c)
 	c.SignIn(t, User2)
@@ -91,6 +93,7 @@ func TestACollectionsPageRailListsEveryCollectionOfItsSection(t *testing.T) {
 
 // What a collection's page does lands in the section and the scope it was opened from.
 func TestACollectionsActionsReturnToTheSectionTheyCameFrom(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	personal, chores, _ := mixed(t, c)
 	c.SignIn(t, User2)
@@ -165,6 +168,7 @@ func TestACollectionsActionsReturnToTheSectionTheyCameFrom(t *testing.T) {
 
 // The delete of a collection states what goes with it by kind, and sets apart what its section does not show.
 func TestDeletingACollectionStatesWhatItHoldsByKind(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	personal, chores := c.CreateCalendar(t, "Personal", "both"), c.CreateCalendar(t, "Chores", "tasks")
 	book := c.CreateBook(t, "People")
@@ -219,6 +223,7 @@ func TestDeletingACollectionStatesWhatItHoldsByKind(t *testing.T) {
 
 // A collection on another server is counted by kind as one kept here is.
 func TestDeletingARemoteCollectionStatesWhatItHoldsByKind(t *testing.T) {
+	t.Parallel()
 	personal := DAVHome + "personal/"
 	d := DAV(t, Calendar(personal, "Personal"), Object(personal+"dentist.ics", Event("dentist", "Dentist")),
 		Object(personal+"review.ics", Event("review", "Review")), Object(personal+"milk.ics", Todo("milk", "Milk")))

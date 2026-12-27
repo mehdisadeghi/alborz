@@ -13,6 +13,7 @@ import (
 // a reader without script can press a control on a list with no rows, and a page that counts
 // "0 messages moved" would send them looking for a change that never happened.
 func TestABulkActionWithNoRowsSaysNothingWasSelected(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	for _, tc := range []struct {
@@ -44,6 +45,7 @@ func TestABulkActionWithNoRowsSaysNothingWasSelected(t *testing.T) {
 // A form with nothing ticked asks for the whole list its next URL names, so a folder with rows exports
 // them; a folder with none has nothing to export, and says so rather than refuse with a page of 400.
 func TestExportingAnEmptyFolderSaysNothingWasSelected(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	form := url.Values{"next": {a.Path("mail.mailbox", "Archive")}, "ask": {"1"}}
@@ -64,6 +66,7 @@ func TestExportingAnEmptyFolderSaysNothingWasSelected(t *testing.T) {
 
 // The same for a merged list, whose rows name their account.
 func TestAMergedBulkActionWithNoRowsSaysNothingWasSelected(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	next := a.Path("mail.mailbox", "Junk", url.Values{"all": {"1"}})
@@ -82,6 +85,7 @@ func TestAMergedBulkActionWithNoRowsSaysNothingWasSelected(t *testing.T) {
 
 // A row named is the selection: the action counts what it changed.
 func TestABulkActionWithRowsStillCountsThem(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	uid := a.IMAP.Append(t, "INBOX", "From: x@example.org\r\nTo: "+User+"\r\nSubject: keep\r\n\r\nBody\r\n")

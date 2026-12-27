@@ -19,6 +19,7 @@ import (
 
 // The login must still work after answering the bad query.
 func TestUnknownSearchKeySurvives(t *testing.T) {
+	t.Parallel()
 	c := Alborz(t).SignIn(t, User)
 	if len(MessageUIDs(c.Page(t, "mail.mailbox", "INBOX"))) == 0 {
 		t.Fatal("the login stopped serving mail after an unrecognised search key")
@@ -27,6 +28,7 @@ func TestUnknownSearchKeySurvives(t *testing.T) {
 
 // The prefetch runs behind the listing, so the sequence repeats to meet a held body.
 func TestOpeningAHeldMessageAfterAFlagChange(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	for range 3 {
@@ -34,8 +36,20 @@ func TestOpeningAHeldMessageAfterAFlagChange(t *testing.T) {
 		if len(uids) == 0 {
 			t.Fatal("no messages listed")
 		}
-		time.Sleep(150 * time.Millisecond)
 		next := a.Path("mail.message", "INBOX", uids[0], url.Values{"part": {"1"}})
+		warm := false
+		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+			req, _ := http.NewRequest(http.MethodGet, a.URL+next, nil)
+			req.Header.Set("HX-Request", "true")
+			req.Header.Set("HX-Target", "body")
+			if resp := c.Do(t, req); resp.StatusCode == http.StatusOK && strings.Contains(resp.Header.Get("Server-Timing"), "body_hit") {
+				warm = true
+				break
+			}
+		}
+		if !warm {
+			t.Fatal("message body never warmed")
+		}
 		c.Post(t, "mail.messages.flag", url.Values{
 			"uids": {uids[0]}, "flags": {`\Flagged`}, "action": {"add"}, "next": {next}}, "INBOX")
 		if c.Follow(t, next) == "" {
@@ -48,6 +62,7 @@ func TestOpeningAHeldMessageAfterAFlagChange(t *testing.T) {
 }
 
 func TestCachedMessageAndSidebarWithoutUpstream(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	uids := MessageUIDs(c.Page(t, "mail.mailbox", "INBOX"))
@@ -67,7 +82,7 @@ func TestCachedMessageAndSidebarWithoutUpstream(t *testing.T) {
 		return resp.Text, resp.Header.Get("Server-Timing")
 	}
 	warm := false
-	for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); {
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); {
 		_, timing := read(path, "body")
 		if strings.Contains(timing, "body_hit") {
 			warm = true
@@ -87,6 +102,7 @@ func TestCachedMessageAndSidebarWithoutUpstream(t *testing.T) {
 
 // A page that left its place to the script still steps for a browser that no longer runs it (ADR 13).
 func TestDeferredPlaceStepsWithoutScript(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	base, _ := url.Parse(a.URL)
@@ -112,6 +128,7 @@ func TestDeferredPlaceStepsWithoutScript(t *testing.T) {
 }
 
 func TestStarStickToTheScopedAccount(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	c.SignIn(t, User2)
@@ -151,6 +168,7 @@ func flagButtonColor(t *testing.T, page string) string {
 }
 
 func TestNewestFirstWithoutSort(t *testing.T) {
+	t.Parallel()
 	c := Alborz(t).SignIn(t, User)
 	uids := MessageUIDs(c.Page(t, "mail.mailbox", "INBOX", url.Values{"query": {"example"}}))
 	if len(uids) < 2 {
@@ -166,6 +184,7 @@ func TestNewestFirstWithoutSort(t *testing.T) {
 }
 
 func TestDatesPastTheSolarHijriReckoningShowGregorian(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	dates := map[string]string{
 		"Mon, 1 Jan 4000 10:00:00 +0000": "4000",
@@ -196,6 +215,7 @@ func TestDatesPastTheSolarHijriReckoningShowGregorian(t *testing.T) {
 }
 
 func TestMessagesMoveDeleteAndFlag(t *testing.T) {
+	t.Parallel()
 	c := Alborz(t).SignIn(t, User)
 	uids := MessageUIDs(c.Page(t, "mail.mailbox", "INBOX"))
 	if len(uids) < 3 {
@@ -226,6 +246,7 @@ func TestMessagesMoveDeleteAndFlag(t *testing.T) {
 }
 
 func TestStarViewKeepsItsQuery(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	refs := regexp.MustCompile(`name="refs" value="([^"]+)"`)
@@ -253,6 +274,7 @@ func TestStarViewKeepsItsQuery(t *testing.T) {
 }
 
 func TestFoldersAreMadeAndRemoved(t *testing.T) {
+	t.Parallel()
 	c := Alborz(t).SignIn(t, User)
 	if resp := c.Post(t, "mail.mailbox.create", url.Values{"name": {"Projects"}, "location": {"0"}}); resp.StatusCode != http.StatusFound {
 		t.Fatalf("new folder: %s", resp.Status)
@@ -270,6 +292,7 @@ func TestFoldersAreMadeAndRemoved(t *testing.T) {
 
 // A subfolder's name holds the delimiter; its pager must keep it escaped.
 func TestASubfolderPages(t *testing.T) {
+	t.Parallel()
 	c := Alborz(t).SignIn(t, User)
 	uids := MessageUIDs(c.Page(t, "mail.mailbox", "INBOX"))
 	if len(uids) < 3 {
@@ -290,6 +313,7 @@ func TestASubfolderPages(t *testing.T) {
 }
 
 func TestNextStaysOnTheSite(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	uids := MessageUIDs(c.Page(t, "mail.mailbox", "INBOX"))
@@ -313,6 +337,7 @@ func TestNextStaysOnTheSite(t *testing.T) {
 
 // An undo with an undo would loop.
 func TestMoveNoticeUndoes(t *testing.T) {
+	t.Parallel()
 	c := Alborz(t).SignIn(t, User)
 	uids := MessageUIDs(c.Page(t, "mail.mailbox", "INBOX"))
 	if len(uids) == 0 {
@@ -339,6 +364,7 @@ func TestMoveNoticeUndoes(t *testing.T) {
 }
 
 func TestSearchMoveUndoesIntoTheFolderItCameFrom(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	inbox, nested := MessageUIDs(c.Page(t, "mail.mailbox", "INBOX")), MessageUIDs(c.Page(t, "mail.mailbox", "INBOX/Lists"))
@@ -367,6 +393,7 @@ func TestSearchMoveUndoesIntoTheFolderItCameFrom(t *testing.T) {
 
 // The first search is held on its first folder until the second reaches the server.
 func TestANewerSearchWithdrawsTheOlder(t *testing.T) {
+	t.Parallel()
 	rig := IMAP(t, Hold("stallword", "redesign"))
 	a := Alborz(t, WithIMAP(rig))
 	c := a.SignIn(t, User)
@@ -388,6 +415,7 @@ func TestANewerSearchWithdrawsTheOlder(t *testing.T) {
 // A server whose index holds words answers a substring with nothing, as a full-text index that
 // tokenizes does. The rig answers word by word under TokenizedSearch.
 func TestAWordIndexedServerFindsNoSubstring(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, WithIMAP(IMAP(t, TokenizedSearch())))
 	c := a.SignIn(t, User)
 	page := c.Page(t, "mail.search", url.Values{"query": {"desig"}})
@@ -409,6 +437,7 @@ func TestAWordIndexedServerFindsNoSubstring(t *testing.T) {
 
 // Both offers are followed as the browser would, relative to the page that drew them.
 func TestFolderSearchOffersEveryFolder(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	offer := func(page, from, label string) string {
@@ -455,6 +484,7 @@ func TestFolderSearchOffersEveryFolder(t *testing.T) {
 }
 
 func TestDroppedTwiceIsImportedOnce(t *testing.T) {
+	t.Parallel()
 	c := Alborz(t).SignIn(t, User)
 	eml := "From: ann@example.org\r\nTo: " + User + "\r\nSubject: dropped\r\n" +
 		"Message-ID: <dropped@test>\r\nContent-Type: text/plain\r\n\r\nBody.\r\n"
@@ -486,6 +516,7 @@ func rowRefs(body string) []string {
 
 // The second page is where an off-by-one cut or a one-account total shows.
 func TestMergedListsCutTheSamePage(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := bothAccounts(t, a)
 	for _, list := range [][]any{{"mail.mailbox", "INBOX"}, {"mail.search", url.Values{"query": {"example"}}}} {
@@ -504,6 +535,7 @@ func TestMergedListsCutTheSamePage(t *testing.T) {
 // A message opened from the merged inbox walks the merged rows, across
 // accounts, reading past the page it was on for the row after its last.
 func TestAMergedListIsWalkedInItsOwnOrder(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := bothAccounts(t, a)
 	all := rowRefs(c.Page(t, "mail.mailbox", "INBOX", url.Values{"ipp": {"100"}}))
@@ -544,6 +576,7 @@ func TestAMergedListIsWalkedInItsOwnOrder(t *testing.T) {
 // A folder that is no role is merged from the accounts that hold it; one
 // that no account holds is not there, rather than an empty list.
 func TestAMergedFolderByNameListsWhoHoldsIt(t *testing.T) {
+	t.Parallel()
 	c := bothAccounts(t, Alborz(t))
 	refs := rowRefs(c.Page(t, "mail.mailbox", "INBOX/Lists"))
 	if len(refs) != 5 {
@@ -562,6 +595,7 @@ func TestAMergedFolderByNameListsWhoHoldsIt(t *testing.T) {
 // A folder that is no role joins the merged inbox on one tick of the rail, its rows name the folder
 // they came from, and unticking takes them out again.
 func TestAFolderJoinsTheMergedInbox(t *testing.T) {
+	t.Parallel()
 	c := bothAccounts(t, Alborz(t))
 	merged := func() []string {
 		return rowRefs(c.Page(t, "mail.mailbox", "INBOX", url.Values{"ipp": {"100"}}))
@@ -608,6 +642,7 @@ func TestAFolderJoinsTheMergedInbox(t *testing.T) {
 }
 
 func TestAServerDownCostsItsRowsNotThePage(t *testing.T) {
+	t.Parallel()
 	elsewhere := IMAP(t)
 	a := Alborz(t, Upstream("elsewhere.local", elsewhere.Upstream()))
 	c := a.SignIn(t, User)
@@ -619,7 +654,7 @@ func TestAServerDownCostsItsRowsNotThePage(t *testing.T) {
 	elsewhere.Close()
 	// The loss is noticed a moment after Close returns; until then the cache answers.
 	var body string
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		c.Post(t, "mail.mailbox.refresh", nil, "INBOX")
 		body = c.Page(t, "mail.mailbox", "INBOX")
 		if Says(t, body, "notice.unreachable", 1, "Mail", Any) {
@@ -655,6 +690,7 @@ func rowAccounts(body string) map[string]int {
 }
 
 func TestScopeSelectsAccounts(t *testing.T) {
+	t.Parallel()
 	c := bothAccounts(t, Alborz(t))
 	merged := rowAccounts(c.Page(t, "mail.mailbox", "INBOX"))
 	if merged[User] == 0 || merged[User2] == 0 {
@@ -674,6 +710,7 @@ func TestScopeSelectsAccounts(t *testing.T) {
 // A conversation list is threaded once for all its pages, and a message
 // opened from it walks the conversations' order, not the folder's.
 func TestAConversationListThreadsOnceAndItsMessagesWalkIt(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, WithIMAP(IMAP(t, Sorting())))
 	c := a.SignIn(t, User)
 	var order, links []string
@@ -719,6 +756,7 @@ func rowUIDs(body string) []string {
 
 // The pages of a sorted list share one SORT, which only a change asks again.
 func TestASortedListSortsOncePerChange(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, WithIMAP(IMAP(t, Sorting())))
 	c := a.SignIn(t, User)
 	page := func(n int) []string {
@@ -752,6 +790,7 @@ func TestASortedListSortsOncePerChange(t *testing.T) {
 // The subject on a message's page is the way to the folder narrowed to it, so the repetitive mail
 // that shares a subject, codes and notices, is swept from one page.
 func TestASubjectLinkNarrowsTheFolderToIt(t *testing.T) {
+	t.Parallel()
 	c := Alborz(t).SignIn(t, User)
 	links := subjectLinks(t, c.Page(t, "mail.mailbox", "INBOX"))
 	if len(links) == 0 {
@@ -827,6 +866,7 @@ func subjectLinks(t *testing.T, page string) []string {
 // A message opened from the third page walks to the rows either side of it in
 // that order, taken from the order the pages were cut from.
 func TestNeighboursOnTheThirdPageOfASortedList(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, WithIMAP(IMAP(t, Sorting())))
 	c := a.SignIn(t, User)
 	sorted := url.Values{"sort": {"subject"}, "dir": {"desc"}}
@@ -850,6 +890,7 @@ func TestNeighboursOnTheThirdPageOfASortedList(t *testing.T) {
 
 // A message the server refuses is counted, and the ones after it are imported.
 func TestADroppedMessageTheServerRefusesIsCounted(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, WithIMAP(IMAP(t, RefuseAppend("Subject: refused"))))
 	c := a.SignIn(t, User)
 	message := func(subject string) string {
@@ -873,6 +914,7 @@ func TestADroppedMessageTheServerRefusesIsCounted(t *testing.T) {
 // An account left out of the merged inbox takes its rows, its share of the
 // total and its unread count with it; its own inbox keeps them.
 func TestAnAccountLeftOutOfTheMergedInbox(t *testing.T) {
+	t.Parallel()
 	c := bothAccounts(t, Alborz(t))
 	merged := func() map[string]int {
 		body := c.Page(t, "mail.mailbox", "INBOX", url.Values{"ipp": {"100"}})
@@ -915,6 +957,7 @@ func TestAnAccountLeftOutOfTheMergedInbox(t *testing.T) {
 
 // Two quick ticks on different folders both stay left out, whichever is written first.
 func TestTwoQuickMergedTicksBothHold(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, WithIMAP(IMAP(t, Metadata())))
 	c := bothAccounts(t, a)
 	errs := make(chan error, 2)
@@ -949,6 +992,7 @@ func TestTwoQuickMergedTicksBothHold(t *testing.T) {
 
 // A swap into main leaves the rail in place; what on the page names where to come back to names the list the swap shows.
 func TestASwapLeavesNoWayBackToTheListBefore(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, WithIMAP(IMAP(t, Metadata())))
 	c := bothAccounts(t, a)
 	before := c.Page(t, "mail.mailbox", "INBOX")
@@ -965,6 +1009,7 @@ func TestASwapLeavesNoWayBackToTheListBefore(t *testing.T) {
 
 // A signature added while the account form saves survives it, and so does the form's name.
 func TestASignatureAndTheAccountFormSavedTogetherBothHold(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, WithIMAP(IMAP(t, Metadata())))
 	c := a.SignIn(t, User)
 	saves := []struct {
@@ -1006,6 +1051,7 @@ func TestASignatureAndTheAccountFormSavedTogetherBothHold(t *testing.T) {
 
 // A tab drawn before another browser saved changes only what it changed, and the other browser's save stays.
 func TestAStaleAccountFormKeepsAnotherBrowsersSave(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, WithIMAP(IMAP(t, Metadata())))
 	stale, other := a.SignIn(t, User), a.SignIn(t, User)
 	drawn := Shown(stale.Page(t, "mail.account"))
@@ -1026,6 +1072,7 @@ func TestAStaleAccountFormKeepsAnotherBrowsersSave(t *testing.T) {
 
 // A signature renamed in a tab drawn before another browser changed its text keeps that text.
 func TestAStaleSignatureEditKeepsAnotherBrowsersSave(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, WithIMAP(IMAP(t, Metadata())))
 	stale, other := a.SignIn(t, User), a.SignIn(t, User)
 	if resp := other.Post(t, "mail.signatures", url.Values{"name": {"Work"}, "text": {"Regards"}}); resp.StatusCode != http.StatusFound {
@@ -1046,6 +1093,7 @@ func TestAStaleSignatureEditKeepsAnotherBrowsersSave(t *testing.T) {
 }
 
 func TestMailSearchRetainsSidebarOnNavigationAndHistory(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	for _, accounts := range []string{"single", "merged"} {
 		if accounts == "merged" {
@@ -1093,6 +1141,7 @@ func badge(t *testing.T, page string) int {
 // The rail carries the unread count of every signed-in account's inbox for the app's badge, and a
 // refresh of it follows new mail; read mail does not count.
 func TestTheRailCarriesTheUnreadCount(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	one := badge(t, c.Page(t, "mail.mailbox", "INBOX"))
@@ -1103,7 +1152,7 @@ func TestTheRailCarriesTheUnreadCount(t *testing.T) {
 	}
 	a.IMAP.Append(t, "INBOX", "Subject: Unread\r\n\r\nHello\r\n")
 	a.IMAP.Append(t, "INBOX", "Subject: Read\r\n\r\nHello\r\n", imap.FlagSeen)
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		now := badge(t, c.Page(t, "mail.sidebar"))
 		if now == before+1 {
 			return
@@ -1115,6 +1164,7 @@ func TestTheRailCarriesTheUnreadCount(t *testing.T) {
 }
 
 func TestTheUnreadSegmentCountsTheInbox(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	status, err := a.IMAP.Dial(t).Status("INBOX", &imap.StatusOptions{NumUnseen: true}).Wait()
 	if err != nil {
@@ -1167,7 +1217,7 @@ func logins(a *App, user string) int {
 // awaitLogins waits for the account's live logins to come to want.
 func awaitLogins(t *testing.T, a *App, want int) {
 	t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); logins(a, User) != want; time.Sleep(20 * time.Millisecond) {
+	for deadline := time.Now().Add(5 * time.Second); logins(a, User) != want; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("%d logins of %s, want %d", logins(a, User), User, want)
 		}
@@ -1176,6 +1226,7 @@ func awaitLogins(t *testing.T, a *App, want int) {
 
 // A browser with notifications on keeps its login past the idle limit, and new mail still reaches it.
 func TestADeviceKeepsItsLoginForNotifications(t *testing.T) {
+	t.Parallel()
 	push := PushServer(t)
 	a := Alborz(t, Guarded(push.Client().Transport), LoginIdle(idle))
 	endpoint := push.TurnOn(t, a.SignIn(t, User))
@@ -1188,6 +1239,7 @@ func TestADeviceKeepsItsLoginForNotifications(t *testing.T) {
 
 // With no browser to notify, a login ends at the idle limit as it always has.
 func TestWithoutADeviceALoginEndsWhenIdle(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, LoginIdle(idle))
 	a.SignIn(t, User)
 	awaitLogins(t, a, 0)
@@ -1196,7 +1248,8 @@ func TestWithoutADeviceALoginEndsWhenIdle(t *testing.T) {
 // Turning the device off from another browser lets the kept login go at once, not at its next idle check:
 // with a check a second apart, waiting for it would pass a quarter second only one time in four.
 func TestTurningTheDeviceOffEndsTheKeptLogin(t *testing.T) {
-	const idle = time.Second
+	t.Parallel()
+	const idle = 500 * time.Millisecond
 	push := PushServer(t)
 	a := Alborz(t, Guarded(push.Client().Transport), LoginIdle(idle))
 	push.TurnOn(t, a.SignIn(t, User))
@@ -1224,6 +1277,7 @@ func TestTurningTheDeviceOffEndsTheKeptLogin(t *testing.T) {
 // Deleting every row of a page of the list, in the list's own page size, offers the rest of the folder;
 // emptying it, from the offer or the folder's own menu, lands on the list.
 func TestDeletingAPageOfTheListOffersTheRest(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	list := a.Path("mail.mailbox", "Trash", url.Values{"account": {User}, "ipp": {"2"}, "view": {"unread"}})
 	var uids []string
@@ -1260,6 +1314,7 @@ func TestDeletingAPageOfTheListOffersTheRest(t *testing.T) {
 
 // A column's sort link changes the order alone, its third click back to the folder's own order too.
 func TestASortLinkKeepsTheRestOfTheList(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, WithIMAP(IMAP(t, Sorting())))
 	c := a.SignIn(t, User)
 	list := url.Values{"account": {User}, "ipp": {"2"}, "view": {"unread"}, "query": {"from:ada"}}
@@ -1284,6 +1339,7 @@ func TestASortLinkKeepsTheRestOfTheList(t *testing.T) {
 
 // A star's own colours menu marks its colour, whose pick clears it as pressing the lit star does.
 func TestAStarsMenuMarksItsColour(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	uid := a.IMAP.Append(t, "INBOX", "From: <eve@example.org>\r\nTo: <"+User+">\r\nSubject: Starred\r\n\r\nBody.\r\n")
 	c := a.SignIn(t, User)
@@ -1310,6 +1366,7 @@ func letter(from, subj string, at time.Time) string {
 // The rows a joined folder lends the merged inbox keep their own folder and their own content through
 // the refetch that fills their bodies in, on every page; unticking takes them out of the plain view.
 func TestAJoinedRowKeepsItsFolderAndContent(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := bothAccounts(t, a)
 	future := time.Now().AddDate(1, 0, 0)
@@ -1357,6 +1414,7 @@ func TestAJoinedRowKeepsItsFolderAndContent(t *testing.T) {
 // joins that account's folder and no other's, and the merged view reads it whichever account the page
 // is anchored to.
 func TestAJoinedFolderIsEachAccountsOwn(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := bothAccounts(t, a)
 	future := time.Now().AddDate(1, 0, 0)

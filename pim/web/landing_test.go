@@ -127,6 +127,7 @@ func sameAddress(t *testing.T, got, want string) bool {
 // loaded whole or reached by a swap into main, as the rail's links and the list's refinements reach
 // it; in the merged view and in one account's.
 func TestActionsLandOnTheListTheyLeft(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	c.SignIn(t, User2)
 	month := time.Now().UTC().Format("2006-01")

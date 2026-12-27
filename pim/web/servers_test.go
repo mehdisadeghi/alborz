@@ -15,6 +15,7 @@ import (
 // Ticks, links and rows name a collection by its path, and an account's settings may be shared by
 // every alborz it signs in to; each alborz's "Personal" is its own (ADR 28).
 func TestTwoAlborzKeepTheirCollectionsApart(t *testing.T) {
+	t.Parallel()
 	imap := IMAP(t)
 	var held []string
 	for _, host := range []string{"a.example", "b.example"} {
@@ -32,6 +33,7 @@ func TestTwoAlborzKeepTheirCollectionsApart(t *testing.T) {
 
 // A domain's DAV server that is another alborz is a server like any, not this one (ADR 28).
 func TestADomainServedByAnotherAlborzListsItsCollections(t *testing.T) {
+	t.Parallel()
 	imap := IMAP(t)
 	other := Alborz(t, WithIMAP(imap))
 	remote := At(other.URL) + other.SignIn(t, User).CreateCalendar(t, "Remote", "")
@@ -44,6 +46,7 @@ func TestADomainServedByAnotherAlborzListsItsCollections(t *testing.T) {
 
 // A domain whose DAV server is this alborz is this alborz, not a second server beside it.
 func TestADomainServedByThisAlborzListsItsCollectionsOnce(t *testing.T) {
+	t.Parallel()
 	c := Alborz(t, WithDAVHere(), NoCache()).SignIn(t, User)
 	local := Here + c.CreateCalendar(t, "Local", "")
 	if got := c.Listed(t); !got[local] || len(got) != 1 {
@@ -53,6 +56,7 @@ func TestADomainServedByThisAlborzListsItsCollectionsOnce(t *testing.T) {
 
 // A stale tab's server form changes only what it changed, and another browser's save stays.
 func TestAStaleServerFormKeepsAnotherBrowsersSave(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	stale, other := a.SignIn(t, User), a.SignIn(t, User)
 	drawn := Shown(stale.Page(t, "pim.server"))
@@ -85,6 +89,7 @@ func TestAStaleServerFormKeepsAnotherBrowsersSave(t *testing.T) {
 
 // A DAV server that took no connection is said on its card in the reader's words, not alborz's.
 func TestAServerCardSaysWhyItDidNotAnswer(t *testing.T) {
+	t.Parallel()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

@@ -21,6 +21,7 @@ func chooseDefaultAccount(t *testing.T, c *Client, account string) {
 }
 
 func TestNewMailUnderAllAccountsUsesTheDefaultAccount(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	c.SignIn(t, User2)
@@ -84,6 +85,7 @@ func TestNewMailUnderAllAccountsUsesTheDefaultAccount(t *testing.T) {
 
 // A default account and a URL's account are the account their address names (ADR 108).
 func TestDefaultAccountIsReadInAnyCapitals(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	c.SignIn(t, User2)
@@ -102,6 +104,7 @@ func TestDefaultAccountIsReadInAnyCapitals(t *testing.T) {
 }
 
 func TestDefaultAccountYieldsToTheAccountNamed(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	c.SignIn(t, User2)
@@ -139,6 +142,7 @@ func TestDefaultAccountYieldsToTheAccountNamed(t *testing.T) {
 }
 
 func TestDefaultAccountKeepsAnExplicitSender(t *testing.T) {
+	t.Parallel()
 	smtp := SMTP(t)
 	a := Alborz(t, WithSMTP(smtp))
 	c := a.SignIn(t, User)
@@ -158,6 +162,7 @@ func TestDefaultAccountKeepsAnExplicitSender(t *testing.T) {
 }
 
 func TestDefaultAccountLeavesRepliesAndDraftsAlone(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	c.SignIn(t, User2)
@@ -185,6 +190,7 @@ func TestDefaultAccountLeavesRepliesAndDraftsAlone(t *testing.T) {
 
 // A new message under All accounts is the default account's whole: its draft is kept there and leaves from there.
 func TestDefaultAccountKeepsItsOwnDrafts(t *testing.T) {
+	t.Parallel()
 	for _, sender := range []string{User, User2} {
 		t.Run(sender, func(t *testing.T) {
 			smtp := SMTP(t)

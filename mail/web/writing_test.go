@@ -14,6 +14,7 @@ import (
 
 // The attribution closes the sign-off: under the signature, once after a switch, above a quote on top.
 func TestComposeAttributionClosesTheSignOff(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	const footer = "Sent by Alborz Webmail"
@@ -76,6 +77,7 @@ func TestComposeAttributionClosesTheSignOff(t *testing.T) {
 }
 
 func TestComposeEntryLinksKeepAccountScope(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	c.SignIn(t, User2)
@@ -109,6 +111,7 @@ func TestComposeEntryLinksKeepAccountScope(t *testing.T) {
 // The merged list shows every account's signatures, each acting on its own account; one made there
 // goes to the account picked and returns to the merged list.
 func TestMergedSignaturesListEveryAccount(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	c.SignIn(t, User2)
@@ -134,6 +137,7 @@ func TestMergedSignaturesListEveryAccount(t *testing.T) {
 }
 
 func TestPooledSignaturesKeepTheirAccountAndDefaults(t *testing.T) {
+	t.Parallel()
 	c := Alborz(t).SignIn(t, User)
 	c.SignIn(t, User2)
 	for _, account := range []string{User, User2} {

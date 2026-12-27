@@ -71,6 +71,7 @@ func asDevice(t *testing.T, a *App, password, method, path string, header map[st
 // {who} in a path or a body is the password asking, so each has an object or a name of its own to make or
 // delete.
 func TestAScopedDevicePasswordReachesItsCollectionsOnly(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	plans, spare := c.CreateCalendar(t, "Plans", ""), c.CreateCalendar(t, "Spare", "")
@@ -316,6 +317,7 @@ func TestAScopedDevicePasswordReachesItsCollectionsOnly(t *testing.T) {
 // A collection shared with the account is in scope as the account sees it: at its address there, for as long
 // as the share gives it, and not to be left by the device.
 func TestAScopedDevicePasswordReachesASharedCollectionAsItsAccountDoes(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	owner, c := a.SignIn(t, User2), a.SignIn(t, User)
 	if resp := owner.Post(t, "calendar.calendars.create", url.Values{"place": {User2 + "|here"}, "name": {"Team"}, "color": {"#22aa55"}}); resp.StatusCode != http.StatusFound {
@@ -370,6 +372,7 @@ func TestAScopedDevicePasswordReachesASharedCollectionAsItsAccountDoes(t *testin
 // Once the owner of the shared one replaces its key, that collection is gone to the password, whoever is
 // signed in, and the others stay.
 func TestAScopedDevicePasswordIsServedWithItsCollectionsKeysAlone(t *testing.T) {
+	t.Parallel()
 	opts := []Option{WithIMAP(IMAP(t)), DataDir(t.TempDir())}
 	a := Alborz(t, opts...)
 	owner, c := a.SignIn(t, User2), a.SignIn(t, User)
@@ -450,6 +453,7 @@ func TestAScopedDevicePasswordIsServedWithItsCollectionsKeysAlone(t *testing.T) 
 // The form makes a password for every collection or for those chosen, never for none. The list and the
 // password's page say what it reaches, and that a collection of it no longer exists.
 func TestTheDeviceFormLimitsAPasswordToChosenCollections(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	plans, chores, people := c.CreateCalendar(t, "Plans", ""), c.CreateCalendar(t, "Chores", "tasks"), c.CreateBook(t, "People")

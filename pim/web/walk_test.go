@@ -117,6 +117,7 @@ func postPiece(t *testing.T, a *App, c *Client, form url.Values, route string, a
 
 // A template reads fields only as it renders, so a status alone proves nothing; a marker is looked for.
 func TestEveryDAVObjectRouteAnswers(t *testing.T) {
+	t.Parallel()
 	for _, scope := range []url.Values{nil, {"account": {User}}} {
 		t.Run(fmt.Sprintf("scope=%v", scope), func(t *testing.T) {
 			a, c := SignedIn(t, User)
@@ -364,6 +365,7 @@ func etagDrawn(page string) string {
 // A tab drawn before another browser saved the object is refused, and the other browser's save stays,
 // on this alborz and through the mirror of another.
 func TestAStaleEditFormKeepsAnotherBrowsersSave(t *testing.T) {
+	t.Parallel()
 	for _, mirrored := range []bool{false, true} {
 		for _, k := range walkedKinds() {
 			t.Run(fmt.Sprintf("%s/mirrored=%v", k.name, mirrored), func(t *testing.T) {
@@ -450,6 +452,7 @@ func slipping(t *testing.T, held, mime string) (holder, a *App, between *httptes
 
 // A write another client lands between a star's read and its PUT is kept, and the star still applies.
 func TestAStarKeepsAWriteThatSlipsIn(t *testing.T) {
+	t.Parallel()
 	for _, k := range walkedKinds() {
 		t.Run(k.name, func(t *testing.T) {
 			held := k.collection + "slipped" + k.ext
@@ -491,6 +494,7 @@ func TestAStarKeepsAWriteThatSlipsIn(t *testing.T) {
 // A write another client lands on a group between its read and the PUT adding a member is kept, and the
 // member is still added.
 func TestAGroupKeepsAWriteThatSlipsIn(t *testing.T) {
+	t.Parallel()
 	people := BooksOf(User) + "people/"
 	group := people + "slipped.vcf"
 	holder, a, between := slipping(t, group, "text/vcard")

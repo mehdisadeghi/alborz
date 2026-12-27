@@ -33,6 +33,7 @@ func monthLayoutEvent(account, path string, start, end time.Time) calendar.Occur
 }
 
 func TestMonthWeeksSpanAndContinueAcrossWeeks(t *testing.T) {
+	t.Parallel()
 	dates := monthLayoutDates(14)
 	event := monthLayoutEvent("a", "/trip.ics", dates[4], dates[9])
 	on := make(map[time.Time][]calendar.Occurrence)
@@ -55,6 +56,7 @@ func TestMonthWeeksSpanAndContinueAcrossWeeks(t *testing.T) {
 // A squeezed week plans each day on its own: a day with one event shows it
 // even when another day of the same week needs a count.
 func TestMonthWeeksSqueezeEachDayOnItsOwn(t *testing.T) {
+	t.Parallel()
 	dates := monthLayoutDates(7)
 	on := make(map[time.Time][]calendar.Occurrence)
 	single := monthLayoutEvent("a", "/single.ics", dates[0].Add(9*time.Hour), dates[0].Add(10*time.Hour))
@@ -88,6 +90,7 @@ func TestMonthWeeksSqueezeEachDayOnItsOwn(t *testing.T) {
 // Whatever the lane count, a week shows each event only on its own days,
 // never stacks two in one place, and counts on each day what it hides.
 func TestMonthWeeksAccountForEveryEvent(t *testing.T) {
+	t.Parallel()
 	dates := monthLayoutDates(7)
 	on := make(map[time.Time][]calendar.Occurrence)
 	add := func(name string, first, days int) {
@@ -141,6 +144,7 @@ func TestMonthWeeksAccountForEveryEvent(t *testing.T) {
 }
 
 func TestMonthWeeksDoNotMergeAccountsOrRecurringInstances(t *testing.T) {
+	t.Parallel()
 	dates := monthLayoutDates(7)
 	first := monthLayoutEvent("a", "/same.ics", dates[0], dates[1])
 	otherAccount := monthLayoutEvent("b", "/same.ics", dates[0], dates[1])
@@ -153,6 +157,7 @@ func TestMonthWeeksDoNotMergeAccountsOrRecurringInstances(t *testing.T) {
 }
 
 func TestMonthWeeksMarkContinuationOutsideGrid(t *testing.T) {
+	t.Parallel()
 	dates := monthLayoutDates(7)
 	event := monthLayoutEvent("a", "/long.ics", dates[0].AddDate(0, 0, -3), dates[6].AddDate(0, 0, 3))
 	on := make(map[time.Time][]calendar.Occurrence)
@@ -166,6 +171,7 @@ func TestMonthWeeksMarkContinuationOutsideGrid(t *testing.T) {
 }
 
 func TestMonthWeeksKeepCoincidentRecurrenceInstances(t *testing.T) {
+	t.Parallel()
 	dates := monthLayoutDates(7)
 	data, err := ical.NewDecoder(strings.NewReader(strings.ReplaceAll(`BEGIN:VCALENDAR
 VERSION:2.0
@@ -226,6 +232,7 @@ END:VCALENDAR
 }
 
 func TestOccurrenceDays(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		name, zone, start, end, first, last string
 	}{
@@ -267,6 +274,7 @@ func TestOccurrenceDays(t *testing.T) {
 // On a window that fits one line, a day holding a single event shows the
 // event itself rather than a count taking the same slot.
 func TestSqueezeShowsLoneEventOnOneLine(t *testing.T) {
+	t.Parallel()
 	var occupied [monthLanes][7]bool
 	occupied[0][0] = true
 	occupied[0][1] = true

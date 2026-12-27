@@ -128,15 +128,26 @@ func Segments(segments ...web.Segment) Option {
 // LoginIdle is how long a login outlives its last request.
 func LoginIdle(d time.Duration) Option { return func(c *config) { c.options.LoginIdle = d } }
 
+// WithAddons mounts the optional add-ons; tests skip them by default.
+func WithAddons() Option { return func(c *config) { c.options.NoAddons = false } }
+
 // ReminderTick paces the round that fires event reminders.
 func ReminderTick(d time.Duration) Option { return func(c *config) { c.options.ReminderTick = d } }
 
 // MOTD offers the message of the day from the collections in dir.
-func MOTD(dir string) Option { return func(c *config) { c.options.Addons["motd"] = dir } }
+func MOTD(dir string) Option {
+	return func(c *config) {
+		c.options.Addons["motd"] = dir
+		c.options.NoAddons = false
+	}
+}
 
 // Weather has the weather segment ask these sources; without it, it asks none that answer.
 func Weather(sources weather.Sources) Option {
-	return func(c *config) { c.options.Addons["weather"] = sources }
+	return func(c *config) {
+		c.options.Addons["weather"] = sources
+		c.options.NoAddons = false
+	}
 }
 
 // Guarded carries the requests to servers outsiders name.
@@ -145,7 +156,7 @@ func Guarded(rt http.RoundTripper) Option { return func(c *config) { c.options.G
 // Alborz serves alborz until the test ends.
 func Alborz(t *testing.T, opts ...Option) *App {
 	t.Helper()
-	c := config{options: app.Options{Addons: make(map[string]any), Options: web.Options{
+	c := config{options: app.Options{Addons: make(map[string]any), NoAddons: true, Options: web.Options{
 		Options: alborz.Options{LoginKey: loginKey, Cache: true},
 		// An action that sends the reader elsewhere says what it did.
 		StrictNotices: true,

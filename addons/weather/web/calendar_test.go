@@ -58,6 +58,7 @@ func calendarDWD(t *testing.T, loc *time.Location) (*httptest.Server, *atomic.In
 }
 
 func TestCalendarWeatherUsesLocalDaysAndOneForecast(t *testing.T) {
+	t.Parallel()
 	for _, zone := range []string{"Pacific/Kiritimati", "Pacific/Honolulu"} {
 		t.Run(zone, func(t *testing.T) {
 			loc, err := time.LoadLocation(zone)
@@ -101,6 +102,7 @@ func TestCalendarWeatherUsesLocalDaysAndOneForecast(t *testing.T) {
 }
 
 func TestCalendarWeatherGlyphNavigatesToTheScopedDay(t *testing.T) {
+	t.Parallel()
 	srv, _ := calendarDWD(t, time.UTC)
 	a, c := SignedIn(t, User, Weather(weather.Sources{Stations: srv.URL + "/stations.cfg", Forecasts: srv.URL + "/mosmix/"}))
 	c.Post(t, "settings.profile", url.Values{"status": {"weather"}, "timezone": {"UTC"}})
@@ -154,6 +156,7 @@ func TestCalendarWeatherGlyphNavigatesToTheScopedDay(t *testing.T) {
 }
 
 func TestCalendarWeatherValidatesRangeAndRespectsOptIn(t *testing.T) {
+	t.Parallel()
 	srv, fetched := calendarDWD(t, time.UTC)
 	_, c := SignedIn(t, User, Weather(weather.Sources{Stations: srv.URL + "/stations.cfg", Forecasts: srv.URL + "/mosmix/"}))
 	date := time.Now().Format(time.DateOnly)
@@ -174,6 +177,7 @@ func TestCalendarWeatherValidatesRangeAndRespectsOptIn(t *testing.T) {
 }
 
 func TestCalendarWeatherSourceFailureLeavesEmptyDays(t *testing.T) {
+	t.Parallel()
 	srv, _ := calendarDWD(t, time.UTC)
 	var failed atomic.Int32
 	broken := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

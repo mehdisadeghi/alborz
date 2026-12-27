@@ -88,6 +88,7 @@ func created(t *testing.T, resp *Response) {
 }
 
 func TestAnOrganizerKeepsAttendeesInformed(t *testing.T) {
+	t.Parallel()
 	sent := SMTP(t)
 	a, c := SignedIn(t, User, WithSMTP(sent))
 	u, _ := url.Parse(a.URL)
@@ -205,6 +206,7 @@ END:VCALENDAR
 `
 
 func TestAnInvitationIsAnsweredAsInvited(t *testing.T) {
+	t.Parallel()
 	sent := SMTP(t)
 	a, c := SignedIn(t, User, WithSMTP(sent))
 	if resp := c.Post(t, "mail.account", url.Values{"identities": {"Alias <alias@test.localdomain>"}}); resp.StatusCode != http.StatusFound {
@@ -229,6 +231,7 @@ func TestAnInvitationIsAnsweredAsInvited(t *testing.T) {
 }
 
 func TestAnAnswerIsRecordedOnTheEvent(t *testing.T) {
+	t.Parallel()
 	sent := SMTP(t)
 	a, c := SignedIn(t, User, WithSMTP(sent))
 	coll := c.CreateCalendar(t, "Plans", "")
@@ -269,6 +272,7 @@ END:VCALENDAR
 }
 
 func TestAnIcsAttachmentIsImported(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	coll := c.CreateCalendar(t, "Plans", "")
 	raw := "From: eve@example.org\r\nTo: " + User + "\r\nSubject: The plan\r\nMIME-Version: 1.0\r\n" +
@@ -289,6 +293,7 @@ func TestAnIcsAttachmentIsImported(t *testing.T) {
 
 // A server advertising calendar-auto-schedule sends the invitations itself (RFC 6638 2).
 func TestAServerThatSchedulesSendsTheInvitations(t *testing.T) {
+	t.Parallel()
 	personal := DAVHome + "personal/"
 	d := DAV(t, Calendar(personal, "Personal"), Schedules())
 	sent := SMTP(t)
@@ -312,6 +317,7 @@ func TestAServerThatSchedulesSendsTheInvitations(t *testing.T) {
 // A reply the event cannot take, as one stamped with no date, is refused with the reason, and the event
 // stays as it was.
 func TestAMessageTheEventCannotTakeIsRefused(t *testing.T) {
+	t.Parallel()
 	sent := SMTP(t)
 	a, c := SignedIn(t, User, WithSMTP(sent))
 	coll := c.CreateCalendar(t, "Plans", "")
@@ -341,6 +347,7 @@ func TestAMessageTheEventCannotTakeIsRefused(t *testing.T) {
 // A calendar alborz cannot take, of a method it does not handle or that does not parse, is refused with the
 // reason on both of the message's buttons.
 func TestACalendarThatDoesNotReadIsRefused(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	coll := c.CreateCalendar(t, "Plans", "")
 	for _, tc := range []struct{ method, body string }{
@@ -368,6 +375,7 @@ func TestACalendarThatDoesNotReadIsRefused(t *testing.T) {
 }
 
 func TestCancellationDoesNotSelectASubstringUID(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	coll := c.CreateCalendar(t, "Identity", "")
 	before := strings.Replace(Event("prefix-event-123", "Keep me"), "BEGIN:VEVENT\r\n", "BEGIN:VEVENT\r\nORGANIZER:mailto:b@example.org\r\n", 1)
@@ -382,6 +390,7 @@ func TestCancellationDoesNotSelectASubstringUID(t *testing.T) {
 }
 
 func TestInvitationRefusesAConcurrentEdit(t *testing.T) {
+	t.Parallel()
 	for _, method := range []string{"REQUEST", "CANCEL", "PUBLISH"} {
 		t.Run(method, func(t *testing.T) {
 			coll := DAVHome + "identity/"

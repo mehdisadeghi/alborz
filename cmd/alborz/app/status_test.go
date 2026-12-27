@@ -18,6 +18,7 @@ import (
 
 // The settings name a segment or an add-on by a key put together from its name, which no template check sees.
 func TestEverySegmentAndAddonIsNamedInEveryLanguage(t *testing.T) {
+	t.Parallel()
 	// The example collection is itself a collection, so the add-on that needs one is mounted too.
 	a := Alborz(t, MOTD("../../../addons/motd"))
 	if len(a.Server.Status) == 0 {
@@ -41,7 +42,8 @@ func TestEverySegmentAndAddonIsNamedInEveryLanguage(t *testing.T) {
 
 // The settings name a theme by a key put together from its file name, which no template check sees.
 func TestEveryThemeIsNamedInEveryLanguage(t *testing.T) {
-	a := Alborz(t)
+	t.Parallel()
+	a := Alborz(t, WithAddons())
 	themes := a.Server.Themes()
 	if len(themes) == 0 {
 		t.Fatal("no themes")
@@ -58,6 +60,7 @@ func TestEveryThemeIsNamedInEveryLanguage(t *testing.T) {
 
 // A deployment that named a directory of texts asked for them; one alborz cannot read stops it.
 func TestAnUnreadableMOTDStopsStartup(t *testing.T) {
+	t.Parallel()
 	good, bad := t.TempDir(), t.TempDir()
 	for dir, body := range map[string]string{good: "language = \"en\"\n", bad: ""} {
 		if err := os.WriteFile(filepath.Join(dir, "en.toml"), []byte(body+"[[texts]]\ntext = \"x\"\n"), 0o600); err != nil {

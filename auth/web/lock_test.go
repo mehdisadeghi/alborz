@@ -19,6 +19,7 @@ import (
 )
 
 func TestBoostedSignInLoadsTheSessionScopedHead(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.Client()
 	form := url.Values{"username": {User}, "password": {Password}}
@@ -46,6 +47,7 @@ func TestBoostedSignInLoadsTheSessionScopedHead(t *testing.T) {
 }
 
 func TestSignInRejectsNonLocalReturnPaths(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	for _, boosted := range []bool{false, true} {
 		mode := "native"
@@ -84,6 +86,7 @@ func TestSignInRejectsNonLocalReturnPaths(t *testing.T) {
 }
 
 func TestProtectedSessionCanSignOutWithoutJavaScript(t *testing.T) {
+	t.Parallel()
 	for _, locked := range []bool{false, true} {
 		name := "unlocked"
 		if locked {

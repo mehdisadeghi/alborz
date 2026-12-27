@@ -19,6 +19,7 @@ func collection(t *testing.T, dir, name, body string) {
 }
 
 func TestTheTextOfTheDayIsInTheReadersLanguage(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	collection(t, dir, "en.toml", "title = \"Quatrains\"\nauthor = \"Khayyam\"\nlanguage = \"en\"\n"+
 		"[[texts]]\nnumber = 1\nurl = \"https://example.org/1\"\ntext = \"\"\"\nFirst line\nSecond line\"\"\"\n")

@@ -14,6 +14,7 @@ import (
 // A remote server answering badly is said once per while, naming the service
 // and the server's host, and it never replaces what an action said.
 func TestAServerAnsweringBadlySaysSoOncePerWhile(t *testing.T) {
+	t.Parallel()
 	imap := IMAP(t)
 	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
@@ -49,6 +50,7 @@ func TestAServerAnsweringBadlySaysSoOncePerWhile(t *testing.T) {
 
 // A server whose certificate is not trusted is said with its host and why, as one that did not answer.
 func TestAServerNotAnsweringSaysWhy(t *testing.T) {
+	t.Parallel()
 	untrusted := httptest.NewTLSServer(http.NotFoundHandler())
 	t.Cleanup(untrusted.Close)
 	host := strings.TrimPrefix(untrusted.URL, "https://")
@@ -62,6 +64,7 @@ func TestAServerNotAnsweringSaysWhy(t *testing.T) {
 
 // A server that asks to be asked later is said with the time it named.
 func TestAThrottlingServerSaysUntilWhen(t *testing.T) {
+	t.Parallel()
 	busy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Retry-After", "120")
 		w.WriteHeader(http.StatusServiceUnavailable)
@@ -76,6 +79,7 @@ func TestAThrottlingServerSaysUntilWhen(t *testing.T) {
 
 // A new book on a server that did not answer is refused naming that server, where it is and why.
 func TestANewCollectionOnAServerNotAnsweringSaysWhy(t *testing.T) {
+	t.Parallel()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

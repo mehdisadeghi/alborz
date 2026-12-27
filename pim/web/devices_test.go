@@ -12,6 +12,7 @@ import (
 
 // A DAV client signs in with a device password in place of the mail password (ADR 107).
 func TestDevicePasswordsSignInDAVClients(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	cal := c.CreateCalendar(t, "Plans", "")

@@ -13,6 +13,7 @@ import (
 )
 
 func TestAnUnconfiguredInstanceOffersOwnerSetup(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, Unconfigured())
 	c := a.Client()
 	resp := c.Get(t, "auth.login")
@@ -36,6 +37,7 @@ func TestAnUnconfiguredInstanceOffersOwnerSetup(t *testing.T) {
 }
 
 func TestConfiguredInstancesDoNotOfferSetup(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
 		req, err := http.NewRequest(method, a.URL+"/setup", nil)
@@ -49,6 +51,7 @@ func TestConfiguredInstancesDoNotOfferSetup(t *testing.T) {
 }
 
 func TestSetupRequiresTheOwnerCode(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, Unconfigured())
 	for _, action := range []string{"discover", "add"} {
 		resp := a.Client().Post(t, "auth.setup", url.Values{
@@ -64,6 +67,7 @@ func TestSetupRequiresTheOwnerCode(t *testing.T) {
 }
 
 func TestSetupRefusesAnEmptyIncomingServer(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, Unconfigured())
 	form := url.Values{"action": {"add"}, "setup-code": {a.Server.SetupCode()}, "username": {"owner@example.invalid"},
 		"imap-host": {""}, "imap-port": {"993"}, "imap-security": {"imaps"},
@@ -76,6 +80,7 @@ func TestSetupRefusesAnEmptyIncomingServer(t *testing.T) {
 }
 
 func TestSetupRejectsCrossOriginPosts(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, Unconfigured())
 	form := url.Values{"action": {"discover"}, "setup-code": {a.Server.SetupCode()}, "username": {"owner@example.invalid"}}
 	req, err := http.NewRequest(http.MethodPost, a.URL+"/setup", strings.NewReader(form.Encode()))
@@ -90,6 +95,7 @@ func TestSetupRejectsCrossOriginPosts(t *testing.T) {
 }
 
 func TestSetupDiscoveryFailureHidesResolverInternals(t *testing.T) {
+	t.Parallel()
 	for _, failure := range []error{errors.New("DNS unavailable"), context.DeadlineExceeded} {
 		t.Run(failure.Error(), func(t *testing.T) {
 			previous := net.DefaultResolver
@@ -112,6 +118,7 @@ func TestSetupDiscoveryFailureHidesResolverInternals(t *testing.T) {
 // Finishing with a new address after one was already staged must ask for that
 // address's servers, not stage an empty one and fail on it.
 func TestSetupWithAnAddressButNoServersAsksForDiscovery(t *testing.T) {
+	t.Parallel()
 	previous := net.DefaultResolver
 	net.DefaultResolver = &net.Resolver{PreferGo: true, Dial: func(context.Context, string, string) (net.Conn, error) {
 		return nil, errors.New("no discovery in this test")
@@ -134,6 +141,7 @@ func TestSetupWithAnAddressButNoServersAsksForDiscovery(t *testing.T) {
 // A configured public URL is shown whole on the setup page's review step, path and all,
 // not as the request's origin.
 func TestSetupShowsTheConfiguredAddressWhole(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, Unconfigured(), PublicURL("https://example.test/app"))
 	form := url.Values{"action": {"discover"}, "setup-code": {a.Server.SetupCode()}, "username": {"a@setup.invalid"}}
 	req, err := http.NewRequest(http.MethodPost, a.URL+"/app/setup", strings.NewReader(form.Encode()))

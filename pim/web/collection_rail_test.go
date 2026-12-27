@@ -70,6 +70,7 @@ func railTicks(t *testing.T, form url.Values, page, without string) {
 // Ticking another collection's checkbox on a calendar's edit page keeps the page: the form
 // posts to the section's list and lands back on the edit page, not on a page that is not there.
 func TestTickingAnotherCollectionsCheckboxOnTheEditPageKeepsThePage(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	personal, _, work := mixed(t, c)
 

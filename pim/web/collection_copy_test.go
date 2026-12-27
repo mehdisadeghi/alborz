@@ -13,6 +13,7 @@ import (
 // A calendar is copied to a new collection: the copy holds the source's objects, the source
 // stays as it was, and the notice after a whole copy offers the source's page.
 func TestACalendarIsCopiedToANewCollection(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	personal := c.CreateCalendar(t, "Personal", "both")
 	chores := c.CreateCalendar(t, "Chores", "tasks")
@@ -53,6 +54,7 @@ func TestACalendarIsCopiedToANewCollection(t *testing.T) {
 // A copy into an existing collection writes the source's objects there; a name the destination
 // already holds is refused on the form.
 func TestACopyIntoAnExistingCollectionAndATakenName(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	personal := c.CreateCalendar(t, "Personal", "events")
 	work := c.CreateCalendar(t, "Work", "events")
@@ -80,6 +82,7 @@ func TestACopyIntoAnExistingCollectionAndATakenName(t *testing.T) {
 
 // An address book is copied as a calendar is.
 func TestABookIsCopiedToANewCollection(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	friends := c.CreateBook(t, "Friends")
 	a.Put(t, friends+"ada.vcf", "text/vcard", "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:ada\r\nFN:Ada\r\nEND:VCARD\r\n")
@@ -100,6 +103,7 @@ func TestABookIsCopiedToANewCollection(t *testing.T) {
 
 // A copy goes to another account as to the same one's place.
 func TestACalendarIsCopiedToAnotherAccount(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	personal := c.CreateCalendar(t, "Personal", "events")
 	a.Put(t, personal+"one.ics", "text/calendar", Event("one", "One"))
@@ -124,6 +128,7 @@ func TestACalendarIsCopiedToAnotherAccount(t *testing.T) {
 
 // The source itself is never a destination, however the form names it.
 func TestTheSourceIsNeverADestination(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	personal := c.CreateCalendar(t, "Personal", "both")
 	a.Put(t, personal+"one.ics", "text/calendar", Event("one", "One"))
@@ -141,6 +146,7 @@ func TestTheSourceIsNeverADestination(t *testing.T) {
 // A forged destination is refused: an account the browser is not signed in to, a place it
 // has no source for, and a collection that does not hold the source's kinds.
 func TestForgedDestinationsAreRefused(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	personal := c.CreateCalendar(t, "Personal", "both")
 	chores := c.CreateCalendar(t, "Chores", "tasks")
@@ -168,6 +174,7 @@ func TestForgedDestinationsAreRefused(t *testing.T) {
 
 // An empty source, whichever kind says it of nothing, is no copy and no failed save.
 func TestAnEmptySourceIsNoCopy(t *testing.T) {
+	t.Parallel()
 	_, c := SignedIn(t, User)
 	empty := c.CreateCalendar(t, "Nothing", "both")
 	friends := c.CreateBook(t, "Emptybook")
@@ -191,6 +198,7 @@ func TestAnEmptySourceIsNoCopy(t *testing.T) {
 
 // The form's own refusals: no destination, no name, a name a local place cannot hold.
 func TestTheFormsRefusals(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	personal := c.CreateCalendar(t, "Personal", "both")
 	a.Put(t, personal+"one.ics", "text/calendar", Event("one", "One"))

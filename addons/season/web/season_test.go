@@ -12,7 +12,8 @@ import (
 )
 
 func TestSeasonFallsOnlyForAReaderWhoAsked(t *testing.T) {
-	a := Alborz(t)
+	t.Parallel()
+	a := Alborz(t, WithAddons())
 	c := a.SignIn(t, User)
 	script := a.Path("season.script")
 	if page := c.Page(t, "mail.mailbox", "INBOX"); strings.Contains(page, script) {

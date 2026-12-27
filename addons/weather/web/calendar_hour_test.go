@@ -6,6 +6,7 @@ import (
 )
 
 func TestCalendarHourAtLocalMidnight(t *testing.T) {
+	t.Parallel()
 	loc := time.FixedZone("+14", 14*60*60)
 	now := time.Date(2026, 10, 23, 23, 40, 0, 0, loc)
 	today := time.Date(2026, 10, 23, 0, 0, 0, 0, loc)

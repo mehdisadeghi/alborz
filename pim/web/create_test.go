@@ -63,6 +63,7 @@ func marked(t *testing.T, page, coll string) bool {
 }
 
 func TestANewCollectionShowsWhereTheReaderLands(t *testing.T) {
+	t.Parallel()
 	for _, k := range []struct {
 		name, list, link, page string
 		home, remote           string
@@ -139,6 +140,7 @@ func TestANewCollectionShowsWhereTheReaderLands(t *testing.T) {
 // The list's New hands the list to the form as next, so the form opens on the collection the reader was
 // looking at, not on the first of the account.
 func TestANewFormOpensOnTheCollectionTheListIsNarrowedTo(t *testing.T) {
+	t.Parallel()
 	for _, k := range []struct {
 		list, label, field, picker, home, holds string
 	}{

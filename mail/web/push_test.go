@@ -20,7 +20,7 @@ func arrive(t *testing.T, a *App, push *PushService, endpoint string) Push {
 	t.Helper()
 	for range 10 {
 		a.IMAP.Append(t, "INBOX", "From: <eve@example.org>\r\nTo: <"+User+">\r\nSubject: Hi\r\n\r\nHello\r\n")
-		for deadline := time.Now().Add(500 * time.Millisecond); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		for deadline := time.Now().Add(500 * time.Millisecond); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 			for _, p := range push.Received() {
 				if p.Endpoint == endpoint {
 					return p
@@ -33,6 +33,7 @@ func arrive(t *testing.T, a *App, push *PushService, endpoint string) Push {
 }
 
 func TestNotificationActionsRequireOriginAndActOnTheExactMessage(t *testing.T) {
+	t.Parallel()
 	push := PushServer(t)
 	a := Alborz(t, Guarded(push.Client().Transport))
 	c := a.SignIn(t, User)
@@ -93,6 +94,7 @@ func TestNotificationActionsRequireOriginAndActOnTheExactMessage(t *testing.T) {
 // New mail reaches every browser still signed in, with a bounded preview and signed by the instance's key; a
 // browser signed out gets nothing.
 func TestNewMailPushesEachSignedInBrowser(t *testing.T) {
+	t.Parallel()
 	push := PushServer(t)
 	a := Alborz(t, Guarded(push.Client().Transport))
 	here, gone := a.SignIn(t, User), a.SignIn(t, User)
@@ -128,6 +130,7 @@ func TestNewMailPushesEachSignedInBrowser(t *testing.T) {
 }
 
 func TestNotificationOpenRefusesAReusedUIDAfterMailboxReset(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	upstream := a.IMAP.Dial(t)
@@ -188,13 +191,14 @@ func TestNotificationOpenRefusesAReusedUIDAfterMailboxReset(t *testing.T) {
 
 // A subscription the push service says is gone is dropped, not tried for ever.
 func TestAGoneSubscriptionIsDropped(t *testing.T) {
+	t.Parallel()
 	push := PushServer(t)
 	a := Alborz(t, Guarded(push.Client().Transport))
 	c := a.SignIn(t, User)
 	stays, drops := push.TurnOn(t, c), push.TurnOn(t, a.SignIn(t, User))
 	push.Unsubscribe(drops)
 	arrive(t, a, push, stays)
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		page := c.Page(t, "settings.notifications")
 		if n := strings.Count(page, `name="device"`); n == 1 {
 			return
@@ -217,6 +221,7 @@ func instanceKey(t *testing.T, c *Client) string {
 
 // An item reaches a device once, however often it is pushed: twice by one alborz, and again after a restart.
 func TestAnItemReachesADeviceOnceAcrossARestart(t *testing.T) {
+	t.Parallel()
 	push := PushServer(t)
 	opts := []Option{WithIMAP(IMAP(t)), DataDir(t.TempDir()), Guarded(push.Client().Transport)}
 	a := Alborz(t, opts...)
@@ -244,7 +249,7 @@ func TestAnItemReachesADeviceOnceAcrossARestart(t *testing.T) {
 // received waits for want pushes to endpoint and fails on more.
 func received(t *testing.T, push *PushService, endpoint string, want int) {
 	t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		n := 0
 		for _, p := range push.Received() {
 			if p.Endpoint == endpoint {

@@ -24,6 +24,7 @@ func eventPage(t *testing.T, a *App, c *Client, coll, name, extra string) string
 // create form and when editing an event that fills none of them, auto-opened when
 // editing one that fills any.
 func TestEventFormMoreOptions(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	coll := c.CreateCalendar(t, "Plans", "")
 
@@ -55,6 +56,7 @@ func TestEventFormMoreOptions(t *testing.T) {
 // A rule the form's selects cannot express, like every second day, still folds the block open:
 // the form holds it as the custom choice rather than losing it.
 func TestEventFormCustomRepeatOpens(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	coll := c.CreateCalendar(t, "Plans", "")
 	page := eventPage(t, a, c, coll, "custom", "RRULE:FREQ=DAILY;INTERVAL=2\r\n")
@@ -69,6 +71,7 @@ func TestEventFormCustomRepeatOpens(t *testing.T) {
 // A refused save keeps what the user typed in the folded block: the attendees and the
 // description survive the round-trip and the fold re-opens to show them.
 func TestEventFormRejectKeepsMoreOptions(t *testing.T) {
+	t.Parallel()
 	_, c := SignedIn(t, User)
 	resp := c.Post(t, "calendar.event.create", url.Values{
 		"summary":     {""},
@@ -92,6 +95,7 @@ func TestEventFormRejectKeepsMoreOptions(t *testing.T) {
 
 // The description reads as prose: a three-row textarea, like the attendees field, not a one-line input.
 func TestEventFormDescriptionIsATextarea(t *testing.T) {
+	t.Parallel()
 	_, c := SignedIn(t, User)
 	page := c.Page(t, "calendar.event.create")
 	if !strings.Contains(page, `<textarea name="description" id="description" dir="auto" rows="3">`) {

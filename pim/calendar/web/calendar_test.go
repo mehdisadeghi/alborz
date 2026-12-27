@@ -22,6 +22,7 @@ import (
 
 // A date is read in the calendar its field names: typed Solar Hijri beyond the reckoning is refused, a stored date beyond it round-trips in Gregorian.
 func TestInputPastTheSolarHijriReckoning(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	coll := c.CreateCalendar(t, "Plans", "")
 	a.Put(t, coll+"far.ics", "text/calendar", "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//test//EN\r\n"+
@@ -78,6 +79,7 @@ func TestInputPastTheSolarHijriReckoning(t *testing.T) {
 // A date is typed in either calendar a reader counts in: a day typed into the second input is the field's,
 // in that input's calendar.
 func TestADateIsTypedInEitherCalendar(t *testing.T) {
+	t.Parallel()
 	_, c := SignedIn(t, User)
 	c.Post(t, "settings.profile", url.Values{"calendar": {"gregorian"}, "secondary": {"shcal"}})
 	coll := c.CreateCalendar(t, "Plans", "")
@@ -97,6 +99,7 @@ func TestADateIsTypedInEitherCalendar(t *testing.T) {
 }
 
 func TestAnOpenTaskWithoutStatusIsListed(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	chores := c.CreateCalendar(t, "Chores", "tasks")
 	a.Put(t, chores+"water.ics", "text/calendar", Todo("water", "Water the ferns"))
@@ -107,6 +110,7 @@ func TestAnOpenTaskWithoutStatusIsListed(t *testing.T) {
 
 // Completing a task revises its DTSTAMP (RFC 5545 3.8.7.2); the added date is its CREATED and stays.
 func TestCompletingATaskKeepsItsAddedDate(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	chores := c.CreateCalendar(t, "Chores", "tasks")
 	a.Put(t, chores+"water.ics", "text/calendar", strings.Replace(Todo("water", "Water the ferns"),
@@ -125,6 +129,7 @@ func TestCompletingATaskKeepsItsAddedDate(t *testing.T) {
 
 // A list holds whole pages as mail does; a page past the end is the last.
 func TestATaskListPages(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	chores := c.CreateCalendar(t, "Chores", "tasks")
 	for i := 1; i <= 5; i++ {
@@ -148,6 +153,7 @@ func TestATaskListPages(t *testing.T) {
 
 // The pager swaps the next page into main, so that answer is main alone, never a second page with its nav.
 func TestAPagedTaskListSwapsOnlyItsMain(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	chores := c.CreateCalendar(t, "Chores", "tasks")
 	for i := 1; i <= 3; i++ {
@@ -185,6 +191,7 @@ func swapIntoMain(t *testing.T, a *App, c *Client, path string) *Response {
 
 // A VCALENDAR holds one component at least (RFC 5545 3.6), so no file is written.
 func TestAMonthWithNoEventsExportsNothing(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	c.CreateCalendar(t, "Plans", "")
 	month := url.Values{"month": {"2026-09"}}
@@ -196,6 +203,7 @@ func TestAMonthWithNoEventsExportsNothing(t *testing.T) {
 
 // Its own store answers for a rule alborz writes, and alborz expands it (ADR 10).
 func TestACalendarOnAlborzDrawsItsSolarHijriRule(t *testing.T) {
+	t.Parallel()
 	c := Alborz(t).SignIn(t, User)
 	coll := Here + c.CreateCalendar(t, "Plans", "")
 	c.Post(t, "settings.profile", url.Values{"calendar": {"shcal"}, "secondary": {""}})
@@ -230,6 +238,7 @@ func rscaleServer(t *testing.T, opts ...DAVOption) (a *App, c *Client, d *DAVSer
 // an empty set lets any scale be tried (RFC 7529 10). Every way onto such a server
 // is refused as the form is, and an edit keeps a rule already there.
 func TestASolarHijriRepeatNeedsTheServerToListItsScale(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		opts  []DAVOption
@@ -310,6 +319,7 @@ func TestASolarHijriRepeatNeedsTheServerToListItsScale(t *testing.T) {
 
 // A move is a copy and a delete; a list that keeps its task must not leave it in two lists.
 func TestAMoveTheSourceRefusesLeavesTheTaskWhereItWas(t *testing.T) {
+	t.Parallel()
 	personal := DAVHome + "personal/"
 	d := DAV(t, Calendar(personal, "Personal"), Refusing(personal+"water.ics"), Object(personal+"water.ics", Todo("water", "Water the ferns")))
 	a, c := SignedIn(t, User, WithDAV(d))
@@ -339,6 +349,7 @@ func (e endless) Read(p []byte) (int, error) {
 
 // An upload past its limit is answered while it is still being sent: the server took a fraction of it.
 func TestAnUploadPastTheLimitIsRefusedUnread(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	cal := c.CreateCalendar(t, "Plans", "")
 	var head strings.Builder
@@ -365,6 +376,7 @@ func TestAnUploadPastTheLimitIsRefusedUnread(t *testing.T) {
 
 // An EXDATE takes one year out of a Solar Hijri rule, in the store's query and on the page.
 func TestAnExceptionHidesOneSolarHijriYear(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	coll := c.CreateCalendar(t, "Plans", "")
 	c.Post(t, "settings.profile", url.Values{"calendar": {"shcal"}, "secondary": {""}})
@@ -384,6 +396,7 @@ func TestAnExceptionHidesOneSolarHijriYear(t *testing.T) {
 // no date, and, where a server sends it, a file cut off inside its component. Each costs the
 // page only itself and a notice naming the calendar, never the page.
 func TestACalendarWithAnUnreadableObjectStillShowsTheRest(t *testing.T) {
+	t.Parallel()
 	object := func(comp, uid, summary, start string) string {
 		return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//test//EN\r\nBEGIN:" + comp + "\r\nUID:" + uid +
 			"\r\nDTSTAMP:20260901T080000Z\r\n" + start + "\r\nSUMMARY:" + summary + "\r\nEND:" + comp + "\r\nEND:VCALENDAR\r\n"
@@ -476,6 +489,7 @@ func TestACalendarWithAnUnreadableObjectStillShowsTheRest(t *testing.T) {
 // A TZID names the VTIMEZONE of its own object (RFC 5545 3.2.19), as Outlook's zones must be read; one
 // defined nowhere is floating, the wall clock it states read in the reader's zone.
 func TestAnEventIsReadInTheZoneItsObjectDefines(t *testing.T) {
+	t.Parallel()
 	objects := map[string]string{
 		"outlook.ics": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//test//EN\r\n" +
 			"BEGIN:VTIMEZONE\r\nTZID:Central Standard Time\r\n" +
@@ -540,6 +554,7 @@ func TestAnEventIsReadInTheZoneItsObjectDefines(t *testing.T) {
 
 // An object of occurrences alone, as an invitation to one of a series brings, edits the one its page shows.
 func TestAnEventOfOccurrencesAloneIsEdited(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	coll := c.CreateCalendar(t, "Plans", "")
 	occurrence := func(day, summary string) string {
@@ -569,6 +584,7 @@ func TestAnEventOfOccurrencesAloneIsEdited(t *testing.T) {
 
 // An event go-ical will not write is left out of an export with its reason; the rest downloads.
 func TestAnExportLeavesOutWhatCannotBeWritten(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	coll := c.CreateCalendar(t, "Plans", "")
 	a.Put(t, coll+"plain.ics", "text/calendar", Event("plain", "Plain"))
@@ -589,6 +605,7 @@ func TestAnExportLeavesOutWhatCannotBeWritten(t *testing.T) {
 // An event alborz's DAV server took as sent, though go-ical would not write it, is served as stored: the
 // month shows it beside the rest.
 func TestAStoredEventGoIcalWouldNotWriteIsServed(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	coll := c.CreateCalendar(t, "Plans", "")
 	a.Put(t, coll+"plain.ics", "text/calendar", Event("plain", "Plain"))
@@ -605,6 +622,7 @@ func TestAStoredEventGoIcalWouldNotWriteIsServed(t *testing.T) {
 // An object that does not parse, and a calendar the server cannot serve, are left out of an export with
 // their reasons; the rest downloads.
 func TestAnExportLeavesOutWhatCannotBeRead(t *testing.T) {
+	t.Parallel()
 	personal, work := DAVHome+"personal/", DAVHome+"work/"
 	cut := "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//test//EN\r\nBEGIN:VEVENT\r\nUID:cut\r\nSUMMARY:Cut\r\n"
 	d := DAV(t, Calendar(personal, "Personal"), Calendar(work, "Work"), Failing(work),
@@ -631,6 +649,7 @@ func TestAnExportLeavesOutWhatCannotBeRead(t *testing.T) {
 
 // Two quick ticks on different calendars both stay hidden, whichever is written first, and the rest stay shown.
 func TestTwoQuickRailTicksBothHold(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User, WithIMAP(IMAP(t, Metadata())))
 	hidden := []string{Here + c.CreateCalendar(t, "Chores", ""), Here + c.CreateCalendar(t, "Trips", "")}
 	shown := Here + c.CreateCalendar(t, "Plans", "")
@@ -689,6 +708,7 @@ func TestTwoQuickRailTicksBothHold(t *testing.T) {
 }
 
 func TestCalendarMonthDayAnnotations(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	var dates []time.Time
 	calls := 0
@@ -709,6 +729,7 @@ func TestCalendarMonthDayAnnotations(t *testing.T) {
 }
 
 func TestMonthEventLinksKeepTheirScope(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	coll := c.CreateCalendar(t, "Trips", "")
 	a.Put(t, coll+"trip.ics", "text/calendar", "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//EN\r\n"+
@@ -741,6 +762,7 @@ func TestMonthEventLinksKeepTheirScope(t *testing.T) {
 }
 
 func TestHiddenCollectionsStayOutOfCreatePickers(t *testing.T) {
+	t.Parallel()
 	_, c := SignedIn(t, User)
 	for _, tc := range []struct{ list, create string }{
 		{"calendar.month", "calendar.event.create"},
@@ -767,6 +789,7 @@ func TestHiddenCollectionsStayOutOfCreatePickers(t *testing.T) {
 }
 
 func TestEventDateModesWithoutJavaScript(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	coll := c.CreateCalendar(t, "Plans", "")
 	path := coll + "modes.ics"
@@ -802,6 +825,7 @@ func TestEventDateModesWithoutJavaScript(t *testing.T) {
 }
 
 func TestCreateCalendarWithNoneYet(t *testing.T) {
+	t.Parallel()
 	d := DAV(t)
 	c := Alborz(t, WithDAV(d)).SignIn(t, User)
 
@@ -827,6 +851,7 @@ func TestCreateCalendarWithNoneYet(t *testing.T) {
 
 // The guarded client refuses the loopback stub, which is the refusal under test.
 func TestSubscribingToAnUnreadableFeedIsRefused(t *testing.T) {
+	t.Parallel()
 	d := DAV(t)
 	c := Alborz(t, WithDAV(d)).SignIn(t, User)
 	if resp := c.Post(t, "calendar.subscribe", url.Values{"address": {d.URL + "/feed.ics"}}); resp.StatusCode != http.StatusUnprocessableEntity {
@@ -848,6 +873,7 @@ func alarmed(uid, rule, action string, start time.Time) string {
 // A display alarm of today's occurrence of a daily series is pushed once, naming its time and summary, though
 // two logins of the account find it; an e-mail alarm is not alborz's to fire.
 func TestEventReminderPushesItsOccurrence(t *testing.T) {
+	t.Parallel()
 	push := PushServer(t)
 	a, c := SignedIn(t, User, Guarded(push.Client().Transport), ReminderTick(200*time.Millisecond))
 	endpoint := push.TurnOn(t, c)
@@ -877,6 +903,7 @@ func TestEventReminderPushesItsOccurrence(t *testing.T) {
 }
 
 func TestSubtasksKeepTheirParentAndCompleteIndependently(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	cal := c.CreateCalendar(t, "Project", "tasks")
 	parent, child := cal+"parent.ics", cal+"child.ics"
@@ -909,6 +936,7 @@ func TestSubtasksKeepTheirParentAndCompleteIndependently(t *testing.T) {
 }
 
 func TestSavingKeepsAMissingParent(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	cal := c.CreateCalendar(t, "Project", "tasks")
 	orphan := cal + "orphan.ics"
@@ -922,6 +950,7 @@ func TestSavingKeepsAMissingParent(t *testing.T) {
 }
 
 func TestQuickEventDestinationMatchesTaskScope(t *testing.T) {
+	t.Parallel()
 	_, c := SignedIn(t, User)
 	first := Here + c.CreateCalendar(t, "First", "")
 	quick := func(params url.Values) string {
@@ -948,6 +977,7 @@ func TestQuickEventDestinationMatchesTaskScope(t *testing.T) {
 // the agenda's month on its first day, or today in the month that holds it; a
 // line it cannot read offers the full editor on that day.
 func TestQuickEventLandsOnTheDayOpen(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	cal := c.CreateCalendar(t, "First", "")
 	c.Post(t, "settings.profile", url.Values{"timezone": {"UTC"}})
@@ -992,6 +1022,7 @@ func TestQuickEventLandsOnTheDayOpen(t *testing.T) {
 
 // Every calendar view's New opens the event form on the day it has open, in its own scope.
 func TestNewEventOpensOnTheDayInView(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	c.Post(t, "settings.profile", url.Values{"timezone": {"UTC"}})
 	link := regexp.MustCompile(`href="([^"]+)"[^>]*data-key="c"`)
@@ -1017,6 +1048,7 @@ func TestNewEventOpensOnTheDayInView(t *testing.T) {
 }
 
 func TestQuickEventCreatesInChosenCalendarAndKeepsInvalidInput(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	c.CreateCalendar(t, "First", "")
 	cal := c.CreateCalendar(t, "Chosen", "")

@@ -17,6 +17,7 @@ import (
 )
 
 func TestMovingCalendarObjectsPreservesTheirData(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ kind, component, data string }{
 		{"event", "", strings.ReplaceAll(clubNight(), "METHOD:PUBLISH\r\n", "")},
 		{"task", "tasks", Todo("water", "Water the ferns")},
@@ -45,6 +46,7 @@ func TestMovingCalendarObjectsPreservesTheirData(t *testing.T) {
 }
 
 func TestMovingAnEventNeverOverwritesADestination(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	src := c.CreateCalendar(t, "Source", "")
 	dst := c.CreateCalendar(t, "Destination", "")
@@ -62,6 +64,7 @@ func TestMovingAnEventNeverOverwritesADestination(t *testing.T) {
 }
 
 func TestMovingAReadOnlySubscriptionIsRefusedBeforeCreating(t *testing.T) {
+	t.Parallel()
 	f := servedFeed(t, clubNight())
 	a, c := subscriber(t, f)
 	subscribe(t, c, f.URL+"/club.ics")
@@ -77,6 +80,7 @@ func TestMovingAReadOnlySubscriptionIsRefusedBeforeCreating(t *testing.T) {
 }
 
 func TestMovingReadOnlySharedCalendarObjectsIsRefused(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ kind, holds, data string }{
 		{"event", "", Event("original", "Original")},
 		{"task", "tasks", Todo("original", "Original")},
@@ -109,6 +113,7 @@ func TestMovingReadOnlySharedCalendarObjectsIsRefused(t *testing.T) {
 }
 
 func TestMovingAnEventRollsBackWhenTheSourceRefusesDeletion(t *testing.T) {
+	t.Parallel()
 	personal := DAVHome + "personal/"
 	d := DAV(t, Calendar(personal, "Personal"), Refusing(personal+"object.ics"), Object(personal+"object.ics", Event("original", "Original")))
 	a, c := SignedIn(t, User, WithDAV(d))
@@ -123,6 +128,7 @@ func TestMovingAnEventRollsBackWhenTheSourceRefusesDeletion(t *testing.T) {
 }
 
 func TestMovingAnEventAcrossSignedInAccounts(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	src := c.CreateCalendar(t, "Source", "")
 	body := strings.Replace(Event("original", "Original"), "END:VEVENT", "ORGANIZER:mailto:host@example.org\r\nATTENDEE:mailto:guest@example.org\r\nEND:VEVENT", 1)
@@ -152,6 +158,7 @@ func TestMovingAnEventAcrossSignedInAccounts(t *testing.T) {
 }
 
 func TestMovingAnEventWithinItsCalendarDoesNothing(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	src := c.CreateCalendar(t, "Source", "")
 	a.Put(t, src+"object.ics", "text/calendar", Event("original", "Original"))
@@ -167,6 +174,7 @@ func TestMovingAnEventWithinItsCalendarDoesNothing(t *testing.T) {
 }
 
 func TestMovingAnEventRollsBackWhenTheSourceChanged(t *testing.T) {
+	t.Parallel()
 	personal := DAVHome + "personal/"
 	d := DAV(t, Calendar(personal, "Personal"), Object(personal+"object.ics", Event("original", "Original")))
 	d.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -191,6 +199,7 @@ func TestMovingAnEventRollsBackWhenTheSourceChanged(t *testing.T) {
 }
 
 func TestMovingAnEventNeverRollsBackADestinationChangedElsewhere(t *testing.T) {
+	t.Parallel()
 	personal := DAVHome + "personal/"
 	d := DAV(t, Calendar(personal, "Personal"), Object(personal+"object.ics", Event("original", "Original")))
 	var a *App
@@ -225,6 +234,7 @@ func TestMovingAnEventNeverRollsBackADestinationChangedElsewhere(t *testing.T) {
 }
 
 func TestMovingAnEventPreservesTheDestinationWhenDeleteAppliedButReplyFailed(t *testing.T) {
+	t.Parallel()
 	for _, status := range []int{http.StatusServiceUnavailable, http.StatusPreconditionFailed} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			imap := IMAP(t)
@@ -263,6 +273,7 @@ func TestMovingAnEventPreservesTheDestinationWhenDeleteAppliedButReplyFailed(t *
 }
 
 func TestMovingSchedulingObjectsRequiresASafeFallback(t *testing.T) {
+	t.Parallel()
 	for _, property := range []string{"ORGANIZER:mailto:host@example.org", "ATTENDEE:mailto:guest@example.org", ""} {
 		for _, capability := range []string{"source schedules", "destination schedules", "source capability fails", "destination capability fails"} {
 			name, _, _ := strings.Cut(property, ":")
@@ -414,6 +425,7 @@ func raw(t *testing.T, a *App, c *Client, path string) string {
 
 // A feed's event taken into one's own calendar is a new event there, no invitation, and says where it came from.
 func TestCopyingAFeedEventMakesAnEventOfOurOwn(t *testing.T) {
+	t.Parallel()
 	f := servedFeed(t, clubNight())
 	a, c := subscriber(t, f)
 	subscribe(t, c, f.URL+"/club.ics")
@@ -454,6 +466,7 @@ func TestCopyingAFeedEventMakesAnEventOfOurOwn(t *testing.T) {
 
 // A task copies as an event does, and the notice's undo deletes the copy and nothing else.
 func TestCopyingATaskIsUndoneByDeletingTheCopy(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	chores := c.CreateCalendar(t, "Chores", "tasks")
 	errands := Here + c.CreateCalendar(t, "Errands", "tasks")
@@ -505,6 +518,7 @@ func TestCopyingATaskIsUndoneByDeletingTheCopy(t *testing.T) {
 
 // With nothing writable the form is offered all the same, and the server says why it did nothing.
 func TestCopyingWithNoWritableCalendarIsRefused(t *testing.T) {
+	t.Parallel()
 	f := servedFeed(t, clubNight())
 	a, c := subscriber(t, f)
 	subscribe(t, c, f.URL+"/club.ics")
@@ -522,6 +536,7 @@ func TestCopyingWithNoWritableCalendarIsRefused(t *testing.T) {
 }
 
 func TestBulkCopyCopiesOnlyCheckedCalendarObjects(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ route, holds, component string }{
 		{"calendar.events.copy", "", "VEVENT"},
 		{"calendar.tasks.copy", "tasks", "VTODO"},
@@ -561,6 +576,7 @@ func TestBulkCopyCopiesOnlyCheckedCalendarObjects(t *testing.T) {
 }
 
 func TestBulkCopyAcrossAccountsUsesEachSourcesCalendar(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ route, holds, component string }{
 		{"calendar.events.copy", "", "VEVENT"},
 		{"calendar.tasks.copy", "tasks", "VTODO"},
@@ -616,6 +632,7 @@ func TestBulkCopyAcrossAccountsUsesEachSourcesCalendar(t *testing.T) {
 }
 
 func TestBulkCopyFromReadOnlyCalendarsAndInvalidDestinations(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ route, holds, component string }{
 		{"calendar.events.copy", "", "VEVENT"},
 		{"calendar.tasks.copy", "tasks", "VTODO"},
@@ -663,6 +680,7 @@ func TestBulkCopyFromReadOnlyCalendarsAndInvalidDestinations(t *testing.T) {
 }
 
 func TestBulkCopyDeduplicatesRecurringEventSelections(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	src := c.CreateCalendar(t, "Source", "")
 	dst := Here + c.CreateCalendar(t, "Target", "")
@@ -678,6 +696,7 @@ func TestBulkCopyDeduplicatesRecurringEventSelections(t *testing.T) {
 }
 
 func TestBulkCopyRetriesOnlyUnfinishedObjects(t *testing.T) {
+	t.Parallel()
 	src, dst := DAVHome+"source/", DAVHome+"target/"
 	d := DAV(t, Calendar(src, "Source"), Calendar(dst, "Target"), Object(src+"one.ics", Event("one", "One")), Object(src+"two.ics", Event("two", "Two")))
 	var attempts atomic.Int32
@@ -715,6 +734,7 @@ func TestBulkCopyRetriesOnlyUnfinishedObjects(t *testing.T) {
 }
 
 func TestBulkCopyOfAFeedPreservesTheCompleteSeries(t *testing.T) {
+	t.Parallel()
 	f := servedFeed(t, clubNight())
 	a, c := subscriber(t, f)
 	subscribe(t, c, f.URL+"/club.ics")
@@ -744,6 +764,7 @@ func TestBulkCopyOfAFeedPreservesTheCompleteSeries(t *testing.T) {
 }
 
 func TestBulkCopyWithoutSelectionReturnsToTheList(t *testing.T) {
+	t.Parallel()
 	_, c := SignedIn(t, User)
 	c.CreateCalendar(t, "Plans", "")
 	for _, route := range []string{"calendar.events.copy", "calendar.tasks.copy", "calendar.journal.copy"} {
@@ -764,6 +785,7 @@ func TestBulkCopyWithoutSelectionReturnsToTheList(t *testing.T) {
 
 // Two calendars of one name, one here and one on the domain's server, read apart in the picker.
 func TestThePickerNamesThePlaceOfEachCollection(t *testing.T) {
+	t.Parallel()
 	d := DAV(t, Calendar(DAVHome+"work/", "Work"))
 	a, c := SignedIn(t, User, WithDAV(d))
 	here := c.CreateCalendar(t, "Work", "")
@@ -788,6 +810,7 @@ func TestThePickerNamesThePlaceOfEachCollection(t *testing.T) {
 
 // A calendar shared for writing names its owner among the guest's own.
 func TestThePickerNamesWhoSharesACollection(t *testing.T) {
+	t.Parallel()
 	a, owner := SignedIn(t, User)
 	shared := owner.CreateCalendar(t, "Work", "")
 	if resp := owner.Post(t, "calendar.collection.share", url.Values{"to": {User2}, "access": {"write"}}, Here+shared); resp.StatusCode != http.StatusFound {
@@ -811,6 +834,7 @@ func TestThePickerNamesWhoSharesACollection(t *testing.T) {
 // A copy or move opens on a collection the objects are not in, in their account,
 // and names the one they are in, which a remembered choice never reopens on.
 func TestTheDestinationPickerOpensElsewhere(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ kind, list, holds, component string }{
 		{"event", "events", "", "VEVENT"}, {"task", "tasks", "tasks", "VTODO"}, {"entry", "journal", "journal", "VJOURNAL"},
 	} {

@@ -11,6 +11,7 @@ import (
 
 // A contact kept here is deleted through its page and waits in the trash; the section offers the row.
 func TestALocalContactWaitsInTheTrash(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	c.CreateBook(t, "Friends")
@@ -43,6 +44,7 @@ func TestALocalContactWaitsInTheTrash(t *testing.T) {
 
 // A section kept on another server holds nothing a trash could restore: no row, and the page says so.
 func TestASectionOnAnotherServerHasNoTrash(t *testing.T) {
+	t.Parallel()
 	d := DAV(t, Book(DAVBooks+"team/", "Team"))
 	_, c := SignedIn(t, User, WithDAV(d))
 	list := c.Page(t, "contacts.list")

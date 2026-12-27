@@ -20,6 +20,7 @@ import (
 const transferCard = "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:original\r\nREV:20200101T000000Z\r\nFN:Transfer Contact\r\nEMAIL;TYPE=work:one@example.org\r\nEMAIL;TYPE=home:two@example.org\r\nPHOTO:data:image/png;base64,aGVsbG8=\r\nX-CUSTOM:kept\r\nEND:VCARD\r\n"
 
 func TestContactTransfersKeepTheCompleteCard(t *testing.T) {
+	t.Parallel()
 	for _, move := range []bool{false, true} {
 		t.Run(map[bool]string{false: "copy", true: "move"}[move], func(t *testing.T) {
 			a, c := SignedIn(t, User)
@@ -62,6 +63,7 @@ func TestContactTransfersKeepTheCompleteCard(t *testing.T) {
 }
 
 func TestContactMoveCollisionPreservesBothCards(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	source, target := c.CreateBook(t, "Source"), c.CreateBook(t, "Target")
 	a.Put(t, source+"contact.vcf", "text/vcard", transferCard)
@@ -80,6 +82,7 @@ func TestContactMoveCollisionPreservesBothCards(t *testing.T) {
 }
 
 func TestContactTransferAcrossSignedInAccounts(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	source := c.CreateBook(t, "People")
 	c.SignIn(t, User2)
@@ -105,6 +108,7 @@ func TestContactTransferAcrossSignedInAccounts(t *testing.T) {
 }
 
 func TestReadonlyContactCopiesButCannotMove(t *testing.T) {
+	t.Parallel()
 	a, owner := SignedIn(t, User)
 	book := owner.CreateBook(t, "Shared")
 	a.Put(t, book+"contact.vcf", "text/vcard", transferCard)
@@ -144,6 +148,7 @@ func TestReadonlyContactCopiesButCannotMove(t *testing.T) {
 }
 
 func TestContactMoveDestinationRefusalPreservesSource(t *testing.T) {
+	t.Parallel()
 	source, target := DAVBooks+"source/", DAVBooks+"target/"
 	d := DAV(t, Book(source, "Source"), Book(target, "Target"), Object(source+"contact.vcf", transferCard), Refusing(target))
 	c := Alborz(t, WithDAV(d)).SignIn(t, User)
@@ -157,6 +162,7 @@ func TestContactMoveDestinationRefusalPreservesSource(t *testing.T) {
 }
 
 func TestContactMoveDeletionRefusalRollsBackDestination(t *testing.T) {
+	t.Parallel()
 	imap := IMAP(t)
 	holder := Alborz(t, WithIMAP(imap))
 	owner := holder.SignIn(t, User)
@@ -194,6 +200,7 @@ func TestContactMoveDeletionRefusalRollsBackDestination(t *testing.T) {
 }
 
 func TestContactMoveUncertainDeletionKeepsDestination(t *testing.T) {
+	t.Parallel()
 	for _, status := range []int{http.StatusServiceUnavailable, 0, http.StatusPreconditionFailed, http.StatusNotFound} {
 		name := http.StatusText(status)
 		if status == 0 {
@@ -250,6 +257,7 @@ func TestContactMoveUncertainDeletionKeepsDestination(t *testing.T) {
 }
 
 func TestContactMoveWithoutStrongSourceVersionWritesNothing(t *testing.T) {
+	t.Parallel()
 	for _, etag := range []string{"", `W/"weak"`} {
 		t.Run(etag, func(t *testing.T) {
 			source, target := DAVBooks+"source/", DAVBooks+"target/"
@@ -283,6 +291,7 @@ func TestContactMoveWithoutStrongSourceVersionWritesNothing(t *testing.T) {
 }
 
 func TestContactMoveWithoutStrongDestinationVersionKeepsSource(t *testing.T) {
+	t.Parallel()
 	for _, etag := range []string{"", `W/"weak"`} {
 		t.Run(etag, func(t *testing.T) {
 			source, target := DAVBooks+"source/", DAVBooks+"target/"
@@ -344,6 +353,7 @@ func copiedBookCards(t *testing.T, c *Client, book, account string) []vcard.Card
 }
 
 func TestBulkContactCopyKeepsSelectionAndCompleteCards(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	source, target := c.CreateBook(t, "Source"), c.CreateBook(t, "Target")
 	sources := map[string]string{}
@@ -401,6 +411,7 @@ func TestBulkContactCopyKeepsSelectionAndCompleteCards(t *testing.T) {
 }
 
 func TestBulkContactCopySpansSignedInAccounts(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	source := c.CreateBook(t, "People")
 	a.Put(t, source+"one.vcf", "text/vcard", transferCard)
@@ -434,6 +445,7 @@ func TestBulkContactCopySpansSignedInAccounts(t *testing.T) {
 }
 
 func TestBulkContactCopyReadonlySourceAndEmptySelection(t *testing.T) {
+	t.Parallel()
 	a, owner := SignedIn(t, User)
 	book := owner.CreateBook(t, "Shared")
 	a.Put(t, book+"contact.vcf", "text/vcard", transferCard)
@@ -476,6 +488,7 @@ func TestBulkContactCopyReadonlySourceAndEmptySelection(t *testing.T) {
 }
 
 func TestBulkContactCopyRetryKeepsOnlyUnprocessedContacts(t *testing.T) {
+	t.Parallel()
 	imap := IMAP(t)
 	holder := Alborz(t, WithIMAP(imap))
 	owner := holder.SignIn(t, User)
@@ -531,6 +544,7 @@ func TestBulkContactCopyRetryKeepsOnlyUnprocessedContacts(t *testing.T) {
 
 // A copy or move opens on a book the cards are not in and names the one they are in.
 func TestTheContactDestinationPickerOpensElsewhere(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	source := c.CreateBook(t, "Alpha")
 	other := User + "|" + Here + c.CreateBook(t, "Beta")
@@ -553,6 +567,7 @@ func TestTheContactDestinationPickerOpensElsewhere(t *testing.T) {
 
 // A list's action sent with no row ticked says so, as mail's do.
 func TestAnActionOnNoRowSaysSo(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	for _, route := range []string{"contacts.delete", "contacts.copy", "contacts.export"} {
 		resp := c.Post(t, route, url.Values{"next": {a.Path("contacts.list")}})

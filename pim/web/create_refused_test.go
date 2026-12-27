@@ -13,6 +13,7 @@ const colorRefused = `<?xml version="1.0"?><error xmlns="DAV:"><exception xmlns=
 
 // A server that keeps names but not InfCloud's colour is given the book without the colour.
 func TestABookIsMadeOnAColorlessServer(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, WithDAV(DAV(t, RefusingColor(colorRefused))))
 	c := a.SignIn(t, User)
 	form := url.Values{"place": {User + "|domain"}, "name": {"Friends"}, "color": {"#3366cc"}}
@@ -26,6 +27,7 @@ func TestABookIsMadeOnAColorlessServer(t *testing.T) {
 
 // A server that refuses the create as a whole is read as its own words, not as the XML it answers with.
 func TestACreateRefusedByTheServerIsReadAsItsOwnWords(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, WithDAV(DAV(t, RefusingCreate(colorRefused))))
 	c := a.SignIn(t, User)
 	form := url.Values{"place": {User + "|domain"}, "name": {"Friends"}, "color": {"#3366cc"}}

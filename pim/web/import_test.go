@@ -12,6 +12,7 @@ import (
 
 // A server refusing the write is an answer for the reader, not an error page.
 func TestAnImportTheServerRefusesSetsANotice(t *testing.T) {
+	t.Parallel()
 	personal, work, friends, family := DAVHome+"personal/", DAVHome+"work/", DAVBooks+"friends/", DAVBooks+"family/"
 	card := "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:ada\r\nFN:Ada\r\nEND:VCARD\r\n"
 	d := DAV(t, Calendar(personal, "Personal"), Calendar(work, "Work"), Hangup(work), Book(friends, "Friends"), Book(family, "Family"),
@@ -114,6 +115,7 @@ func TestAnImportTheServerRefusesSetsANotice(t *testing.T) {
 // An event without DTSTAMP is stamped as a feed's is; one go-ical will not write is left out with its
 // reason, and the rest of the file is saved.
 func TestAnImportSkipsTheEventItCannotWrite(t *testing.T) {
+	t.Parallel()
 	personal := DAVHome + "personal/"
 	d := DAV(t, Calendar(personal, "Personal"))
 	_, c := SignedIn(t, User, NoCache(), WithDAV(d))
@@ -143,6 +145,7 @@ func TestAnImportSkipsTheEventItCannotWrite(t *testing.T) {
 
 // An import lands on the list narrowed to the collection it wrote, so the rail marks it.
 func TestAnImportLandsOnTheCollectionItWrote(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	book := Here + c.CreateBook(t, "Friends")

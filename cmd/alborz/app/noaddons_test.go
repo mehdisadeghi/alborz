@@ -11,6 +11,7 @@ import (
 )
 
 func TestCoreBuildOmitsAddonFeatures(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	if len(a.Server.Addons) != 0 {
 		t.Fatalf("core build offers %d add-ons", len(a.Server.Addons))

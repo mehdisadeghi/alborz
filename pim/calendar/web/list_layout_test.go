@@ -12,6 +12,7 @@ import (
 // day views, marked where it continues, and a single row dated start – end
 // in the flat list.
 func TestListMultiDayEvents(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	coll := c.CreateCalendar(t, "Plans", "events")
 	a.Put(t, coll+"retreat.ics", "text/calendar", "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//test//EN\r\n"+

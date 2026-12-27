@@ -19,6 +19,8 @@ type Options struct {
 	web.Options
 	// Addons holds the options of add-ons compiled into this binary.
 	Addons map[string]any
+	// NoAddons skips mounting add-ons (tests that do not exercise them).
+	NoAddons bool
 }
 
 type addonRegistration func(*web.Group, Options) error
@@ -71,9 +73,11 @@ func Mount(s *web.Server, options Options) error {
 	web.StatusRoutes(app)
 	web.TourRoutes(app)
 	web.SearchRoutes(app)
-	for _, register := range addonRegistrations {
-		if err := register(app, options); err != nil {
-			return err
+	if !options.NoAddons {
+		for _, register := range addonRegistrations {
+			if err := register(app, options); err != nil {
+				return err
+			}
 		}
 	}
 	web.Fallback(app)

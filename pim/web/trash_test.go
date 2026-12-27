@@ -11,6 +11,7 @@ import (
 
 // A calendar object deleted through DAV is on the trash page, and the page puts it back.
 func TestDeletedObjectIsOnTheTrashPageAndComesBack(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	home := CalendarsOf(User) + "work/"
@@ -43,6 +44,7 @@ func TestDeletedObjectIsOnTheTrashPageAndComesBack(t *testing.T) {
 
 // Emptying the trash drops every entry, at one press of the button.
 func TestEmptyingTheTrashLeavesNothing(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	home := CalendarsOf(User) + "work/"
@@ -65,6 +67,7 @@ func TestEmptyingTheTrashLeavesNothing(t *testing.T) {
 
 // A deleted calendar is on the page as a collection, and restoring puts it and its events back.
 func TestDeletedCalendarComesBackFromTheTrashPage(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	home := c.CreateCalendar(t, "Plans", "")
@@ -93,6 +96,7 @@ func TestDeletedCalendarComesBackFromTheTrashPage(t *testing.T) {
 
 // The trash is per section: a deleted contact is on the contacts' page, not the calendar's.
 func TestEachSectionKeepsItsOwnTrash(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	book := c.CreateBook(t, "Friends")
@@ -110,6 +114,7 @@ func TestEachSectionKeepsItsOwnTrash(t *testing.T) {
 
 // A deleted object that says nothing is named as untitled, not by the identifier its file carries.
 func TestASilentDeletionIsNamedAsUntitled(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	book := c.CreateBook(t, "Friends")
@@ -130,6 +135,7 @@ func TestASilentDeletionIsNamedAsUntitled(t *testing.T) {
 
 // With the trash off a delete is final; turned back on, a delete waits in it again.
 func TestTheReaderCanTurnTheTrashOff(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	home := c.CreateCalendar(t, "Plans", "")
@@ -162,6 +168,7 @@ func TestTheReaderCanTurnTheTrashOff(t *testing.T) {
 // A deleted object is on the section's page even when its collection holds other kinds, and the
 // trash page keeps the section's starred views beside it.
 func TestTrashPageKeepsTheSectionViews(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	home := c.CreateCalendar(t, "Plans", "")
@@ -185,6 +192,7 @@ func TestTrashPageKeepsTheSectionViews(t *testing.T) {
 // Deleting from the web's own delete button keeps the object when the account keeps deleted items,
 // which is the default.
 func TestADeleteFromThePageKeepsTheObject(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	home := c.CreateCalendar(t, "Plans", "")
@@ -199,6 +207,7 @@ func TestADeleteFromThePageKeepsTheObject(t *testing.T) {
 
 // A feed a reader subscribes to is theirs to remove and to bring back, so its delete waits in the trash.
 func TestARemovedFeedWaitsInTheTrash(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	home := c.CreateCalendar(t, "Plans", "")
@@ -214,6 +223,7 @@ func TestARemovedFeedWaitsInTheTrash(t *testing.T) {
 
 // The new-object form opens with the list's collection chosen, and the landing keeps to it.
 func TestAFormOpensOnTheListCollection(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	ab := c.CreateBook(t, "AB")
@@ -236,6 +246,7 @@ func TestAFormOpensOnTheListCollection(t *testing.T) {
 // A deleted object of an account the page is in, which is not the session's first, is written back as
 // its owner: the first login cannot write in a collection it does not own.
 func TestRestoringInAnotherAccountPutsTheObjectBack(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.Client()
 	c.SignIn(t, User)
@@ -274,6 +285,7 @@ func TestRestoringInAnotherAccountPutsTheObjectBack(t *testing.T) {
 
 // A deleted collection of an account the page is in comes back with its objects, written as its owner.
 func TestRestoringABookInAnotherAccountPutsItsContactsBack(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.Client()
 	c.SignIn(t, User)
@@ -305,6 +317,7 @@ func TestRestoringABookInAnotherAccountPutsItsContactsBack(t *testing.T) {
 
 // One marked row at a time: an open group leaves the account heading unmarked.
 func TestAGroupMarksOnlyItsRow(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	c := a.SignIn(t, User)
 	book := c.CreateBook(t, "Friends")

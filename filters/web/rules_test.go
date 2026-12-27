@@ -18,6 +18,7 @@ import (
 
 // Blocking lands wherever the form says, not on a route, and leaves the rule in the script.
 func TestBlockingASenderLandsOnTheMessage(t *testing.T) {
+	t.Parallel()
 	sieve := Sieve(t)
 	a := Alborz(t, WithSieve(sieve), Upstream("elsewhere.local", IMAP(t).Upstream()), Upstream("elsewhere.local", sieve.Upstream()))
 	c := a.SignIn(t, User)
@@ -43,6 +44,7 @@ func TestBlockingASenderLandsOnTheMessage(t *testing.T) {
 
 // A Sieve server that takes no connection is a bad gateway, not an error of alborz's.
 func TestAnUnreachableSieveServerIsABadGateway(t *testing.T) {
+	t.Parallel()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -90,6 +92,7 @@ func TestAnUnreachableSieveServerIsABadGateway(t *testing.T) {
 
 // A script deleted elsewhere is not found; a row named by no number is a bad request.
 func TestAFilterOrRuleThatIsNotThere(t *testing.T) {
+	t.Parallel()
 	c := Alborz(t, WithSieve(Sieve(t))).SignIn(t, User)
 	account := url.Values{"account": {User}}
 	if resp := c.Get(t, "filters.filter", "gone", account); resp.StatusCode != http.StatusNotFound {
@@ -104,6 +107,7 @@ func TestAFilterOrRuleThatIsNotThere(t *testing.T) {
 
 // An auto-reply edited in a tab drawn before another browser saved it keeps the other browser's change.
 func TestAStaleAutoReplyEditKeepsAnotherBrowsersSave(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, WithSieve(Sieve(t)))
 	stale, other := a.SignIn(t, User), a.SignIn(t, User)
 	account := url.Values{"account": {User}}
@@ -133,6 +137,7 @@ func TestAStaleAutoReplyEditKeepsAnotherBrowsersSave(t *testing.T) {
 
 // The account scoping redirect keeps the request's query: next and the prefill survive the hop.
 func TestScopingAFormRedirectKeepsItsQuery(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, WithSieve(Sieve(t)))
 	c := a.SignIn(t, User)
 	c.SignIn(t, User2)
@@ -145,6 +150,7 @@ func TestScopingAFormRedirectKeepsItsQuery(t *testing.T) {
 
 // A script made from the merged list is saved to the account picked, and lands on the merged list it came from.
 func TestAScriptMadeFromTheMergedListLandsThere(t *testing.T) {
+	t.Parallel()
 	sieve := Sieve(t)
 	a := Alborz(t, WithSieve(sieve))
 	c := a.SignIn(t, User)
@@ -166,6 +172,7 @@ func TestAScriptMadeFromTheMergedListLandsThere(t *testing.T) {
 
 // A rules script edited by hand opens from the rules page, and its form goes back to that page.
 func TestAScriptEditedByHandGoesBackToItsRules(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t, WithSieve(Sieve(t)))
 	c := a.SignIn(t, User)
 	account := url.Values{"account": {User}}

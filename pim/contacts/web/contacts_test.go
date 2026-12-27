@@ -17,6 +17,7 @@ import (
 // A birthday typed in Solar Hijri is kept in that calendar, so the card says what the reader typed, and
 // the page names the Gregorian day the date lands on.
 func TestASolarHijriBirthdayIsKeptInItsOwnCalendar(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	book := c.CreateBook(t, "People")
 	resp := c.Post(t, "contacts.contact.create", url.Values{
@@ -39,6 +40,7 @@ func TestASolarHijriBirthdayIsKeptInItsOwnCalendar(t *testing.T) {
 // A birthday is typed in either calendar the reader counts in: the form asks for the day the card holds
 // and offers the other calendar beside it, and a day typed there is the day the card keeps.
 func TestABirthdayIsTypedInEitherCalendar(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	c.Post(t, "settings.profile", url.Values{"calendar": {"gregorian"}, "secondary": {"shcal"}})
 	book := c.CreateBook(t, "People")
@@ -88,6 +90,7 @@ func TestABirthdayIsTypedInEitherCalendar(t *testing.T) {
 // The form asks for a birthday in the calendar the card counts it in, so a card written in one calendar is
 // saved back as it was, whichever calendar the reader counts in now.
 func TestEditingABirthdayKeepsItsCalendar(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	c.Post(t, "settings.profile", url.Values{"calendar": {"gregorian"}, "secondary": {""}})
 	book := c.CreateBook(t, "People")
@@ -123,6 +126,7 @@ func TestEditingABirthdayKeepsItsCalendar(t *testing.T) {
 // A day typed into the second input is the field's, so a form refused for another reason asks for it again
 // in the calendar it was typed in.
 func TestARefusedFormKeepsTheSecondInputsDay(t *testing.T) {
+	t.Parallel()
 	_, c := SignedIn(t, User)
 	c.Post(t, "settings.profile", url.Values{"calendar": {"gregorian"}, "secondary": {"shcal"}})
 	book := c.CreateBook(t, "People")
@@ -175,6 +179,7 @@ func contactPath(t *testing.T, a *App, c *Client, book string) string {
 
 // An address book query with no filter asks for every card (RFC 6352 10.5).
 func TestABookOnAlborzListsItsCards(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	book := c.CreateBook(t, "People")
 	a.Put(t, book+"parvin.vcf", "text/vcard",
@@ -186,6 +191,7 @@ func TestABookOnAlborzListsItsCards(t *testing.T) {
 
 // A search reads every name and address of a card, in any case, on alborz and on a server asked directly.
 func TestContactSearchMatchesInAnyCase(t *testing.T) {
+	t.Parallel()
 	cards := map[string]string{
 		"weiss":  "FN:Jürgen Weiß\r\nN:Weiß;Jürgen;;;\r\nORG:Hauptstraße GmbH\r\nEMAIL:jw@example.org\r\nEMAIL:Juergen@Example.net\r\nTEL;TYPE=work:+49 30 1234-567\r\nTEL;TYPE=cell:(030) 987 654\r\n",
 		"ipek":   "FN:İpek Işık\r\nNICKNAME:Pekmez\r\n",
@@ -252,6 +258,7 @@ func bookCards(t *testing.T, a *App, name string) string {
 }
 
 func TestSendingKeepsNewRecipientsInPreviousRecipients(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User, WithSMTP(SMTP(t)))
 	book := c.CreateBook(t, "People")
 	a.Put(t, book+"known.vcf", "text/vcard",
@@ -274,6 +281,7 @@ func TestSendingKeepsNewRecipientsInPreviousRecipients(t *testing.T) {
 
 // The From field can name any signed-in account, so compose offers every account's contacts.
 func TestComposeSuggestsEveryAccountsContacts(t *testing.T) {
+	t.Parallel()
 	_, c := SignedIn(t, User)
 	c.SignIn(t, User2)
 	if resp := c.Post(t, "contacts.books.create", url.Values{"place": {User2 + "|here"}, "name": {"People"}}); resp.StatusCode != http.StatusFound {
@@ -290,6 +298,7 @@ func TestComposeSuggestsEveryAccountsContacts(t *testing.T) {
 }
 
 func TestAddToContactsWritesTheChosenBook(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	c.CreateBook(t, "People")
 	c.CreateBook(t, "Work")
@@ -331,6 +340,7 @@ func TestAddToContactsWritesTheChosenBook(t *testing.T) {
 // A copy kept while alborz was down may be any age behind its server: refilled there under a new
 // token, as a seed recreates a book, it shows the server's cards on its first read, not the old ones.
 func TestABookRefilledWhileAlborzWasDownShowsItsNewCards(t *testing.T) {
+	t.Parallel()
 	book := DAVBooks + "contacts/"
 	card := func(uid, name string) string {
 		return "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:" + uid + "\r\nFN:" + name + "\r\nEND:VCARD\r\n"
@@ -360,6 +370,7 @@ func TestABookRefilledWhileAlborzWasDownShowsItsNewCards(t *testing.T) {
 // server cannot serve costs only itself; the card's own page says it cannot be read, and nothing is
 // written over it.
 func TestABookWithAnUnreadableCardStillShowsTheRest(t *testing.T) {
+	t.Parallel()
 	ada := "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:ada\r\nFN:Ada Lovelace\r\nEND:VCARD\r\n"
 	cut := "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:cut\r\nFN:Cut Short\r\n"
 	friends, family := DAVBooks+"friends/", DAVBooks+"family/"
@@ -411,6 +422,7 @@ func contactPage(t *testing.T, a *App, c *Client, book, name, extra string) stri
 // create form and when editing a card that fills none of them, auto-opened
 // when editing one that fills any.
 func TestContactFormMoreOptions(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	book := c.CreateBook(t, "People")
 
@@ -445,6 +457,7 @@ func TestContactFormMoreOptions(t *testing.T) {
 }
 
 func TestHiddenBooksStayOutOfCreatePickers(t *testing.T) {
+	t.Parallel()
 	_, c := SignedIn(t, User)
 	hidden := Here + c.CreateBook(t, "Hidden")
 	c.CreateBook(t, "Visible")
@@ -460,6 +473,7 @@ func TestHiddenBooksStayOutOfCreatePickers(t *testing.T) {
 // A card's dates are days, not moments: the contact's page shows each on its day in any zone, the
 // anniversary and the dates another client labelled beside the birthday.
 func TestAContactsDatesAreShownOnTheirDays(t *testing.T) {
+	t.Parallel()
 	a, c := SignedIn(t, User)
 	book := c.CreateBook(t, "People")
 	a.Put(t, book+"parvin.vcf", "text/vcard", "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:parvin\r\nFN:Parvin Etesami\r\nBDAY:19070317\r\n"+

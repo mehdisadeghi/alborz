@@ -16,6 +16,7 @@ import (
 
 // A DELETE carrying If-Match must match the object's tag (RFC 9110 13.1.1).
 func TestADeleteWithAStaleTagKeepsTheObject(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	cal := a.SignIn(t, User).CreateCalendar(t, "Plans", "")
 	a.Put(t, cal+"dentist.ics", "text/calendar", Event("dentist", "Dentist"))
@@ -37,6 +38,7 @@ func TestADeleteWithAStaleTagKeepsTheObject(t *testing.T) {
 
 // One UID per calendar (RFC 4791 5.3.2.1).
 func TestASecondObjectWithATakenUIDIsRefused(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	cal := a.SignIn(t, User).CreateCalendar(t, "Work", "")
 	a.Put(t, cal+"review.ics", "text/calendar", Event("review", "Review"))
@@ -58,6 +60,7 @@ func TestASecondObjectWithATakenUIDIsRefused(t *testing.T) {
 
 // Force refresh lists what another client added on a remote server.
 func TestACalendarCreatedElsewhereIsListedOnRefresh(t *testing.T) {
+	t.Parallel()
 	d := DAV(t, Calendar(DAVHome+"personal/", "Personal"))
 	c := Alborz(t, WithDAV(d)).SignIn(t, User)
 	work := d.At() + DAVHome + "work/"
@@ -75,6 +78,7 @@ func TestACalendarCreatedElsewhereIsListedOnRefresh(t *testing.T) {
 
 // Whoever reads alborz.db or the cache without the login key learns no address, subject or summary (ADR 65).
 func TestNothingKeptOnDiskIsPlain(t *testing.T) {
+	t.Parallel()
 	imap := IMAP(t)
 	other := Alborz(t, WithIMAP(imap))
 	remote := other.SignIn(t, User).CreateCalendar(t, "Remote", "")

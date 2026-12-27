@@ -10,6 +10,7 @@ import (
 )
 
 func TestCollectionDeleteReportsItsOutcome(t *testing.T) {
+	t.Parallel()
 	personal := DAVHome + "personal/"
 	d := DAV(t, Calendar(personal, "Personal"), Refusing(personal))
 	c := Alborz(t, WithDAV(d)).SignIn(t, User)
@@ -41,6 +42,7 @@ func TestCollectionDeleteReportsItsOutcome(t *testing.T) {
 
 // A phone deleting a shared calendar is heard by every account that saw it, so no page names it again.
 func TestAPhoneDeletingASharedCalendarLeavesNoPageNamingIt(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	owner := a.SignIn(t, User)
 	cal := owner.CreateCalendar(t, "Plans", "")
@@ -72,6 +74,7 @@ func TestAPhoneDeletingASharedCalendarLeavesNoPageNamingIt(t *testing.T) {
 // Another client deleting a calendar on a remote server leaves the page answering from the copy, and asking
 // the server again leaves the pages without it.
 func TestARemoteCalendarDeletedElsewhereLeavesThePage(t *testing.T) {
+	t.Parallel()
 	personal := DAVHome + "personal/"
 	d := DAV(t, Calendar(personal, "Personal"))
 	c := Alborz(t, WithDAV(d)).SignIn(t, User)
@@ -91,6 +94,7 @@ func TestARemoteCalendarDeletedElsewhereLeavesThePage(t *testing.T) {
 
 // A collection recoloured in a tab drawn before another browser renamed it keeps the new name.
 func TestAStaleCollectionFormKeepsAnotherBrowsersSave(t *testing.T) {
+	t.Parallel()
 	a := Alborz(t)
 	stale, other := a.SignIn(t, User), a.SignIn(t, User)
 	held := Here + other.CreateCalendar(t, "Personal", "")

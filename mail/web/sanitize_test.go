@@ -11,6 +11,7 @@ import (
 )
 
 func TestImageURLNormalization(t *testing.T) {
+	t.Parallel()
 	msg := &mail.IMAPMessage{FetchMessageBuffer: &imapclient.FetchMessageBuffer{
 		BodyStructure: &imap.BodyStructureSinglePart{Type: "image", Subtype: "png", ID: "<logo@example.org>"},
 	}}
@@ -27,6 +28,7 @@ func TestImageURLNormalization(t *testing.T) {
 }
 
 func TestCSSImagesCannotUseUnresolvedURLFunctions(t *testing.T) {
+	t.Parallel()
 	for _, value := range []string{`image-set("https://tracker.invalid/x" 1x)`, `-webkit-image-set("/private" 1x)`, `image("https://tracker.invalid/x")`, `u\72l(https://tracker.invalid/x)`, `URL(https://tracker.invalid/x`} {
 		san := sanitizer{proxy: "/proxy", allowRemoteResources: true}
 		body, err := san.sanitizeHTML([]byte(`<div style='background-image:` + value + `'>x</div>`))
@@ -40,6 +42,7 @@ func TestCSSImagesCannotUseUnresolvedURLFunctions(t *testing.T) {
 }
 
 func TestCSSImagesUseConsentAndTheProxy(t *testing.T) {
+	t.Parallel()
 	for _, allowed := range []bool{false, true} {
 		san := sanitizer{proxy: "/proxy", allowRemoteResources: allowed}
 		body, err := san.sanitizeHTML([]byte(`<style>p {background:URL("https://images.example.org/a(b).png")}</style><div style="background-image:url('https://images.example.org/b.png')">x</div>`))
@@ -57,6 +60,7 @@ func TestCSSImagesUseConsentAndTheProxy(t *testing.T) {
 
 // The parser once read a ";" between rules for ever; such a sheet is dropped and the message read.
 func TestAStyleSheetWithAStraySemicolonIsRead(t *testing.T) {
+	t.Parallel()
 	read := make(chan string, 1)
 	go func() {
 		san := sanitizer{}
@@ -78,6 +82,7 @@ func TestAStyleSheetWithAStraySemicolonIsRead(t *testing.T) {
 
 // Mail writes the last declaration of a style attribute with no ";" after it, and now and then two.
 func TestAnInlineStyleIsReadAsWritten(t *testing.T) {
+	t.Parallel()
 	san := sanitizer{}
 	out, err := san.sanitizeHTML([]byte(`<p style="font-weight:bold;;text-align:center">x</p>`))
 	if err != nil {

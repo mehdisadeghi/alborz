@@ -11,6 +11,7 @@ import (
 // An import into a calendar that holds one kind only names the objects of another kind
 // together, not one by one with the server's raw answer.
 func TestAnImportNamesTheKindTheCalendarDoesNotHold(t *testing.T) {
+	t.Parallel()
 	_, c := SignedIn(t, User)
 	plans := Here + c.CreateCalendar(t, "Plans", "events")
 

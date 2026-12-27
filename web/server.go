@@ -33,6 +33,8 @@ type Server struct {
 	routes routes
 	// serving is set once the routes are final.
 	serving bool
+	// dirty says templates or bundles changed since the last load.
+	dirty bool
 
 	funcs template.FuncMap
 	// loaded is what a reload swaps: the templates and custom.css.
@@ -145,9 +147,7 @@ func New(logger *log.Logger, options Options, funcs template.FuncMap) (*Server, 
 	core.KeepLogin = s.keepLogin
 	s.funcs = maps.Clone(funcs)
 	s.funcs["url"] = s.templateURL
-	if err := s.load(); err != nil {
-		return nil, err
-	}
+	s.dirty = true
 	return s, nil
 }
 
@@ -155,6 +155,12 @@ func New(logger *log.Logger, options Options, funcs template.FuncMap) (*Server, 
 func (s *Server) Handler() (http.Handler, error) {
 	if err := errors.Join(s.routes.errs...); err != nil {
 		return nil, err
+	}
+	if s.dirty || s.loaded.Load() == nil {
+		if err := s.load(); err != nil {
+			return nil, err
+		}
+		s.dirty = false
 	}
 	if err := s.checkURLs(s.renderer()); err != nil {
 		return nil, err
@@ -248,7 +254,11 @@ func (s *Server) load() error {
 // Reload reads the templates and custom.css from disk again.
 func (s *Server) Reload() error {
 	s.Logger().Printf("Reloading templates and custom.css")
-	return s.load()
+	err := s.load()
+	if err == nil {
+		s.dirty = false
+	}
+	return err
 }
 
 const (

@@ -40,11 +40,8 @@ func (s *Server) RegisterAddonBundle(name string, files fs.FS) error {
 	}
 	s.bundles = append(s.bundles, AddonBundle{Name: name, Files: files})
 	s.themes = append(s.themes, themes...)
-	if err := s.load(); err != nil {
-		s.bundles = s.bundles[:len(s.bundles)-1]
-		s.themes = s.themes[:len(s.themes)-len(themes)]
-		return err
-	}
+	// Templates are parsed once, when the handler starts, after every bundle is registered.
+	s.dirty = true
 	return nil
 }
 

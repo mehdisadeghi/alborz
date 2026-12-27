@@ -242,7 +242,13 @@ var wildcard = regexp.MustCompile(`\{[^}]*\}`)
 
 // Path is the route's address with values in its wildcards, each escaped as a path segment.
 func (s *Server) Path(name string, values ...any) (string, error) {
-	pattern, ok := s.routes.names[name]
+	return pathFrom(s.routes.names, name, values...)
+}
+
+// pathFrom is Path against a route-name snapshot, so a shared renderer's url func
+// needs no server instance.
+func pathFrom(names map[string]string, name string, values ...any) (string, error) {
+	pattern, ok := names[name]
 	if !ok {
 		return "", fmt.Errorf("no route named %q", name)
 	}
@@ -377,14 +383,8 @@ func (ctx *Context) URL(name string, values ...any) string {
 	return ctx.AccountPath(ctx.Server.mustPath(name, values...))
 }
 
-// templateURL is the url function of the templates: a string as the paths written out were, so it
-// passes wherever they did.
-func (s *Server) templateURL(name string, values ...any) (string, error) {
-	return s.Path(name, values...)
-}
-
 // checkURLs finds every url call in the templates naming no route, or given the wrong number of values.
-func (s *Server) checkURLs(r *renderer) error {
+func checkURLs(names map[string]string, r *renderer) error {
 	var errs []error
 	for _, t := range r.templates() {
 		if t.Tree == nil {
@@ -408,7 +408,7 @@ func (s *Server) checkURLs(r *renderer) error {
 			if piped {
 				n++
 			}
-			if _, err := s.Path(name.Text, make([]any, n)...); err != nil {
+			if _, err := pathFrom(names, name.Text, make([]any, n)...); err != nil {
 				errs = append(errs, fmt.Errorf("%s: %v", at, err))
 			}
 		})

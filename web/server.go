@@ -88,6 +88,9 @@ type Server struct {
 
 type loaded struct {
 	renderer *renderer
+	// urlErr is what checking the templates' url calls found; the same for every
+	// server sharing this renderer.
+	urlErr error
 	// custom is the deployment's own stylesheet, loaded last so it can override the theme without forking it.
 	custom      []byte
 	customStamp string
@@ -145,8 +148,9 @@ func New(logger *log.Logger, options Options, funcs template.FuncMap) (*Server, 
 	s.additions = map[reflect.Type][]any{}
 	s.Sessions = newSessions(core.SessionRecords, core.Pushes)
 	core.KeepLogin = s.keepLogin
-	s.funcs = maps.Clone(funcs)
-	s.funcs["url"] = s.templateURL
+	// Kept as given so identical static funcs share one parsed renderer; url is
+	// bound per route snapshot in load.
+	s.funcs = funcs
 	s.dirty = true
 	return s, nil
 }
@@ -162,8 +166,8 @@ func (s *Server) Handler() (http.Handler, error) {
 		}
 		s.dirty = false
 	}
-	if err := s.checkURLs(s.renderer()); err != nil {
-		return nil, err
+	if l := s.loaded.Load(); l != nil && l.urlErr != nil {
+		return nil, l.urlErr
 	}
 	s.serving = true
 	return s.routes.mux, nil
@@ -226,10 +230,19 @@ func (s *Server) trusts(ip netip.Addr) bool {
 func (s *Server) renderer() *renderer { return s.loaded.Load().renderer }
 
 func (s *Server) load() error {
-	renderer, err := loadTemplates(s.files, s.funcs, s.bundles)
+	names := maps.Clone(s.routes.names)
+	funcs := maps.Clone(s.funcs)
+	if funcs == nil {
+		funcs = template.FuncMap{}
+	}
+	funcs["url"] = func(name string, values ...any) (string, error) {
+		return pathFrom(names, name, values...)
+	}
+	shared, err := cachedRenderer(s.files, s.bundles, s.funcs, funcs, names)
 	if err != nil {
 		return fmt.Errorf("failed to load templates: %v", err)
 	}
+	renderer := shared.renderer
 	for _, t := range s.themes {
 		for _, layer := range t.Scene {
 			if renderer.partials.Lookup("scene-"+layer) == nil {
@@ -238,16 +251,14 @@ func (s *Server) load() error {
 		}
 	}
 	// Once serving, a template linking nowhere is refused before it replaces a working one.
-	if s.serving {
-		if err := s.checkURLs(renderer); err != nil {
-			return err
-		}
+	if s.serving && shared.urlErr != nil {
+		return shared.urlErr
 	}
 	custom, err := os.ReadFile(filepath.Join(filepath.Dir(s.DataPath), customCSS))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	s.loaded.Store(&loaded{renderer: renderer, custom: custom, customStamp: stampOf(custom)})
+	s.loaded.Store(&loaded{renderer: renderer, urlErr: shared.urlErr, custom: custom, customStamp: stampOf(custom)})
 	return nil
 }
 

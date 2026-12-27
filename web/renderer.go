@@ -2,6 +2,7 @@ package web
 
 import (
 	"cmp"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,8 +11,10 @@ import (
 	"io/fs"
 	"maps"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"text/template/parse"
 	"time"
 
@@ -520,6 +523,88 @@ type renderer struct {
 	pages    map[string]*template.Template
 }
 
+// sharedRenderer is a parsed template set with the result of checking its url
+// calls against the route table it was built for.
+type sharedRenderer struct {
+	renderer *renderer
+	urlErr   error
+}
+
+var rendererCache struct {
+	sync.Mutex
+	m map[string]*sharedRenderer
+}
+
+// cachedRenderer returns the parsed set for these template contents, static
+// funcs and route names. Identical servers share it; it is immutable once built.
+func cachedRenderer(files fs.FS, bundles []AddonBundle, keyFuncs, funcs template.FuncMap, names map[string]string) (*sharedRenderer, error) {
+	key, err := templateCacheKey(files, bundles, keyFuncs, names)
+	if err != nil {
+		return nil, err
+	}
+	rendererCache.Lock()
+	defer rendererCache.Unlock()
+	if r := rendererCache.m[key]; r != nil {
+		return r, nil
+	}
+	r, err := loadTemplates(files, funcs, bundles)
+	if err != nil {
+		return nil, err
+	}
+	shared := &sharedRenderer{renderer: r, urlErr: checkURLs(names, r)}
+	if rendererCache.m == nil {
+		rendererCache.m = map[string]*sharedRenderer{}
+	}
+	rendererCache.m[key] = shared
+	return shared, nil
+}
+
+func templateCacheKey(files fs.FS, bundles []AddonBundle, funcs template.FuncMap, names map[string]string) (string, error) {
+	h := sha256.New()
+	fmt.Fprintf(h, "funcs=%d\n", len(funcs))
+	for _, name := range slices.Sorted(maps.Keys(funcs)) {
+		// Names alone would share a renderer between servers whose
+		// implementations differ under the same name.
+		if v := reflect.ValueOf(funcs[name]); v.Kind() == reflect.Func {
+			fmt.Fprintf(h, "func %s %x\n", name, v.Pointer())
+		} else {
+			fmt.Fprintf(h, "func %s %T\n", name, funcs[name])
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		fmt.Fprintf(h, "route %s=%s\n", name, names[name])
+	}
+	sources := []struct {
+		name string
+		tree fs.FS
+	}{{"", files}}
+	for _, b := range bundles {
+		sources = append(sources, struct {
+			name string
+			tree fs.FS
+		}{"addons/" + b.Name + "/", b.Files})
+	}
+	for _, src := range sources {
+		fmt.Fprintf(h, "source=%s\n", src.name)
+		err := fs.WalkDir(src.tree, ".", func(name string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(name, ".html") {
+				return err
+			}
+			data, err := fs.ReadFile(src.tree, name)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(h, "%s %d\n", name, len(data))
+			h.Write(data)
+			return nil
+		})
+		if err != nil {
+			return "", err
+		}
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), nil
+}
+
 func (r *renderer) Render(w io.Writer, name string, data any, ctx *Context) error {
 	var renderData RenderData
 	if data == nil {
@@ -585,7 +670,7 @@ func loadTemplates(files fs.FS, funcs template.FuncMap, bundles []AddonBundle) (
 		}
 	}
 	for _, file := range shared {
-		src, defined, err := parseFile(file.files, file.name, funcs)
+		parsed, defined, err := parseFile(file.files, file.name, funcs)
 		if err != nil {
 			return nil, err
 		}
@@ -599,7 +684,7 @@ func loadTemplates(files fs.FS, funcs template.FuncMap, bundles []AddonBundle) (
 			}
 			owner[t] = file.owner
 		}
-		if _, err := partials.New(file.owner).Parse(src); err != nil {
+		if err := addTrees(partials, file.owner, parsed, file.name); err != nil {
 			return nil, err
 		}
 	}
@@ -615,7 +700,7 @@ func loadTemplates(files fs.FS, funcs template.FuncMap, bundles []AddonBundle) (
 			if err != nil || d.IsDir() || !strings.HasSuffix(name, ".html") {
 				return err
 			}
-			src, defined, err := parseFile(tree, name, funcs)
+			parsed, defined, err := parseFile(tree, name, funcs)
 			if err != nil {
 				return err
 			}
@@ -641,7 +726,7 @@ func loadTemplates(files fs.FS, funcs template.FuncMap, bundles []AddonBundle) (
 			if err != nil {
 				return err
 			}
-			if _, err := page.New(prefix + name).Parse(src); err != nil {
+			if err := addTrees(page, prefix+name, parsed, name); err != nil {
 				return err
 			}
 			pages[key] = page
@@ -705,15 +790,15 @@ func resolved(set *template.Template) error {
 	return nil
 }
 
-// parseFile reads a template file and the names it defines.
-func parseFile(files fs.FS, name string, funcs template.FuncMap) (string, []string, error) {
+// parseFile reads and parses a template file and the names it defines.
+func parseFile(files fs.FS, name string, funcs template.FuncMap) (*template.Template, []string, error) {
 	src, err := fs.ReadFile(files, name)
 	if err != nil {
-		return "", nil, err
+		return nil, nil, err
 	}
 	t, err := template.New(name).Funcs(funcs).Parse(string(src))
 	if err != nil {
-		return "", nil, err
+		return nil, nil, err
 	}
 	var defined []string
 	for _, d := range t.Templates() {
@@ -721,7 +806,26 @@ func parseFile(files fs.FS, name string, funcs template.FuncMap) (string, []stri
 			defined = append(defined, d.Name())
 		}
 	}
-	return string(src), defined, nil
+	return t, defined, nil
+}
+
+// addTrees attaches the parsed file under rootName and its defined templates to dst,
+// without parsing the source a second time.
+func addTrees(dst *template.Template, rootName string, parsed *template.Template, srcName string) error {
+	if root := parsed.Lookup(srcName); root != nil && root.Tree != nil {
+		if _, err := dst.AddParseTree(rootName, root.Tree); err != nil {
+			return err
+		}
+	}
+	for _, d := range parsed.Templates() {
+		if d.Name() == srcName || d.Tree == nil {
+			continue
+		}
+		if _, err := dst.AddParseTree(d.Name(), d.Tree); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Explained is one term and its meaning; a disclosure, since a phone has no hover.

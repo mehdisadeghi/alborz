@@ -119,6 +119,13 @@ func (r Root) derive(info string) [KeySize]byte {
 // Key is the key sealing what purpose keeps.
 func (r Root) Key(purpose string) *Key { return newKey(r.derive("alborz seal "+purpose), r.format) }
 
+// MAC is the instance's keyed hash of info, for naming a file after what it holds without naming it.
+func (r Root) MAC(info string) []byte {
+	mac := hmac.New(sha256.New, r.secret[:])
+	mac.Write([]byte(info))
+	return mac.Sum(nil)
+}
+
 // Names names what alborz keeps by keyed hashes.
 func (r Root) Names() Names {
 	k := r.derive("alborz names")

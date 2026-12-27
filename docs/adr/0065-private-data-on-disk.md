@@ -2,6 +2,7 @@
 
 Status: accepted, amended by ADR 70 (own collections sealed, every key
 naming private data a keyed hash) and ADR 72 (an account's own key).
+Extended by ADR 113 (local search index).
 
 ## Context
 

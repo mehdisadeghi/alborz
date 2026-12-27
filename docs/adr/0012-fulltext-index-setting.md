@@ -1,6 +1,6 @@
 # ADR 12: Full-text index setting
 
-Status: accepted.
+Status: accepted, extended by ADR 113 (local search index).
 
 ## Context
 

@@ -2,7 +2,7 @@
 
 Status: accepted, amended by ADR 70 (keyed names and sealed values),
 ADR 72 (per-account and per-collection keys) and ADR 107 (device
-passwords). Amends ADR 26.
+passwords). Amends ADR 26. Extended by ADR 113 (local search index).
 
 ## Context
 
@@ -50,7 +50,7 @@ storage engine.
 
 ## References
 
-- ADR 26, ADR 70, ADR 72, ADR 74, ADR 87, ADR 98, ADR 107
+- ADR 26, ADR 70, ADR 72, ADR 74, ADR 87, ADR 98, ADR 107, ADR 113
 - `internal/kv/kv.go`, `internal/kv/bolt/bolt.go`, `data.go`,
   `records.go`, `keys.go`, `push.go`, `devices.go`, `setup.go`,
   `mail/send_claim.go`, `pim/store/store.go`

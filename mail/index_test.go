@@ -40,3 +40,26 @@ func TestPartTextExtractsPlainAndHTMLWithoutConsuming(t *testing.T) {
 		t.Errorf("HTML part text kept markup: %q", got)
 	}
 }
+
+func TestMessageTextReadsPartsAndTextAttachments(t *testing.T) {
+	raw := "From: Eve <eve@example.org>\r\n" +
+		"To: Me <me@example.org>\r\n" +
+		"Subject: Mixed\r\n" +
+		"MIME-Version: 1.0\r\n" +
+		"Content-Type: multipart/mixed; boundary=b\r\n\r\n" +
+		"--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nPlain words\r\n" +
+		"--b\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>HTML <b>words</b></p>\r\n" +
+		"--b\r\nContent-Type: text/plain; charset=utf-8\r\n" +
+		"Content-Disposition: attachment; filename=\"notes.txt\"\r\n\r\nAttached words\r\n" +
+		"--b\r\nContent-Type: application/octet-stream\r\n\r\nBINARYDATA\r\n" +
+		"--b--\r\n"
+	got := messageText(strings.NewReader(raw))
+	for _, want := range []string{"Plain words", "HTML", "Attached words"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("messageText = %q, want %q", got, want)
+		}
+	}
+	if strings.Contains(got, "BINARYDATA") {
+		t.Errorf("messageText included binary attachment: %q", got)
+	}
+}

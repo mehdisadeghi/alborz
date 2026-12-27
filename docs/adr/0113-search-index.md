@@ -73,8 +73,11 @@ flat key/value interface with ordered prefix scans and sealed values.
 - Index contents are unreadable without the login key, and an index file's
   name says nothing of its account or algorithm; the data file holds no index
   record at all.
-- Indexing and query routing in `mail/` are wired in later work; the
-  package is usable on its own.
+- The mail layer backfills each folder in the background and records completion
+  per UIDVALIDITY; a query answers from the local index only for a complete
+  folder when the index supports its terms, otherwise the upstream server is
+  asked as before. Messages fetched or opened before a backfill finishes are
+  also indexed.
 
 ## References
 

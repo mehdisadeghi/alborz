@@ -48,6 +48,9 @@ func (p *Mailboxes) Watch(s *alborz.Login, log *log.Logger, changes *alborz.Chan
 		return
 	}
 	go func() {
+		if !p.server.Options.DisableIndex {
+			go p.indexAccount(s, log)
+		}
 		p.watch(s, log, changes)
 		p.watchers.Delete(user)
 		// Another browser's login of the account, one kept for notifications among them, follows on.

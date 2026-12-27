@@ -529,13 +529,23 @@ func (p *Mailboxes) fetchRows(c *imapclient.Client, user, folder string, spec li
 			e.msgs, err = threadPage(c, folder, o, page)
 		}
 	case spec.query != "" || spec.view != "" || spec.sortKey != "account" && (spec.sortKey != "" || spec.sortDir != ""):
-		e.headersOnly = spec.query != "" && !SearchesIndex(c, settings)
-		if err = ensureMailboxSelected(c, folder); err != nil {
-			return nil, err
+		var localUIDs []imap.UID
+		local := false
+		if spec.query != "" && spec.view == "" && (sortKey == "" || sortKey == "date") {
+			localUIDs, local = p.localSearchUIDs(user, folder, spec.query, reverse)
+		}
+		if !local {
+			e.headersOnly = spec.query != "" && !SearchesIndex(c, settings)
+			if err = ensureMailboxSelected(c, folder); err != nil {
+				return nil, err
+			}
 		}
 		criteria := listCriteria(c, settings, spec.query, spec.view)
 		var o messageOrder
 		o, err = p.listings.order(user, orderView(folder, spec.query, spec.view, sortKey, reverse), func() (messageOrder, error) {
+			if local {
+				return messageOrder{uids: localUIDs}, nil
+			}
 			uids, err := viewOrder(c, search.Parse(spec.query), criteria, sortKey, reverse)
 			return messageOrder{uids: uids}, err
 		})

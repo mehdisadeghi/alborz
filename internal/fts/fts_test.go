@@ -234,6 +234,31 @@ func TestIndexValuesAreSealedAndNamesHashed(t *testing.T) {
 	db.Close()
 }
 
+func TestFolderStateAndCompleteMarker(t *testing.T) {
+	ix := newIndex(t, testRoot(t, 7), "alice@example.org")
+	ctx := context.Background()
+	if _, complete, err := ix.FolderState(ctx, "a@example.org", "INBOX"); err != nil || complete {
+		t.Fatalf("unknown folder state = %v, %v", complete, err)
+	}
+	if err := ix.MarkComplete(ctx, "a@example.org", "INBOX", 3, 42); err != nil {
+		t.Fatal(err)
+	}
+	validity, complete, err := ix.FolderState(ctx, "a@example.org", "INBOX")
+	if err != nil || !complete || validity != 3 {
+		t.Fatalf("complete folder state = %d, %v, %v", validity, complete, err)
+	}
+	// Indexing into a complete empty folder keeps the complete marker.
+	if err := ix.IndexMessage(ctx, search.Document{Account: "a@example.org", Folder: "INBOX", UIDValidity: 3, UID: 1, Body: "hi"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ix.ForgetFolder(ctx, "a@example.org", "INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	if _, complete, err := ix.FolderState(ctx, "a@example.org", "INBOX"); err != nil || complete {
+		t.Fatalf("forgotten folder still complete: %v, %v", complete, err)
+	}
+}
+
 // The index lives in its own file beside the data file, and one account may keep
 // an index per algorithm at once.
 func TestTheIndexIsItsOwnFileAndAlgorithmsCoexist(t *testing.T) {

@@ -131,6 +131,9 @@ func LoginIdle(d time.Duration) Option { return func(c *config) { c.options.Logi
 // WithAddons mounts the optional add-ons; tests skip them by default.
 func WithAddons() Option { return func(c *config) { c.options.NoAddons = false } }
 
+// WithIndex enables the local search index backfill in tests.
+func WithIndex() Option { return func(c *config) { c.options.DisableIndex = false } }
+
 // ReminderTick paces the round that fires event reminders.
 func ReminderTick(d time.Duration) Option { return func(c *config) { c.options.ReminderTick = d } }
 
@@ -157,7 +160,7 @@ func Guarded(rt http.RoundTripper) Option { return func(c *config) { c.options.G
 func Alborz(t *testing.T, opts ...Option) *App {
 	t.Helper()
 	c := config{options: app.Options{Addons: make(map[string]any), NoAddons: true, Options: web.Options{
-		Options: alborz.Options{LoginKey: loginKey, Cache: true},
+		Options: alborz.Options{LoginKey: loginKey, Cache: true, DisableIndex: true},
 		// An action that sends the reader elsewhere says what it did.
 		StrictNotices: true,
 	}}}

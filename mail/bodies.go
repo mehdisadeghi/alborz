@@ -228,6 +228,9 @@ func (p *Mailboxes) prefetchBodies(s *alborz.Login, preferHTML bool, mbox string
 					permanent := c.Mailbox().PermanentFlags
 					for _, msg := range msgs {
 						p.bodies.put(user, mbox, validity, claimed[bodyKey{user, mbox, validity, msg.UID}], &cachedBody{buf: msg, part: path, permanent: permanent})
+						if parsed, part, perr := messagePart(msg, mbox, msg.UID, path, true); perr == nil {
+							p.indexOpened(user, mbox, validity, parsed, part)
+						}
 					}
 					return nil
 				})

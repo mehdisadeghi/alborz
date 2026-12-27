@@ -2,9 +2,11 @@ package mail
 
 import (
 	"context"
+	"errors"
 	"sync"
 
 	"git.mehdix.org/alborz"
+	"git.mehdix.org/alborz/internal/fts"
 	"git.mehdix.org/alborz/internal/kv"
 	"git.mehdix.org/alborz/internal/memo"
 	"github.com/emersion/go-imap/v2"
@@ -26,6 +28,8 @@ type Mailboxes struct {
 	sendStoreOnce   sync.Once
 	sendStore       kv.DB
 	sendStoreErr    error
+	indexes         map[string]*fts.Index
+	indexMu         sync.Mutex
 	sendMu          sync.Mutex
 	sendActive      map[string]bool
 	// NewMail is told of mail arriving in an account's INBOX, named by the newest message's UID.
@@ -52,5 +56,18 @@ func New(s *alborz.Server) *Mailboxes {
 		contacts:        memo.New[map[string]bool](contactAddressesTTL),
 		wkd:             newWKDCache(o.CacheFor(wkdKeepFor)),
 	}
+	// Shutdown closes every index handle still open.
+	s.OnClose = append(s.OnClose, func() error {
+		p.indexMu.Lock()
+		defer p.indexMu.Unlock()
+		var err error
+		for id, ix := range p.indexes {
+			delete(p.indexes, id)
+			if cerr := ix.Close(); cerr != nil {
+				err = errors.Join(err, cerr)
+			}
+		}
+		return err
+	})
 	return p
 }

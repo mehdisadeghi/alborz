@@ -79,6 +79,10 @@ func (s *Server) Data(owner string, format int) (kv.DB, error) {
 	return s.data, err
 }
 
+// IndexDir is the directory beside the data file holding the search index's one
+// file per account and algorithm.
+func (s *Server) IndexDir() string { return filepath.Join(filepath.Dir(s.DataPath), "index") }
+
 func updateMeta(db kv.DB, path string, change func(*dataMeta)) error {
 	return db.Update(func(tx kv.Tx) error {
 		old := tx.Get(metaKey)

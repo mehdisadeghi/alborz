@@ -255,6 +255,12 @@ func changedFlags(current []imap.Flag, op imap.StoreFlagsOp, flags []imap.Flag) 
 	return current
 }
 
+func (bc *bodyCache) mailboxValidity(user, mailbox string) uint32 {
+	bc.mu.Lock()
+	defer bc.mu.Unlock()
+	return bc.validity[mailboxKey{user, mailbox}]
+}
+
 func (bc *bodyCache) observe(user, mailbox string, validity uint32) {
 	if validity == 0 {
 		return

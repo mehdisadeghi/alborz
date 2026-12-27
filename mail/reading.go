@@ -532,6 +532,7 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 		inReplyTo       *ThreadNeighbour
 		answers         []ThreadNeighbour
 		threadAlgorithm imap.ThreadAlgorithm
+		validity        uint32
 		err             error
 	)
 	// A flag change evicts the listing but not the held body, so the sidebar may load below. The rail
@@ -551,6 +552,7 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 			return nil, err
 		}
 		permanentFlags = held.permanent
+		validity = held.validity
 		authResults = readAuthResults(messageRootHeader(msg), trusted)
 	}
 	sent := sentFolder(sb.Mailboxes)
@@ -576,6 +578,12 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 			if held == nil {
 				if msg, part, err = fetchMessagePart(c, r.Mailbox, r.UID, partPath, true); err != nil {
 					return err
+				}
+				validity = p.mailboxValidity(r.Login.Username(), r.Mailbox)
+				if validity == 0 {
+					if st, serr := c.Status(r.Mailbox, &imap.StatusOptions{UIDValidity: true}).Wait(); serr == nil {
+						validity = st.UIDValidity
+					}
 				}
 				if hp := msg.HTMLPart(); hp != nil && !slices.Equal(hp.Path, partPath) && hp.Size <= linkPartMax {
 					_, htmlPart, err = fetchMessagePartUpTo(c, r.Mailbox, r.UID, hp.Path, linkPartMax)
@@ -677,6 +685,7 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 	if held != nil {
 		opened.held, opened.validity = true, held.validity
 	}
+	p.indexOpened(r.Login.Username(), r.Mailbox, validity, msg, part)
 	return opened, nil
 }
 

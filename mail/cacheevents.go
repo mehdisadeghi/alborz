@@ -1,7 +1,9 @@
 package mail
 
 import (
+	"context"
 	"slices"
+	"strings"
 
 	"github.com/emersion/go-imap/v2"
 )
@@ -62,6 +64,11 @@ func (p *Mailboxes) mailboxIdentified(user, mailbox string, validity uint32) {
 	p.bodies.observe(user, mailbox, validity)
 }
 
+// mailboxValidity is the UIDVALIDITY last observed for a folder.
+func (p *Mailboxes) mailboxValidity(user, mailbox string) uint32 {
+	return p.bodies.mailboxValidity(user, mailbox)
+}
+
 func (p *Mailboxes) mailboxStale(user, mailbox string) {
 	p.listings.stale(user, mailbox)
 }
@@ -94,4 +101,16 @@ func (p *Mailboxes) ForgetAccount(user string) {
 	p.unifiedFolders.Forget(user)
 	p.authServGuesses.Forget(user)
 	p.contacts.Forget(user)
+	// The account's index files are its own: drop what they hold and close the handles.
+	p.indexMu.Lock()
+	for id, ix := range p.indexes {
+		if acct, _, ok := strings.Cut(id, "|"); ok && acct == strings.ToLower(user) {
+			delete(p.indexes, id)
+			if err := ix.DeleteAccount(context.Background(), user); err != nil {
+				p.server.Logger().Printf("search index: %v", err)
+			}
+			ix.Close()
+		}
+	}
+	p.indexMu.Unlock()
 }

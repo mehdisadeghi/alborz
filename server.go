@@ -532,6 +532,8 @@ type Options struct {
 	DataDir string
 	// PrivateServices lets an account name a server on plain HTTP or a private address.
 	PrivateServices bool
+	// DisableIndex turns off the local search index and its backfill.
+	DisableIndex bool
 	// PublicURL is where readers reach alborz, scheme and host, for links in mail and for other clients;
 	// empty takes each request's own.
 	PublicURL string

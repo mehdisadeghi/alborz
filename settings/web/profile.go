@@ -20,7 +20,9 @@ type ProfileRenderData struct {
 	web.PageData[map[string][]web.RailRow]
 	Theme string
 	// Themes are the overlays on offer, built in or dropped in by a deployment.
-	Themes           []web.Theme
+	Themes []web.Theme
+	// Accent is the chosen accent colour as #rrggbb, empty for the theme's.
+	Accent           string
 	AlignByScript    bool
 	PhoneBar         bool
 	ShowAccountNames bool
@@ -96,9 +98,11 @@ func handleProfile(ctx *web.Context) error {
 		} else if p.Writing.DefaultAccount != "" {
 			accounts = append(accounts, web.Account{Username: p.Writing.DefaultAccount})
 		}
+		accent := alborz.NormalizeAccent(p.Display.Accent)
 		return ctx.Render(status, "settings/general", &ProfileRenderData{
 			PageData:         *web.NewSettingsPageData(ctx, ctx.T("settings.general")).WithRefused(message),
 			Theme:            p.Display.Theme,
+			Accent:           accent,
 			Themes:           ctx.Themes(),
 			AlignByScript:    p.Display.AlignByScript,
 			PhoneBar:         p.Display.PhoneBar,
@@ -219,6 +223,15 @@ func handleProfile(ctx *web.Context) error {
 		p.Display.Theme = ""
 		if slices.ContainsFunc(ctx.Themes(), func(t web.Theme) bool { return t.Name == v }) {
 			p.Display.Theme = v
+		}
+	}
+	if sent["accent_default"] != nil {
+		p.Display.Accent = ""
+	} else if v, ok := given("accent"); ok {
+		if norm := alborz.NormalizeAccent(v); norm != "" {
+			p.Display.Accent = norm
+		} else {
+			return render(http.StatusUnprocessableEntity, ctx.T("form.accentinvalid"), shown)
 		}
 	}
 	if v, ok := given("language"); ok {

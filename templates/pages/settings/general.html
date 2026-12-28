@@ -39,6 +39,19 @@
           </div>
 
           <div class="field">
+            <label for="accent">{{$.T "settings.accent"}}</label>
+            <input type="color" name="accent" id="accent" value="{{if .Accent}}{{.Accent}}{{else}}#1f4a73{{end}}">
+            <span class="accent-presets" role="group" aria-label="{{$.T "settings.accent"}}">
+              {{ range $c := list "#1f4a73" "#1a6b4a" "#8a3b12" "#6b2d5c" "#1f5f6b" "#555555" }}<button type="button" class="accent-preset" data-accent="{{$c}}" style="background: {{$c}}" aria-label="{{$c}}"></button>{{ end }}
+            </span>
+            <label class="checkbox">
+              <input type="checkbox" name="accent_default" value="1"{{if not .Accent}} checked{{end}}>
+              {{$.T "settings.accentdefault"}}
+            </label>
+            {{ template "hint" (dict "text" ($.T "settings.accenthint")) }}
+          </div>
+
+          <div class="field">
             <label for="text_size">{{$.T "settings.textsize"}}</label>
             <select name="text_size" id="text_size">
               <option value="" {{if eq .TextSize ""}}selected{{end}}>{{$.T "settings.textdefault"}}</option>

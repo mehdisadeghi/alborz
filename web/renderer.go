@@ -119,6 +119,8 @@ type GlobalRenderData struct {
 
 	// TextSize is empty for the default size.
 	TextSize string
+	// Accent is the chosen accent colour as #rrggbb, empty for the theme's.
+	Accent string
 
 	// StatusStart and StatusEnd name the status bar's segments turned on, by the end they sit at;
 	// StatusSeconds is how often a page asks them again.
@@ -353,6 +355,7 @@ func NewBaseRenderData(ctx *Context) *BaseRenderData {
 	global.ThemeAsset = ctx.theme().Asset
 	global.AddonStyles = ctx.Server.addonStyles()
 	global.TextSize = ctx.TextSize()
+	global.Accent = ctx.Accent()
 	global.Unified = ctx.Unified
 	global.AlignByScript = ctx.alignByScript()
 	global.HideAccountNames = ctx.Profile().Display.HideAccountNames

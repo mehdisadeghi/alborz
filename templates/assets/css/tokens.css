@@ -217,6 +217,42 @@
   --alert-border: #58232b;
 }
 
+/* A reader's accent colour is clamped per scheme so links and surfaces stay readable. */
+:root[data-accent] {
+  --link: color-mix(in oklch, var(--user-accent) 75%, black 25%) !important;
+  --link-unread: color-mix(in oklch, var(--user-accent) 70%, black 30%) !important;
+  --link-read: color-mix(in oklch, var(--user-accent) 55%, black 45%) !important;
+  --accent: color-mix(in oklch, var(--user-accent) 75%, black 25%) !important;
+  --accent-strong: color-mix(in oklch, var(--user-accent) 68%, black 32%) !important;
+  --bg-accent: color-mix(in oklch, var(--user-accent) 12%, white) !important;
+  --border-accent: color-mix(in oklch, var(--user-accent) 30%, white) !important;
+  --focus-ring: color-mix(in srgb, var(--link) 68%, transparent) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-accent]:not([data-theme="light"]) {
+    --link: color-mix(in oklch, var(--user-accent) 75%, white 25%) !important;
+    --link-unread: color-mix(in oklch, var(--user-accent) 70%, white 30%) !important;
+    --link-read: color-mix(in oklch, var(--user-accent) 60%, white 40%) !important;
+    --accent: color-mix(in oklch, var(--user-accent) 75%, white 25%) !important;
+    --accent-strong: color-mix(in oklch, var(--user-accent) 85%, white 15%) !important;
+    --bg-accent: color-mix(in oklch, var(--user-accent) 18%, black) !important;
+    --border-accent: color-mix(in oklch, var(--user-accent) 40%, black) !important;
+    --focus-ring: color-mix(in srgb, var(--link) 68%, transparent) !important;
+  }
+}
+
+:root[data-accent][data-theme="dark"] {
+  --link: color-mix(in oklch, var(--user-accent) 75%, white 25%) !important;
+  --link-unread: color-mix(in oklch, var(--user-accent) 70%, white 30%) !important;
+  --link-read: color-mix(in oklch, var(--user-accent) 60%, white 40%) !important;
+  --accent: color-mix(in oklch, var(--user-accent) 75%, white 25%) !important;
+  --accent-strong: color-mix(in oklch, var(--user-accent) 85%, white 15%) !important;
+  --bg-accent: color-mix(in oklch, var(--user-accent) 18%, black) !important;
+  --border-accent: color-mix(in oklch, var(--user-accent) 40%, black) !important;
+  --focus-ring: color-mix(in srgb, var(--link) 68%, transparent) !important;
+}
+
 /* The good Persian faces are named first; none is downloaded. */
 :root:lang(fa),
 :root:lang(ar) {
@@ -272,7 +308,7 @@
 
 @media (forced-colors: active) {
   :root {
-    --focus-ring: Highlight;
+    --focus-ring: Highlight !important;
   }
 
   :where(a, button, input, textarea, select, summary):focus-visible {

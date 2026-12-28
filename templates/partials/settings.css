@@ -5,6 +5,20 @@ input[type="color"] {
   cursor: pointer;
 }
 
+.accent-presets {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.accent-preset {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+  padding: 0;
+}
+
 /* Set apart: the button beside Save must not read as one more way to save. */
 .collection-file,
 .danger-zone {

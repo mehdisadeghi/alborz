@@ -13,7 +13,7 @@ function settings(primary, secondary) {
 	const listeners = [];
 	const calendar = {value: primary, addEventListener(type, fn) { if (type === 'change') listeners.push(fn); }};
 	const select = {value: secondary, dataset: {excludes: 'calendar'}, form: {elements: {calendar}}};
-	vm.runInNewContext(helpers.slice(start, end), {document: {querySelectorAll: () => [select]}, once: () => true});
+	vm.runInNewContext(helpers.slice(start, end), {document: {querySelectorAll: () => [select], getElementById: () => null}, once: () => true});
 	return {select, choose(value) { calendar.value = value; listeners.forEach(fn => fn()); }};
 }
 

@@ -323,3 +323,31 @@ func TestAnUnnamedZoneIsShownAsUTC(t *testing.T) {
 		}
 	}
 }
+
+func accentApplied(t *testing.T, page string) string {
+	t.Helper()
+	m := regexp.MustCompile(`--user-accent: (#[0-9a-f]{6})`).FindStringSubmatch(page)
+	if m == nil {
+		return ""
+	}
+	return m[1]
+}
+
+func TestAccentColorIsSavedAndInvalidRefused(t *testing.T) {
+	c := Alborz(t).SignIn(t, User)
+	if r := c.Post(t, "settings.profile", url.Values{"accent": {"#0f766e"}}); r.StatusCode != http.StatusFound {
+		t.Fatalf("saving accent: %s", r.Status)
+	}
+	if got := accentApplied(t, c.Page(t, "settings.profile")); got != "#0f766e" {
+		t.Errorf("applied accent = %q, want #0f766e", got)
+	}
+	if r := c.Post(t, "settings.profile", url.Values{"accent": {"red;}"}}); r.StatusCode != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid accent answered %s, want 422", r.Status)
+	}
+	if r := c.Post(t, "settings.profile", url.Values{"accent_default": {"1"}}); r.StatusCode != http.StatusFound {
+		t.Fatalf("clearing accent: %s", r.Status)
+	}
+	if got := accentApplied(t, c.Page(t, "settings.profile")); got != "" {
+		t.Errorf("clearing accent left it applied: %q", got)
+	}
+}

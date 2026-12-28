@@ -163,6 +163,27 @@ const enhance = () => {
 		});
 	}
 
+	// The accent's Default switch owns the colour field: checked, it blocks the pick, and a pick releases it.
+	for (const box of document.querySelectorAll("input[name=accent_default]")) {
+		const field = document.getElementById("accent");
+		if (!field || !once(box, "accent")) {
+			continue;
+		}
+		const sync = () => { field.disabled = box.checked; };
+		box.addEventListener("change", sync);
+		field.addEventListener("input", () => { box.checked = false; sync(); });
+		sync();
+	}
+	for (const preset of document.querySelectorAll(".accent-preset")) {
+		if (typeof preset.addEventListener !== "function") continue;
+		preset.addEventListener("click", () => {
+			const field = document.getElementById("accent");
+			if (!field) return;
+			field.value = preset.dataset.accent;
+			field.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+	}
+
 	// A destination picker opens on the collection last chosen, unless the objects are in it, and wears the chosen one's colour.
 	for (const select of document.querySelectorAll("select[data-destination-key]")) {
 		if (!once(select, "destination")) {

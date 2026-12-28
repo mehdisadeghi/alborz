@@ -302,6 +302,9 @@ func (ctx *Context) profileDiff(theirs, ours alborz.Profile) []profileChange {
 		}
 		return g.T("theme." + p.Display.Theme)
 	})
+	add("settings.accent", func(p alborz.Profile) string {
+		return or(alborz.NormalizeAccent(p.Display.Accent), "settings.accentdefault")
+	})
 	add("settings.textsize", func(p alborz.Profile) string {
 		return g.T("settings.text" + cmp.Or(p.Display.TextSize, "default"))
 	})

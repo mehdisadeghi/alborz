@@ -2,6 +2,7 @@ package alborz
 
 import (
 	"cmp"
+	"strings"
 	"time"
 )
 
@@ -65,6 +66,8 @@ type Display struct {
 	Addons []string
 	// PhoneBar puts the sections and the primary action at the bottom of a phone screen.
 	PhoneBar bool
+	// Accent is the reader's chosen accent colour as #rrggbb; empty uses the theme's.
+	Accent string
 }
 
 const ProfileKey = "profile"
@@ -101,4 +104,24 @@ const DefaultFirstDayOfWeek = 1
 // WeekStart is the weekday a week begins on.
 func (r Reading) WeekStart() time.Weekday {
 	return time.Weekday(cmp.Or(r.FirstDayOfWeek, DefaultFirstDayOfWeek) % 7)
+}
+
+// NormalizeAccent accepts a 3- or 6-digit hex colour and returns it as #rrggbb;
+// anything else, including empty, returns "".
+func NormalizeAccent(v string) string {
+	v = strings.TrimSpace(v)
+	if len(v) == 4 && v[0] == '#' {
+		v = string([]byte{'#', v[1], v[1], v[2], v[2], v[3], v[3]})
+	}
+	if len(v) != 7 || v[0] != '#' {
+		return ""
+	}
+	for i := 1; i < 7; i++ {
+		c := v[i]
+		if c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F' {
+			continue
+		}
+		return ""
+	}
+	return strings.ToLower(v)
 }

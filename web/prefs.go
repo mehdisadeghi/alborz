@@ -277,6 +277,11 @@ func (ctx *Context) TextSize() string {
 	return ""
 }
 
+// Accent returns the reader's chosen accent colour as #rrggbb, empty for the theme's.
+func (ctx *Context) Accent() string {
+	return alborz.NormalizeAccent(ctx.Profile().Display.Accent)
+}
+
 // calendars returns the primary system, empty for Gregorian, and the secondary, empty for none.
 func (ctx *Context) calendars() (primary, secondary string) {
 	r := ctx.Reading()

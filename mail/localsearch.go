@@ -5,7 +5,6 @@ import (
 	"slices"
 	"time"
 
-	"git.mehdix.org/alborz/internal/fts"
 	"git.mehdix.org/alborz/search"
 	"github.com/emersion/go-imap/v2"
 )
@@ -13,38 +12,49 @@ import (
 // localSearchUIDs answers a folder's query from the local index when the folder
 // was fully backfilled under its current UIDVALIDITY. ok is false when the
 // caller must ask the upstream server (unindexed folder, unsupported key, or
-// index unavailable).
-func (p *Mailboxes) localSearchUIDs(user, folder, query string, reverse bool) (uids []imap.UID, ok bool) {
+// index unavailable). algo names the index file the answer comes from; rank
+// keeps BM25 relevance order, otherwise UIDs are in arrival order, newest first
+// unless reversed.
+func (p *Mailboxes) localSearchUIDs(user, folder, query, algo string, rank, reverse bool) (uids []imap.UID, snippets map[imap.UID]string, ok bool) {
 	if p.server.Options.DisableIndex {
-		return nil, false
+		return nil, nil, false
 	}
-	ix := p.searchIndex(user, fts.DefaultAlgo)
+	ix := p.searchIndex(user, algo)
 	if ix == nil {
-		return nil, false
+		return nil, nil, false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	if _, complete, err := ix.FolderState(ctx, user, folder); err != nil || !complete {
-		return nil, false
+	progress, err := ix.FolderProgress(ctx, user, folder)
+	if err != nil || !progress.Complete || !progress.Current || (progress.Docs == 0 && progress.UIDNext > 1) {
+		return nil, nil, false
 	}
 	hits, err := ix.Search(ctx, user, search.Parse(query))
 	if err != nil {
-		return nil, false
+		return nil, nil, false
 	}
-	uids = make([]imap.UID, 0, len(hits))
+	snippets = map[imap.UID]string{}
+	var matched []imap.UID
 	for _, h := range hits {
-		if h.Folder == folder {
-			uids = append(uids, imap.UID(h.UID))
+		if h.Folder != folder {
+			continue
+		}
+		uid := imap.UID(h.UID)
+		matched = append(matched, uid)
+		if h.Snippet != "" {
+			snippets[uid] = h.Snippet
 		}
 	}
-	if len(uids) == 0 {
+	if len(matched) == 0 {
 		// The index is complete: it answers "no matches" itself.
-		return nil, true
+		return nil, nil, true
 	}
-	// Match the server's default arrival order: newest UID first, unless reversed.
-	slices.Sort(uids)
+	if rank {
+		return matched, snippets, true
+	}
+	slices.Sort(matched)
 	if reverse {
-		slices.Reverse(uids)
+		slices.Reverse(matched)
 	}
-	return uids, true
+	return matched, snippets, true
 }

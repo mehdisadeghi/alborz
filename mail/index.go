@@ -3,8 +3,10 @@ package mail
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"log"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -191,19 +193,17 @@ func entityPartText(e *message.Entity, depth int) string {
 const (
 	// indexBatch bounds one background FETCH of full messages.
 	indexBatch = 20
-	// indexFolderBudget is how long one folder backfill may run.
-	indexFolderBudget = 5 * time.Minute
 )
 
 // indexAccount fills the local index for every folder of the account in the
-// background. Folders already complete under their current UIDVALIDITY are
-// skipped, so a reconnect only finishes what is left.
+// background. Completed folders are extended incrementally; interrupted builds
+// resume from their stored cursor instead of starting over.
 func (p *Mailboxes) indexAccount(s *alborz.Login, log *log.Logger) {
 	ix := p.searchIndex(s.Username(), fts.DefaultAlgo)
 	if ix == nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), indexFolderBudget)
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go func() {
 		select {
@@ -217,23 +217,52 @@ func (p *Mailboxes) indexAccount(s *alborz.Login, log *log.Logger) {
 		log.Printf("index %s: list folders: %v", s.Username(), err)
 		return
 	}
+	present := map[string]bool{}
 	for i := range rail.Mailboxes {
 		mbox := rail.Mailboxes[i]
 		if mbox.IsInternal() || ctx.Err() != nil {
 			continue
 		}
+		present[mbox.Name()] = true
 		if err := p.indexFolder(ctx, s, ix, mbox.Name()); err != nil && ctx.Err() == nil {
 			log.Printf("index %s/%s: %v", s.Username(), mbox.Name(), err)
 		}
 	}
+	// Folders removed from the account leave no index behind.
+	if names, err := ix.FolderNames(ctx, s.Username()); err == nil {
+		for _, name := range names {
+			if !present[name] {
+				_ = ix.ForgetFolder(ctx, s.Username(), name)
+			}
+		}
+	}
 }
 
+// indexFolder indexes a folder, re-checking the server before marking it
+// complete: mail arriving during the fetch must not be hidden by a stale
+// UIDNext snapshot. At most a few passes; arrivals keep arriving only rarely.
 func (p *Mailboxes) indexFolder(ctx context.Context, s *alborz.Login, ix *fts.Index, folder string) error {
+	for range 3 {
+		stale, err := p.indexFolderOnce(ctx, s, ix, folder)
+		if err != nil || !stale {
+			return err
+		}
+	}
+	return nil
+}
+
+// indexFolderOnce reports stale=true when the server moved during the fetch,
+// in which case it has neither pruned nor marked the folder complete.
+func (p *Mailboxes) indexFolderOnce(ctx context.Context, s *alborz.Login, ix *fts.Index, folder string) (bool, error) {
 	user := s.Username()
+	progress, err := ix.FolderProgress(ctx, user, folder)
+	if err != nil {
+		return false, err
+	}
 	var validity uint32
 	var uidNext imap.UID
-	var uids []imap.UID
-	err := s.DoIMAPWork(ctx, alborz.IMAPBackground, alborz.RoundTripTimeout, func(c *imapclient.Client) error {
+	var allUIDs []imap.UID
+	err = s.DoIMAPWork(ctx, alborz.IMAPBackground, alborz.RoundTripTimeout, func(c *imapclient.Client) error {
 		sel, err := c.Select(folder, &imap.SelectOptions{ReadOnly: true}).Wait()
 		if err != nil {
 			return err
@@ -243,25 +272,43 @@ func (p *Mailboxes) indexFolder(ctx context.Context, s *alborz.Login, ix *fts.In
 		if err != nil {
 			return err
 		}
-		uids = data.AllUIDs()
+		allUIDs = data.AllUIDs()
 		return nil
 	})
 	if err != nil {
-		return err
+		return false, err
 	}
-	if have, complete, err := ix.FolderState(ctx, user, folder); err != nil {
-		return err
-	} else if complete && have == validity {
-		return nil
-	}
-	if err := ix.ForgetFolder(ctx, user, folder); err != nil {
-		return err
-	}
-	for start := 0; start < len(uids); start += indexBatch {
-		if ctx.Err() != nil {
-			return ctx.Err()
+	slices.Sort(allUIDs)
+
+	emptyComplete := progress.Complete && progress.Validity == validity && progress.Docs == 0 && progress.UIDNext > 1
+	incremental := progress.Complete && progress.Validity == validity && progress.Current && !emptyComplete
+	resume := !progress.Complete && progress.Current && progress.Validity == validity && progress.Cursor > 0
+	start := imap.UID(1)
+	switch {
+	case incremental:
+		if progress.UIDNext > 1 {
+			start = imap.UID(progress.UIDNext)
 		}
-		batch := uids[start:min(start+indexBatch, len(uids))]
+	case resume:
+		start = imap.UID(progress.Cursor)
+	default:
+		if err := ix.ForgetFolder(ctx, user, folder); err != nil {
+			return false, err
+		}
+	}
+	work := make([]imap.UID, 0, len(allUIDs))
+	for _, uid := range allUIDs {
+		if !incremental && !resume || uid >= start {
+			work = append(work, uid)
+		}
+	}
+
+	indexed := 0
+	for i := 0; i < len(work); i += indexBatch {
+		if ctx.Err() != nil {
+			return false, ctx.Err()
+		}
+		batch := work[i:min(i+indexBatch, len(work))]
 		var docs []search.Document
 		err := s.DoIMAPWork(ctx, alborz.IMAPBackground, alborz.RoundTripTimeout, func(c *imapclient.Client) error {
 			if err := ensureMailboxSelected(c, folder); err != nil {
@@ -271,10 +318,13 @@ func (p *Mailboxes) indexFolder(ctx context.Context, s *alborz.Login, ix *fts.In
 			if err != nil {
 				return err
 			}
+			if len(msgs) == 0 {
+				return fmt.Errorf("index %s/%s: server returned no messages", user, folder)
+			}
 			for _, m := range msgs {
 				raw := fullBody(m)
 				if len(raw) == 0 {
-					continue
+					return fmt.Errorf("index %s/%s: no body for UID %d", user, folder, m.UID)
 				}
 				msg := &IMAPMessage{FetchMessageBuffer: m, Mailbox: folder}
 				if h := rawHeader(raw); h != "" {
@@ -287,15 +337,62 @@ func (p *Mailboxes) indexFolder(ctx context.Context, s *alborz.Login, ix *fts.In
 			return nil
 		})
 		if err != nil {
-			return err
+			return false, err
 		}
 		if len(docs) > 0 {
 			if err := ix.IndexMessages(ctx, docs); err != nil {
-				return err
+				return false, err
+			}
+			indexed += len(docs)
+		}
+		if !incremental {
+			next := uint32(batch[len(batch)-1])
+			if next < ^uint32(0) {
+				next++
+			}
+			if err := ix.SetProgress(ctx, user, folder, validity, next); err != nil {
+				return false, err
 			}
 		}
 	}
-	return ix.MarkComplete(ctx, user, folder, validity, uint32(uidNext))
+	if incremental && len(work) > 0 && indexed == 0 {
+		return false, fmt.Errorf("index %s/%s: no new messages indexed", user, folder)
+	}
+
+	// Fresh snapshot: prune and the complete marker must use what the
+	// server holds now, not the snapshot taken before the fetch.
+	var freshNext imap.UID
+	var freshUIDs []imap.UID
+	if err := s.DoIMAPWork(ctx, alborz.IMAPBackground, alborz.RoundTripTimeout, func(c *imapclient.Client) error {
+		sel, err := c.Select(folder, &imap.SelectOptions{ReadOnly: true}).Wait()
+		if err != nil {
+			return err
+		}
+		freshNext = sel.UIDNext
+		data, err := c.UIDSearch(&imap.SearchCriteria{}, &imap.SearchOptions{ReturnAll: true}).Wait()
+		if err != nil {
+			return err
+		}
+		freshUIDs = data.AllUIDs()
+		return nil
+	}); err != nil {
+		return false, err
+	}
+	slices.Sort(freshUIDs)
+	if freshNext != uidNext || !slices.Equal(freshUIDs, allUIDs) {
+		return true, nil
+	}
+	keep := make([]uint32, len(freshUIDs))
+	for i, uid := range freshUIDs {
+		keep[i] = uint32(uid)
+	}
+	if err := ix.Prune(ctx, user, folder, validity, keep); err != nil {
+		return false, err
+	}
+	if err := ix.MarkComplete(ctx, user, folder, validity, uint32(freshNext)); err != nil {
+		return false, err
+	}
+	return false, nil
 }
 
 func indexFetchOptions() *imap.FetchOptions {
@@ -311,9 +408,12 @@ func indexFetchOptions() *imap.FetchOptions {
 
 func fullBody(m *imapclient.FetchMessageBuffer) []byte {
 	for _, s := range m.BodySection {
-		if s.Section == nil || (len(s.Section.Part) == 0 && s.Section.Specifier == "" && len(s.Section.HeaderFields) == 0) {
+		if s.Section == nil || (len(s.Section.Part) == 0 && len(s.Section.HeaderFields) == 0) {
 			return s.Bytes
 		}
+	}
+	if raw := m.FindBodySection(&imap.FetchItemBodySection{Peek: true}); raw != nil {
+		return raw
 	}
 	return nil
 }
@@ -326,4 +426,41 @@ func rawHeader(raw []byte) string {
 		return string(head)
 	}
 	return ""
+}
+
+// nudgeIndex starts a background index pass, or marks another pass to run
+// after the current one. A complete folder is extended from its last UIDNEXT;
+// a new or changed folder is indexed from scratch.
+func (p *Mailboxes) nudgeIndex(s *alborz.Login, log *log.Logger) {
+	if p.server.Options.DisableIndex {
+		return
+	}
+	user := s.Username()
+	p.indexMu.Lock()
+	if p.indexRunning[user] {
+		if p.indexPending == nil {
+			p.indexPending = map[string]bool{}
+		}
+		p.indexPending[user] = true
+		p.indexMu.Unlock()
+		return
+	}
+	if p.indexRunning == nil {
+		p.indexRunning = map[string]bool{}
+	}
+	p.indexRunning[user] = true
+	p.indexMu.Unlock()
+	go func() {
+		for {
+			p.indexAccount(s, log)
+			p.indexMu.Lock()
+			if !p.indexPending[user] {
+				delete(p.indexRunning, user)
+				p.indexMu.Unlock()
+				return
+			}
+			delete(p.indexPending, user)
+			p.indexMu.Unlock()
+		}
+	}()
 }

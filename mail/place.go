@@ -20,16 +20,16 @@ type Place struct {
 // messageList is the order a message's list is cut from, and whether that is the folder's own.
 func messageList(mailbox string, l ListAsk) (order string, own bool) {
 	if l.Sort == SortThread {
-		return orderView(mailbox, l.Query, l.View, SortThread, true), false
+		return orderView(mailbox, l.Query, l.View, SortThread, true, "", false), false
 	}
 	sortKey, reverse := l.order()
-	return orderView(mailbox, l.Query, l.View, sortKey, reverse), l.Query == "" && l.View == "" && sortKey == "" && reverse
+	return orderView(mailbox, l.Query, l.View, sortKey, reverse, l.Algo, l.Sort == "" && l.Dir == ""), l.Query == "" && l.View == "" && sortKey == "" && reverse
 }
 
 // A narrowed, sorted or threaded list places the message in its held order; the folder's own, in its held pages.
 func (p *Mailboxes) cachedPlace(user, mailbox string, uid imap.UID, l ListAsk) (cached *listingEntry, place Place, placed bool) {
 	sortKey, _ := l.order()
-	cached, place, placed = p.listings.message(user, listingView(mailbox, l.Query, l.View, sortKey, l.Dir), uid, l.Page.Size)
+	cached, place, placed = p.listings.message(user, listingView(mailbox, l.Query, l.View, sortKey, l.Dir, l.Algo), uid, l.Page.Size)
 	if order, own := messageList(mailbox, l); !own {
 		if o, ok := p.listings.heldOrder(user, order); ok {
 			return cached, placeIn(o.uids, uid), true

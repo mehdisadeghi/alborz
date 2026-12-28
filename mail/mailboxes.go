@@ -30,6 +30,8 @@ type Mailboxes struct {
 	sendStoreErr    error
 	indexes         map[string]*fts.Index
 	indexMu         sync.Mutex
+	indexRunning    map[string]bool
+	indexPending    map[string]bool
 	sendMu          sync.Mutex
 	sendActive      map[string]bool
 	// NewMail is told of mail arriving in an account's INBOX, named by the newest message's UID.

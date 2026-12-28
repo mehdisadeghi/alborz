@@ -34,7 +34,7 @@ func TestStatusUnchangedNeedsEveryField(t *testing.T) {
 func TestListingCacheStates(t *testing.T) {
 	lc := newListingCache(listingKeepFor, memo.NewBackground[Rail](listingFreshFor), newBodyCache(bodyKeepFor))
 	lc.storeAt("u", "INBOX", &listingEntry{perPage: 25, total: 3}, lc.epoch("u"))
-	lc.storeAt("u", listingView("INBOX", "hello", "", "", ""), &listingEntry{perPage: 25}, lc.epoch("u"))
+	lc.storeAt("u", listingView("INBOX", "hello", "", "", "", ""), &listingEntry{perPage: 25}, lc.epoch("u"))
 	lc.storeAt("u", "Sent", &listingEntry{perPage: 25}, lc.epoch("u"))
 
 	if e, state := lc.lookup("u", "INBOX", 25); state != listingFresh || e.total != 3 {
@@ -62,7 +62,7 @@ func TestListingCacheStates(t *testing.T) {
 	lc.storeAt("u", "Sent", &listingEntry{perPage: 25}, lc.epoch("u"))
 
 	lc.evict("u", "INBOX")
-	if _, state := lc.lookup("u", listingView("INBOX", "hello", "", "", ""), 25); state != listingMiss {
+	if _, state := lc.lookup("u", listingView("INBOX", "hello", "", "", "", ""), 25); state != listingMiss {
 		t.Errorf("a search over the changed folder survived")
 	}
 	if _, state := lc.lookup("u", "Sent", 25); state != listingFresh {
@@ -73,7 +73,7 @@ func TestListingCacheStates(t *testing.T) {
 func TestListingCacheStaysBounded(t *testing.T) {
 	lc := newListingCache(listingKeepFor, memo.NewBackground[Rail](listingFreshFor), newBodyCache(bodyKeepFor))
 	for i := range maxListingEntries + 10 {
-		lc.storeAt("u", listingView("INBOX", fmt.Sprint("q", i), "", "", ""), &listingEntry{perPage: 25}, lc.epoch("u"))
+		lc.storeAt("u", listingView("INBOX", fmt.Sprint("q", i), "", "", "", ""), &listingEntry{perPage: 25}, lc.epoch("u"))
 	}
 	if n := len(lc.entries); n != maxListingEntries {
 		t.Errorf("a crawler minted %d entries; the cap is %d", n, maxListingEntries)

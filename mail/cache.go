@@ -46,11 +46,11 @@ const (
 	maxHeldOrders = 16 << 10
 )
 
-func listingView(folder, query, view, sortKey, sortDir string) string {
-	if query == "" && view == "" && sortKey == "" && sortDir == "" {
+func listingView(folder, query, view, sortKey, sortDir, algo string) string {
+	if query == "" && view == "" && sortKey == "" && sortDir == "" && algo == "" {
 		return folder
 	}
-	return strings.Join([]string{folder, query, view, sortKey, sortDir, queryDays(query, time.Now())}, listingSep)
+	return strings.Join([]string{folder, query, view, sortKey, sortDir, algo, queryDays(query, time.Now())}, listingSep)
 }
 
 // Merged entries are keyed by role with a "#" prefix.
@@ -144,11 +144,12 @@ type heldOrder struct {
 }
 
 // The order a view's pages and neighbours are cut from: sortKey "" is by date, as the list is.
-func orderView(folder, query, view, sortKey string, reverse bool) string {
+// algo and rank say which index answered a search, so relevance and per-algo orders do not share one.
+func orderView(folder, query, view, sortKey string, reverse bool, algo string, rank bool) string {
 	if sortKey == "" {
 		sortKey = "date"
 	}
-	return strings.Join([]string{folder, query, view, sortKey, map[bool]string{true: "desc", false: "asc"}[reverse], queryDays(query, time.Now())}, listingSep)
+	return strings.Join([]string{folder, query, view, sortKey, map[bool]string{true: "desc", false: "asc"}[reverse], algo, map[bool]string{true: "rank", false: "order"}[rank], queryDays(query, time.Now())}, listingSep)
 }
 
 // order returns a view's order, asking the server once until its folder changes.
@@ -351,7 +352,9 @@ func (lc *listingCache) message(user, view string, uid imap.UID, perPage int) (*
 // listingSpec refetches a view without the request that first asked for it.
 type listingSpec struct {
 	mbox, query, view, sortKey, sortDir string
-	thread                              imap.UID
+	// algo names the search index the list is answered from; empty is the default.
+	algo   string
+	thread imap.UID
 }
 
 func (spec listingSpec) reverse() bool {

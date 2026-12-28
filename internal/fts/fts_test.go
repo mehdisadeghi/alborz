@@ -259,6 +259,60 @@ func TestFolderStateAndCompleteMarker(t *testing.T) {
 	}
 }
 
+func TestStoredDocumentsAreTheCorpus(t *testing.T) {
+	ix := newIndex(t, testRoot(t, 7), "alice@example.org")
+	ctx := context.Background()
+	docs := sampleDocs()
+	if err := ix.IndexMessages(ctx, docs); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ix.Documents(ctx, "alice@example.org")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != len(docs) {
+		t.Fatalf("Documents returned %d, want %d", len(got), len(docs))
+	}
+	found := false
+	for _, d := range got {
+		if d.UID == 1 && d.Body == docs[0].Body && d.Subject == docs[0].Subject {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("stored document text is not readable from the corpus")
+	}
+}
+
+// An appended document keeps the stored body and adds the new one, so opening a
+// single part never drops the rest of the message from the index.
+func TestAppendKeepsTheStoredBody(t *testing.T) {
+	ix := newIndex(t, testRoot(t, 7), "alice@example.org")
+	ctx := context.Background()
+	base := search.Document{Account: "alice@example.org", Folder: "INBOX", UIDValidity: 1, UID: 1, Subject: "Parts"}
+	base.Body = "first part"
+	if err := ix.IndexMessage(ctx, base); err != nil {
+		t.Fatal(err)
+	}
+	appended := base
+	appended.Body = "second part"
+	appended.Append = true
+	if err := ix.IndexMessage(ctx, appended); err != nil {
+		t.Fatal(err)
+	}
+	// Opening the same part a third time adds nothing twice.
+	if err := ix.IndexMessage(ctx, appended); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ix.Documents(ctx, "alice@example.org")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Body != "first part second part" {
+		t.Errorf("appended document body = %q, want both parts kept", got[0].Body)
+	}
+}
+
 // The index lives in its own file beside the data file, and one account may keep
 // an index per algorithm at once.
 func TestTheIndexIsItsOwnFileAndAlgorithmsCoexist(t *testing.T) {
@@ -316,7 +370,7 @@ func TestTheIndexIsItsOwnFileAndAlgorithmsCoexist(t *testing.T) {
 	}
 }
 
-func TestStarMarksSubstringAndBareTermsAreWholeWords(t *testing.T) {
+func TestBareWordsMatchSubstrings(t *testing.T) {
 	ix := newIndex(t, testRoot(t, 7), "alice@example.org")
 	ctx := context.Background()
 	docs := []search.Document{
@@ -330,8 +384,8 @@ func TestStarMarksSubstringAndBareTermsAreWholeWords(t *testing.T) {
 		query string
 		want  []uint32
 	}{
-		{"factory", []uint32{2}},     // whole word: MindFactory does not match
-		{"mind", []uint32{}},         // reminder does not satisfy mind
+		{"factory", []uint32{1, 2}},  // bare word matches any term containing it
+		{"mind", []uint32{1}},        // MindFactory contains mind
 		{"factory*", []uint32{1, 2}}, // prefix
 		{"*factory", []uint32{1, 2}}, // suffix finds MindFactory
 		{"mindfactory", []uint32{1}}, // whole word

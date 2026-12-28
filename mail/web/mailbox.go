@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"git.mehdix.org/alborz"
+	"git.mehdix.org/alborz/internal/fts"
 	"git.mehdix.org/alborz/mail"
 	"git.mehdix.org/alborz/mail/imapsearch"
 	"git.mehdix.org/alborz/search"
@@ -244,7 +245,16 @@ func readListAskAt(ctx *web.Context, q url.Values, also string) (mail.ListAsk, e
 	if err != nil {
 		return mail.ListAsk{}, err
 	}
-	return mail.ListAsk{Page: page, Query: state.Query, View: view, Sort: sortKey, Dir: sortDir}, nil
+	return mail.ListAsk{Page: page, Query: state.Query, View: view, Sort: sortKey, Dir: sortDir, Algo: indexAlgo(q)}, nil
+}
+
+// indexAlgo names the search index a list is answered from: the request may ask
+// for one, so two algorithms' index files coexist; anything else is the default.
+func indexAlgo(q url.Values) string {
+	if algo := q.Get("algo"); fts.ValidAlgo(algo) {
+		return algo
+	}
+	return fts.DefaultAlgo
 }
 
 func searchInstead(ctx *web.Context, ask mail.ListAsk) string {

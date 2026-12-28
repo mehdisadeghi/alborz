@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"git.mehdix.org/alborz"
+	"git.mehdix.org/alborz/internal/fts"
 	"git.mehdix.org/alborz/mail"
 	"git.mehdix.org/alborz/mail/imapsearch"
 	"git.mehdix.org/alborz/search"
@@ -96,7 +97,7 @@ func (p *plugin) found(ctx *web.Context, q search.Query, view string, limit int)
 	if err := readStars(q.String(), view); err != nil {
 		return web.Found{}, err
 	}
-	ask := mail.ListAsk{Page: alborz.Page{Size: limit}, Query: q.String(), View: view}
+	ask := mail.ListAsk{Page: alborz.Page{Size: limit}, Query: q.String(), View: view, Algo: fts.DefaultAlgo}
 	data, down, err := p.searchRows(ctx, ask)
 	if err != nil {
 		return web.Found{}, err

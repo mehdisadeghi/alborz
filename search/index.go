@@ -54,5 +54,8 @@ type Index interface {
 	Search(ctx context.Context, account string, q Query) ([]Hit, error)
 	// DeleteAccount drops everything the index holds for the account.
 	DeleteAccount(ctx context.Context, account string) error
-
+	// Documents returns every stored document (metadata and capped text) for the
+	// account, for corpus consumers such as RAG. Implementations may cap the
+	// result; reaching the cap returns the partial set with a non-nil error.
+	Documents(ctx context.Context, account string) ([]Document, error)
 }

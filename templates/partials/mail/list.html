@@ -112,6 +112,7 @@
             </span>
             {{ end }}
             </div>
+            {{ with .Snippet }}<div class="message-snippet" dir="auto">{{.}}</div>{{ end }}
             {{ with .Attachments }}
             <span class="attach-line">
               {{ range $i, $a := . }}{{ if lt $i 3 }}

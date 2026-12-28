@@ -46,7 +46,7 @@ func (p *Mailboxes) listing(ctx context.Context, s *alborz.Login, view string, s
 }
 
 func (p *Mailboxes) prefetchPage(s *alborz.Login, settings *Settings, spec listingSpec, page alborz.Page) {
-	key := listingPage(listingView(spec.mbox, spec.query, spec.view, spec.sortKey, spec.sortDir), page.Number, page.Size)
+	key := listingPage(listingView(spec.mbox, spec.query, spec.view, spec.sortKey, spec.sortDir, spec.algo), page.Number, page.Size)
 	if e, _ := p.listings.lookup(s.Username(), key, page.Size); e != nil {
 		return
 	}

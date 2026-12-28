@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"git.mehdix.org/alborz"
+	"git.mehdix.org/alborz/internal/fts"
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 )
@@ -48,9 +49,7 @@ func (p *Mailboxes) Watch(s *alborz.Login, log *log.Logger, changes *alborz.Chan
 		return
 	}
 	go func() {
-		if !p.server.Options.DisableIndex {
-			go p.indexAccount(s, log)
-		}
+		p.nudgeIndex(s, log)
 		p.watch(s, log, changes)
 		p.watchers.Delete(user)
 		// Another browser's login of the account, one kept for notifications among them, follows on.
@@ -91,6 +90,10 @@ func (p *Mailboxes) watch(s *alborz.Login, log *log.Logger, changes *alborz.Chan
 
 func (p *Mailboxes) follow(s *alborz.Login, log *log.Logger, changes *alborz.Changes, rescue *junkRescue) error {
 	user := s.Username()
+	grew := func(mailbox string) {
+		rescue.grew(mailbox)
+		p.nudgeIndex(s, log)
+	}
 	changed := make(chan struct{}, 1)
 	var overflowed atomic.Bool
 	// Handled on the connection's reader, since sequence numbers shift with each EXPUNGE.
@@ -104,7 +107,7 @@ func (p *Mailboxes) follow(s *alborz.Login, log *log.Logger, changes *alborz.Cha
 		if mailbox != "INBOX" {
 			p.mailboxStale(user, mailbox)
 			changes.Announce(user, mailbox)
-			rescue.grew(mailbox)
+			grew(mailbox)
 		}
 	}, func() {
 		overflowed.Store(true)
@@ -133,13 +136,14 @@ func (p *Mailboxes) follow(s *alborz.Login, log *log.Logger, changes *alborz.Cha
 	if err := p.warmInbox(s); err != nil {
 		return err
 	}
+	p.nudgeIndex(s, log)
 	if !idle {
-		return sweepEvery(s.Done(), p.folderSweep(user, c, changes, rescue.grew), idleWindow)
+		return sweepEvery(s.Done(), p.folderSweep(user, c, changes, grew), idleWindow)
 	}
 
 	window, sweep := idleWindow, (func() error)(nil)
 	if !armNotify(c) {
-		window, sweep = sweepWindow, p.folderSweep(user, c, changes, rescue.grew)
+		window, sweep = sweepWindow, p.folderSweep(user, c, changes, grew)
 		// Baseline now, or what a rule files before the first wake is never announced.
 		if err := sweep(); err != nil {
 			return err
@@ -250,6 +254,7 @@ func (p *Mailboxes) idleOnce(s *alborz.Login, c *imapclient.Client, validity uin
 		}
 		// Told after the listing is back, so a browser acting on it finds it ready.
 		changes.Announce(s.Username(), "INBOX")
+		p.nudgeIndex(s, p.server.Logger())
 	case <-window.C:
 	case <-s.Done():
 	}
@@ -266,6 +271,7 @@ func (p *Mailboxes) idleOnce(s *alborz.Login, c *imapclient.Client, validity uin
 		if len(msgs) == 1 {
 			p.newMail(s.Username(), validity, msgs[0].UID)
 		}
+		p.nudgeIndex(s, p.server.Logger())
 	}
 	return nil
 }
@@ -293,7 +299,7 @@ func (p *Mailboxes) warmInbox(s *alborz.Login) error {
 	for i := range merged.msgs {
 		merged.msgs[i].Account = user
 	}
-	p.listings.storeAt(user, listingView("#INBOX", "", "", "", ""), merged, generation)
+	p.listings.storeAt(user, listingView("#INBOX", "", "", "", "", fts.DefaultAlgo), merged, generation)
 	return nil
 }
 

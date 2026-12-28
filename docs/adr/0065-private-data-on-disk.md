@@ -44,6 +44,6 @@ both. Pages the browser keeps (ADR 19) are out of scope.
 
 ## References
 
-- ADR 19, ADR 24, ADR 53, ADR 70
+- ADR 19, ADR 24, ADR 53, ADR 70, ADR 113
 - `internal/seal` (`spool.go`), `web/form.go`, `pim/dav/mirror.go` (`OpenMirror`),
   `pim/store/store.go` (`New`), `records.go`

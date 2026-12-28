@@ -135,7 +135,7 @@ func (p *plugin) messageAround(ctx *web.Context) (*MessageRenderData, error) {
 	}
 	merged := mergedOrigin(ctx)
 	list := mail.ListAsk{Page: alborz.Page{Size: state.PageSize(ctx)}, Query: data.Query, View: view,
-		Sort: state.Sort, Dir: state.Direction}
+		Sort: state.Sort, Dir: state.Direction, Algo: indexAlgo(ctx.QueryParams())}
 	around, err := p.Around(ctx.Request().Context(), ctx.Login, settings, &sb, mailbox, uid, list, merged != nil)
 	if err != nil {
 		return nil, err

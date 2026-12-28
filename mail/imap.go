@@ -268,6 +268,8 @@ type IMAPMessage struct {
 	ListArchive   string
 	// Depth is a row's depth in its thread, set only by the threaded view.
 	Depth int
+	// Snippet is a short body excerpt when the local index answered a search.
+	Snippet string
 	// Alias is the trusted delivery address when it is not the account's.
 	Alias string
 	// DeliveredTo is every address the delivery path recorded, topmost first.

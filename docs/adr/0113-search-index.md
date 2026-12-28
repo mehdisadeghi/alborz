@@ -60,9 +60,9 @@ flat key/value interface with ordered prefix scans and sealed values.
    `older_than:`, `larger:`, `smaller:`, `in:` and `-` negation.
 9. Any other key or unreadable value MUST return
    `search.ErrUnsupportedQuery`; the caller then asks the upstream
-   server rather than silently dropping the term. Search matches
-   whole folded tokens; substring matching stays an upstream fallback
-   until a future index supports it.
+   server rather than silently dropping the term. Search matches whole
+   folded tokens and, through the folder's dictionary, substrings of
+   them; the stored document text verifies the match.
 
 ## Consequences
 

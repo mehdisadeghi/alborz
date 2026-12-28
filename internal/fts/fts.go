@@ -690,7 +690,9 @@ func (ix *Index) parsePlan(q search.Query, now time.Time) (*plan, error) {
 			if len(toks) == 0 {
 				return nil, search.ErrUnsupportedQuery
 			}
-			tc := textCond{field: field, tokens: toks, not: term.Not, substring: strings.Contains(term.Value, "*")}
+			// Bare unquoted words match substrings (ADR 113 rule 6), like
+			// upstream TEXT; quoted phrases and field values stay whole.
+			tc := textCond{field: field, tokens: toks, not: term.Not, substring: strings.Contains(term.Value, "*") || key == "" && !term.Quoted}
 			// A valued term with spaces (from:"Jürgen Weiß") or a bare quoted
 			// phrase must appear in that order, not merely hold its words.
 			if term.Quoted || len(toks) > 1 {

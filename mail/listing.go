@@ -23,7 +23,7 @@ import (
 // makes a different list, so it belongs in the key: the rows read for one ticked set are not the rows
 // of the list without it.
 func mergedKey(role string, spec listingSpec, settings *Settings) string {
-	key := listingView("#"+role, spec.query, spec.view, spec.sortKey, spec.sortDir)
+	key := listingView("#"+role, spec.query, spec.view, spec.sortKey, spec.sortDir, spec.algo)
 	if role == "INBOX" && len(settings.MergedIn) > 0 {
 		key += "|join=" + strings.Join(settings.MergedIn, ",")
 	}
@@ -366,12 +366,14 @@ func Everywhere(query string) string {
 type ListAsk struct {
 	Page                   alborz.Page
 	Query, View, Sort, Dir string
+	// Algo names the search index the list is answered from; empty is the default one.
+	Algo string
 	// Thread is one conversation of a folder, asked for alone; zero for the whole folder.
 	Thread imap.UID
 }
 
 func (ask ListAsk) spec(folder string) listingSpec {
-	return listingSpec{mbox: folder, query: ask.Query, view: ask.View, sortKey: ask.Sort, sortDir: ask.Dir, thread: ask.Thread}
+	return listingSpec{mbox: folder, query: ask.Query, view: ask.View, sortKey: ask.Sort, sortDir: ask.Dir, algo: ask.Algo, thread: ask.Thread}
 }
 
 // Descending says the list runs from its last row: as asked, else as its order runs by default.
@@ -404,7 +406,7 @@ func newListing(rows []IMAPMessage, page alborz.Page, total int, headersOnly, so
 // bodies of its rows and the next page.
 func (p *Mailboxes) Folder(ctx context.Context, login *alborz.Login, settings *Settings, folder string, ask ListAsk, cached, preferHTML bool) (*Listing, error) {
 	spec := ask.spec(folder)
-	key := listingView(folder, spec.query, spec.view, spec.sortKey, spec.sortDir)
+	key := listingView(folder, spec.query, spec.view, spec.sortKey, spec.sortDir, spec.algo)
 	if spec.thread != 0 {
 		key = fmt.Sprintf("%s%sthread=%d", key, listingSep, spec.thread)
 	}
@@ -521,7 +523,7 @@ func (p *Mailboxes) fetchRows(c *imapclient.Client, user, folder string, spec li
 		}
 		criteria := listCriteria(c, settings, spec.query, spec.view)
 		var o messageOrder
-		o, err = p.listings.order(user, orderView(folder, spec.query, spec.view, SortThread, true), func() (messageOrder, error) {
+		o, err = p.listings.order(user, orderView(folder, spec.query, spec.view, SortThread, true, "", false), func() (messageOrder, error) {
 			return threadOrder(c, e.threadAlgorithm, criteria)
 		})
 		if err == nil {
@@ -530,9 +532,11 @@ func (p *Mailboxes) fetchRows(c *imapclient.Client, user, folder string, spec li
 		}
 	case spec.query != "" || spec.view != "" || spec.sortKey != "account" && (spec.sortKey != "" || spec.sortDir != ""):
 		var localUIDs []imap.UID
+		var localSnippets map[imap.UID]string
 		local := false
 		if spec.query != "" && spec.view == "" && (sortKey == "" || sortKey == "date") {
-			localUIDs, local = p.localSearchUIDs(user, folder, spec.query, reverse)
+			rank := spec.sortKey == "" && spec.sortDir == ""
+			localUIDs, localSnippets, local = p.localSearchUIDs(user, folder, spec.query, spec.algo, rank, reverse)
 		}
 		if !local {
 			e.headersOnly = spec.query != "" && !SearchesIndex(c, settings)
@@ -542,7 +546,7 @@ func (p *Mailboxes) fetchRows(c *imapclient.Client, user, folder string, spec li
 		}
 		criteria := listCriteria(c, settings, spec.query, spec.view)
 		var o messageOrder
-		o, err = p.listings.order(user, orderView(folder, spec.query, spec.view, sortKey, reverse), func() (messageOrder, error) {
+		o, err = p.listings.order(user, orderView(folder, spec.query, spec.view, sortKey, reverse, spec.algo, spec.sortKey == "" && spec.sortDir == ""), func() (messageOrder, error) {
 			if local {
 				return messageOrder{uids: localUIDs}, nil
 			}
@@ -552,6 +556,11 @@ func (p *Mailboxes) fetchRows(c *imapclient.Client, user, folder string, spec li
 		if err == nil {
 			e.total = len(o.uids)
 			e.msgs, err = orderedPage(c, folder, o.uids, page, fields)
+			if err == nil && local {
+				for i := range e.msgs {
+					e.msgs[i].Snippet = localSnippets[e.msgs[i].UID]
+				}
+			}
 		}
 	default:
 		e.msgs, e.total, err = listMessages(c, folder, page, fields)

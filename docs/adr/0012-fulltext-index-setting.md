@@ -34,7 +34,7 @@ or ID field announces an index.
 ## References
 
 - RFC 9051 section 6.4.4 (SEARCH), RFC 6203 (SEARCH=FUZZY)
-- ADR 21, ADR 33
+- ADR 21, ADR 33, ADR 113
 - `mail/views.go` (`SearchesIndex`), `mail/imapsearch/query.go`
   (`Of`), `mail/settings.go` (`IndexedSearch`),
   `settings/web/servers.go` (`abilities`), `mail/web/account.go`

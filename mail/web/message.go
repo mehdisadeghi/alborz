@@ -204,7 +204,7 @@ func (p *plugin) handleGetPart(ctx *web.Context) error {
 		Login: ctx.Login, Logins: ctx.Logins(), Settings: settings,
 		Mailbox: mboxName, UID: uid, Part: partPath, Named: ctx.QueryParam("part") != "",
 		List: mail.ListAsk{Page: alborz.Page{Size: messagesPerPage}, Query: query, View: railView,
-			Sort: state.Sort, Dir: state.Direction},
+			Sort: state.Sort, Dir: state.Direction, Algo: indexAlgo(ctx.QueryParams())},
 		PreferHTML: ctx.Reading().PreferHTML, Deferrable: ctx.Scripted(), Merged: merged != nil,
 	})
 	if err != nil {

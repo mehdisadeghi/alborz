@@ -484,6 +484,7 @@
 "filters.baddays" = "يجب أن يكون عدد الأيام رقماً بين 1 و%d."
 "message.newrule" = "قاعدة جديدة من هذه الرسالة"
 "message.addcontact" = "إضافة إلى جهات الاتصال…"
+"message.addcontactquick" = "إضافة إلى جهات الاتصال"
 "notice.rulesaved" = "حُفظت القواعد."
 "notice.ruledeleted" = "حُذفت القاعدة."
 "notice.autoreplysaved" = "حُفظ الرد التلقائي."

@@ -111,6 +111,14 @@
                 {{ end }}
                 {{ end }}
                 {{ if .Contact }}
+                {{ if and .Contact.QuickBook (ne .Mailbox.Name $sent) (ne .Mailbox.Name $drafts) }}
+                <form method="post" action="{{url "contacts.add"}}{{$aq}}" class="action-group">
+                  <input type="hidden" name="address" value="{{.Contact.QuickAddress}}">
+                  <input type="hidden" name="addressbook" value="{{.Contact.QuickBook}}">
+                  <input type="hidden" name="next" value="{{$here}}">
+                  <button type="submit">{{$.T "message.addcontactquick"}}</button>
+                </form>
+                {{ end }}
                 <button type="button" commandfor="add-contact" command="show-modal">{{$.T "message.addcontact"}}</button>
                 {{ end }}
                 {{ if .Message.ListID }}

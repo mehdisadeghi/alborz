@@ -494,6 +494,7 @@
 "filters.baddays" = "روزها باید عددی بین ۱ و %d باشد."
 "message.newrule" = "قاعدهٔ جدید از این نامه"
 "message.addcontact" = "افزودن به مخاطبان…"
+"message.addcontactquick" = "افزودن به مخاطبان"
 "notice.rulesaved" = "قاعده‌ها ذخیره شد."
 "notice.ruledeleted" = "قاعده حذف شد."
 "notice.autoreplysaved" = "پاسخ خودکار ذخیره شد."

@@ -302,3 +302,14 @@ func (p *Books) Remember(ctx context.Context, s *alborz.Login, name string, addr
 	}
 	return s.Store().Put(ctx, previousKey, &now)
 }
+
+// IsPrevious reports whether c is the account's Previous recipients book, the
+// one Remember made and the store still names. An error leaves the caller
+// unable to tell, so it must fail closed rather than assume "not previous".
+func (p *Books) IsPrevious(ctx context.Context, s *alborz.Login, c dav.Collection) (bool, error) {
+	was, err := loadPrevious(ctx, s)
+	if err != nil {
+		return false, err
+	}
+	return was.Book != "" && c.Path == was.Book, nil
+}

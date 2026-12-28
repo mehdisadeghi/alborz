@@ -494,3 +494,40 @@ func TestAContactsDatesAreShownOnTheirDays(t *testing.T) {
 		}
 	}
 }
+
+// oneClickForm reads the hidden address and book of the one-click add-to-contacts form; empty when the page offers none.
+func oneClickForm(t *testing.T, page string) (addr, book string) {
+	t.Helper()
+	if m := regexp.MustCompile(`name="address" value="([^"]*)"`).FindStringSubmatch(page); m != nil {
+		addr = html.UnescapeString(m[1])
+	}
+	if m := regexp.MustCompile(`name="addressbook" value="([^"]*)"`).FindStringSubmatch(page); m != nil {
+		book = html.UnescapeString(m[1])
+	}
+	return addr, book
+}
+
+// A sender not yet in a normal address book gets a 1-click Add to contacts action.
+func TestOneClickAddToContacts(t *testing.T) {
+	t.Parallel()
+	a, c := SignedIn(t, User)
+	c.CreateBook(t, "People")
+	uids := MessageUIDs(c.Page(t, "mail.mailbox", "INBOX"))
+	if len(uids) == 0 {
+		t.Fatal("no seeded messages")
+	}
+	addr, book := oneClickForm(t, c.Page(t, "mail.message", "INBOX", uids[0]))
+	if addr == "" || book == "" {
+		t.Fatalf("message page offers no one-click add-to-contacts form: addr=%q book=%q", addr, book)
+	}
+	if !strings.Contains(book, "/people/") {
+		t.Errorf("contact form targets %q, want the People book", book)
+	}
+	resp := c.Post(t, "contacts.add", url.Values{"address": {addr}, "addressbook": {book}, "next": {a.Path("mail.message", "INBOX", uids[0])}})
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("adding the contact answered %s", resp.Status)
+	}
+	if addr, book := oneClickForm(t, c.Page(t, "mail.message", "INBOX", uids[0])); addr != "" || book != "" {
+		t.Error("added sender still offers one-click Add to contacts")
+	}
+}

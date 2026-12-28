@@ -497,6 +497,7 @@
 "filters.baddays" = "Days must be a number between 1 and %d."
 "message.newrule" = "New rule from this message"
 "message.addcontact" = "Add to contacts…"
+"message.addcontactquick" = "Add to contacts"
 "notice.rulesaved" = "Rules saved."
 "notice.ruledeleted" = "Rule deleted."
 "notice.autoreplysaved" = "Auto-reply saved."

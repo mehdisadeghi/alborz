@@ -50,6 +50,10 @@ type Shown struct {
 type ContactOffer struct {
 	Addresses []*mail.Address
 	Books     any
+	// QuickAddress is a sender not yet in a normal address book, and QuickBook
+	// is the one-click destination (account|path); empty when no button is offered.
+	QuickAddress string
+	QuickBook    string
 }
 
 // StreamMessage hands write the whole message as the server sends it, on a connection of its own.

@@ -573,6 +573,7 @@
 "filters.baddays" = "Los días deben ser un número entre 1 y %d."
 "message.newrule" = "Nueva regla a partir de este mensaje"
 "message.addcontact" = "Añadir a los contactos…"
+"message.addcontactquick" = "Añadir a contactos"
 "notice.rulesaved" = "Reglas guardadas."
 "notice.ruledeleted" = "Regla eliminada."
 "notice.autoreplysaved" = "Respuesta automática guardada."

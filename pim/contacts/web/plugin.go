@@ -65,10 +65,64 @@ func Mount(g *web.Group, st *store.Store) (*contacts.Books, error) {
 		}
 		var addrs []*netmail.Address
 		env := data.Message.Envelope
+		if env == nil {
+			return nil
+		}
 		for _, a := range slices.Concat(env.From, env.To, env.Cc) {
 			addrs = append(addrs, &netmail.Address{Name: a.Name, Address: a.Addr()})
 		}
 		data.Contact = &mail.ContactOffer{Addresses: contacts.Distinct(addrs), Books: groups}
+		return nil
+	})
+
+	// 1-click add to contacts: a normal address book makes the sender trusted (ADR 106); previous recipients is not trust.
+	web.Extend(srv, func(ctx *web.Context, data *mail.Shown) error {
+		if data.Contact == nil || data.Message.Envelope == nil || len(data.Message.Envelope.From) == 0 {
+			return nil
+		}
+		sender := data.Message.Envelope.From[0].Addr()
+		if sender == "" {
+			return nil
+		}
+		acct := data.Message.Account
+		if acct == "" {
+			acct = ctx.Login.Username()
+		}
+		login := ctx.LoginFor(acct)
+		if login == nil {
+			return nil
+		}
+		trusted, _, err := p.Addresses(ctx.Request().Context(), login)
+		if err != nil {
+			return nil // Fail closed: an unknown trust state offers no quick add.
+		}
+		for _, a := range trusted {
+			if strings.EqualFold(a, sender) {
+				return nil
+			}
+		}
+		groups, ok := data.Contact.Books.([]dav.Group)
+		if !ok {
+			return nil
+		}
+		for _, g := range groups {
+			if g.Account != login.Username() {
+				continue
+			}
+			for _, c := range g.Collections {
+				prev, err := p.IsPrevious(ctx.Request().Context(), login, c)
+				if err != nil || prev || !c.Writable {
+					continue
+				}
+				if from := data.Message.Envelope.From[0]; from.Name != "" {
+					data.Contact.QuickAddress = from.Name + " <" + sender + ">"
+				} else {
+					data.Contact.QuickAddress = sender
+				}
+				data.Contact.QuickBook = g.Account + "|" + c.Path
+				return nil
+			}
+		}
 		return nil
 	})
 

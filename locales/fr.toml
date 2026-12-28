@@ -484,6 +484,7 @@
 "filters.baddays" = "Le nombre de jours doit être compris entre 1 et %d."
 "message.newrule" = "Nouvelle règle à partir de ce message"
 "message.addcontact" = "Ajouter aux contacts…"
+"message.addcontactquick" = "Ajouter aux contacts"
 "notice.rulesaved" = "Règles enregistrées."
 "notice.ruledeleted" = "Règle supprimée."
 "notice.autoreplysaved" = "Réponse automatique enregistrée."

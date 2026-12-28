@@ -12,6 +12,33 @@ const toggle = form && form.querySelector("[data-editor-toggle]");
 
 if (form && textarea && holder && toolbar && htmlInput && toggle && window.Squire) {
 	let editor = null;
+	const bidiButton = toolbar.querySelector && toolbar.querySelector("[data-bidi-menu]");
+	if (bidiButton) {
+		bidiButton.hidden = false;
+	}
+
+	// Invisible direction marks, for a paragraph that starts with Latin text but is meant RTL (or vice versa).
+	const insertMark = text => {
+		if (editor) {
+			editor.insertPlainText(text, false);
+			editor.focus();
+			return;
+		}
+		textarea.focus();
+		const start = textarea.selectionStart ?? textarea.value.length;
+		const end = textarea.selectionEnd ?? start;
+		if (!document.execCommand || !document.execCommand("insertText", false, text)) {
+			if (textarea.setRangeText) {
+				textarea.setRangeText(text, start, end, "end");
+			} else {
+				textarea.value = textarea.value.slice(0, start) + text + textarea.value.slice(end);
+			}
+		}
+		if (textarea.dispatchEvent) {
+			const ev = typeof Event === "function" ? new Event("input", {bubbles: true}) : {type: "input", bubbles: true};
+			textarea.dispatchEvent(ev);
+		}
+	};
 
 	// The tags the server keeps; pasted markup is reduced to these.
 	const allowed = { P: 1, DIV: 1, BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, S: 1, UL: 1, OL: 1, LI: 1, BLOCKQUOTE: 1, A: 1, IMG: 1 };
@@ -207,6 +234,19 @@ if (form && textarea && holder && toolbar && htmlInput && toggle && window.Squir
 	};
 
 	toolbar.addEventListener("click", ev => {
+		const markButton = ev.target.closest && ev.target.closest("[data-mark]");
+		if (markButton) {
+			ev.preventDefault();
+			const mark = markButton.dataset.mark === "RLM" ? "\u200F" : markButton.dataset.mark === "LRM" ? "\u200E" : "";
+			if (mark) {
+				insertMark(mark);
+			}
+			const pop = markButton.closest && markButton.closest("[popover]");
+			if (pop && pop.hidePopover) {
+				pop.hidePopover();
+			}
+			return;
+		}
 		const button = ev.target.closest("[data-act]");
 		if (!button || !editor) {
 			return;
@@ -234,6 +274,24 @@ if (form && textarea && holder && toolbar && htmlInput && toggle && window.Squir
 		}
 		editor.focus();
 		reflect();
+	});
+
+	form.addEventListener("keydown", ev => {
+		if (!ev.ctrlKey || !ev.altKey) {
+			return;
+		}
+		const key = (ev.code || ev.key || "").toLowerCase();
+		const mark = key === "keyr" || key === "r" ? "\u200F" : key === "keyl" || key === "l" ? "\u200E" : "";
+		if (!mark) {
+			return;
+		}
+		const active = document.activeElement;
+		const inBody = active === textarea || (editor && (active === holder || (holder.contains && holder.contains(active))));
+		if (!inBody) {
+			return;
+		}
+		ev.preventDefault();
+		insertMark(mark);
 	});
 
 	// The picker (emoji.js) names the emoji; it goes in at the caret of the field that is shown.

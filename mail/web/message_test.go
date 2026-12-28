@@ -383,7 +383,8 @@ func TestSignedMessageOpensWithoutItsAttachment(t *testing.T) {
 	if !strings.Contains(page, "The signed words.") || !strings.Contains(page, a.Path("mail.message.signature", "INBOX", uid)) {
 		t.Fatal("the page shows neither the signed words nor a place for the verdict")
 	}
-	if verdict := c.Page(t, "mail.message.signature", "INBOX", uid); !Says(t, verdict, "pgp.good") {
+	verdict := c.Page(t, "mail.message.signature", "INBOX", uid)
+	if !Says(t, verdict, "pgp.good") {
 		t.Errorf("the verdict on a good signature reads %q", verdict)
 	}
 }

@@ -93,6 +93,11 @@
             {{ end }}
             {{/* emoji.js fills the groups from emoji.txt when the panel first opens; the names it gives are English. */}}
             <div class="overflow">
+              <button type="button" class="icon-button" data-bidi-menu hidden title="{{$.T "editor.marks"}}" aria-label="{{$.T "editor.marks"}}" popovertarget="menu-bidi">{{ template "icon" "more" }}</button>
+              <div class="overflow-menu" popover id="menu-bidi">
+                <button type="button" data-mark="RLM" title="{{$.T "editor.rlm"}}">{{$.T "editor.rlm"}}</button>
+                <button type="button" data-mark="LRM" title="{{$.T "editor.lrm"}}">{{$.T "editor.lrm"}}</button>
+              </div>
               <button type="button" class="icon-button" title="{{$.T "editor.emoji"}}" aria-label="{{$.T "editor.emoji"}}" popovertarget="menu-emoji">{{ template "icon" "emoji" }}</button>
               <div class="overflow-menu emoji-picker" popover id="menu-emoji" data-src="{{call .GlobalData.Asset "emoji.txt"}}">
                 <input type="text" dir="auto" autocomplete="off" placeholder="{{$.T "search.title"}}" aria-label="{{$.T "search.title"}}">

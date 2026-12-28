@@ -81,27 +81,19 @@
 
 .message-grid {
   display: grid;
-  /* Fixed tracks: sorting or paging must not shift the headers under the pointer. */
-  /* A capped track hands its whole loss to the flexible one beside it. */
+  /* Intrinsic tracks: names take what they need up to a cap, the subject
+     takes the rest, dates and sizes fit their content (and Solar Hijri dates). */
   grid-template-columns:
-    var(--check-track) 5.4rem 14rem
-    minmax(0, 1fr) 8rem 5.5rem;
+    var(--check-track) var(--star-track) minmax(12ch, 22ch)
+    minmax(0, 1fr) max-content max-content;
   grid-template-rows: auto;
-}
-
-@media (width < 75rem) {
-  .message-grid {
-    grid-template-columns:
-      var(--check-track) 5.4rem minmax(6rem, 0.45fr)
-      minmax(0, 1fr) minmax(5rem, 8rem) minmax(4rem, 5.5rem);
-  }
 }
 
 @media (width < 60rem) {
   .message-grid {
     grid-template-columns:
-      var(--check-track) 5.4rem minmax(6rem, 0.45fr)
-      minmax(0, 1fr) minmax(5rem, 8rem);
+      var(--check-track) var(--star-track) minmax(10ch, 18ch)
+      minmax(0, 1fr) max-content;
   }
 
   /* Hide the size column without changing the shared cell layout. */

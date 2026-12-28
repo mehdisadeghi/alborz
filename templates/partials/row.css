@@ -45,7 +45,8 @@
   color: var(--fg-muted);
   border-bottom: 1px solid var(--border-strong);
   min-height: 2rem;
-  padding: var(--row-pad);
+  padding-block: 0.4rem;
+  padding-inline: var(--space-2);
   align-self: stretch;
 }
 
@@ -341,7 +342,8 @@
   border-bottom: 1px solid var(--border-light);
   white-space: nowrap;
   min-height: 2.35rem;
-  padding: var(--row-pad);
+  padding-block: 0.4rem;
+  padding-inline: var(--space-2);
   overflow: hidden;
   text-overflow: ellipsis;
   display: flex;

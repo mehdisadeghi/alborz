@@ -1,13 +1,13 @@
 .journal-grid {
   display: grid;
   grid-template-columns:
-    var(--check-track) var(--star-track) minmax(8rem, 1fr) var(--collection-track)
-    minmax(4.5rem, 7rem) minmax(4.5rem, 6rem);
+    var(--check-track) var(--star-track) minmax(0, 1fr) minmax(12ch, 22ch)
+    max-content max-content;
 }
 
 @media (width < 60rem) {
   .journal-grid {
-    grid-template-columns: var(--check-track) var(--star-track) minmax(8rem, 1fr) var(--collection-track) minmax(4.5rem, 7rem);
+    grid-template-columns: var(--check-track) var(--star-track) minmax(0, 1fr) minmax(12ch, 22ch) max-content;
   }
 
   .journal-grid .journal-list-added {
@@ -17,7 +17,7 @@
 
 @media (width < 52rem) {
   .journal-grid {
-    grid-template-columns: var(--check-track) var(--star-track) minmax(8rem, 1fr) minmax(4.5rem, 7rem);
+    grid-template-columns: var(--check-track) var(--star-track) minmax(0, 1fr) max-content;
   }
 
   /* A journal reads by its days, so the journal's name leaves first. */

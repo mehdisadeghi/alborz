@@ -2,8 +2,8 @@
 .task-grid {
   display: grid;
   grid-template-columns:
-    var(--check-track) var(--star-track) 2.75rem minmax(8rem, 1fr) var(--collection-track)
-    minmax(4.5rem, 6rem) minmax(4.5rem, 7rem);
+    var(--check-track) var(--star-track) auto minmax(0, 1fr) minmax(12ch, 22ch)
+    max-content max-content;
 }
 
 .task-row .task-list-fallback {
@@ -13,7 +13,7 @@
 @media (width < 60rem) {
   .task-grid {
     grid-template-columns:
-      var(--check-track) var(--star-track) 2.75rem minmax(8rem, 1fr) var(--collection-track) minmax(4.5rem, 6rem);
+      var(--check-track) var(--star-track) auto minmax(0, 1fr) minmax(12ch, 22ch) max-content;
   }
 
   .task-grid .task-list-due {
@@ -23,7 +23,7 @@
 
 @media (width < 52rem) {
   .task-grid {
-    grid-template-columns: var(--check-track) var(--star-track) 2.75rem minmax(8rem, 1fr) var(--collection-track);
+    grid-template-columns: var(--check-track) var(--star-track) auto minmax(0, 1fr) minmax(12ch, 22ch);
   }
 
   .task-grid .task-list-added {

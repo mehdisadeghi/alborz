@@ -1,8 +1,8 @@
 .contact-grid {
   display: grid;
   grid-template-columns:
-    var(--check-track) var(--star-track) 2.5rem minmax(8rem, 1fr) minmax(6rem, 1fr)
-    var(--collection-track) minmax(6rem, 7rem) minmax(6rem, 7rem);
+    var(--check-track) var(--star-track) 2.5rem minmax(12ch, 22ch) minmax(0, 1fr)
+    var(--collection-track) max-content max-content;
   grid-template-rows: auto;
 }
 
@@ -10,8 +10,8 @@
 @media (width < 60rem) {
   .contact-grid {
     grid-template-columns:
-      var(--check-track) var(--star-track) 2.5rem minmax(8rem, 1fr) minmax(6rem, 1fr)
-      var(--collection-track) minmax(6rem, 7rem);
+      var(--check-track) var(--star-track) 2.5rem minmax(12ch, 22ch) minmax(0, 1fr)
+      var(--collection-track) max-content;
   }
 
   .contact-grid .contact-list-changed {
@@ -22,8 +22,8 @@
 @media (width < 48rem) {
   .contact-grid {
     grid-template-columns:
-      var(--check-track) var(--star-track) 2.5rem minmax(8rem, 1fr)
-      var(--collection-track) minmax(6rem, 7rem);
+      var(--check-track) var(--star-track) 2.5rem minmax(12ch, 22ch)
+      var(--collection-track) max-content;
   }
 
   .contact-grid .contact-list-email {

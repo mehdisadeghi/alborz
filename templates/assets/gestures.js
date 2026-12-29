@@ -1,10 +1,10 @@
 // @license magnet:?xt=urn:btih:d3d9a9a6595521f9666a5e94cc830dab83b65699&dn=expat.txt Expat
 
 (() => {
-	const START = 12, EDGE = 24, PAGE = 64;
+	const START = 12, EDGE = 24;
 	const still = matchMedia("(prefers-reduced-motion: reduce)");
 	const pointers = new Set();
-	const local = { rows: true, navigation: true };
+	const local = { rows: true };
 	let gesture = null, revealed = null, spent = null;
 	const boxes = () => [...document.querySelectorAll('input[type="checkbox"][form]')];
 	const keyOf = box => [box.getAttribute("form"), box.name, box.value].join("\n");
@@ -49,7 +49,7 @@
 			} catch {
 				// Storage can be denied; the switch still applies in this document.
 			}
-			document.documentElement.dataset[kind === "rows" ? "rowSwipes" : "swipeNavigation"] = local[kind] ? "on" : "off";
+			document.documentElement.dataset.rowSwipes = local.rows ? "on" : "off";
 		}
 		for (const input of document.querySelectorAll("[data-gesture-toggle]")) {
 			input.checked = local[input.dataset.gestureToggle];
@@ -210,11 +210,6 @@
 		});
 		state.hint.replaceChildren(button);
 	};
-	const pageLink = (nav, dx) => {
-		const next = (dx < 0) !== (document.documentElement.dir === "rtl");
-		const control = nav.querySelector(`[data-swipe-step="${next ? "next" : "prev"}"]`);
-		return !unavailable(control) && control.matches("a[href]") ? control : null;
-	};
 	const scrollsHorizontally = (target, region) => {
 		for (let el = target; el; el = el.parentElement) {
 			if (el.scrollWidth > el.clientWidth && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
@@ -236,16 +231,11 @@
 		const pair = row && preferences()[row.dataset.swipeKind];
 		if (row && (!pair || getComputedStyle(row).display === "contents" ||
 			(!controlFor(row, pair.left) && !controlFor(row, pair.right)))) row = null;
-		let nav = local.navigation ? target.closest("[data-swipe-nav]") : null;
-		if (!row && !nav && local.navigation && target.closest("[data-swipe-calendar]")) {
-			nav = target.closest("main")?.querySelector("[data-swipe-nav]");
-		}
-		const region = row || nav;
+		const region = row;
 		if (!region || scrollsHorizontally(target, region)) return;
 		const link = target.closest("a");
 		if (row && link && !link.closest(".list-primary")) return;
-		if (!row && link && !nav.contains(link) && !link.classList.contains("date-link") && !link.closest(".list-primary")) return;
-		gesture = { id: event.pointerId, row, nav, region, pair, x: event.clientX, y: event.clientY, dx: 0, live: false, control: null, hint: null };
+		gesture = { id: event.pointerId, row, region, pair, x: event.clientX, y: event.clientY, dx: 0, live: false, control: null, hint: null };
 	});
 	document.addEventListener("pointermove", event => {
 		const state = gesture;
@@ -257,13 +247,6 @@
 			state.live = true;
 		}
 		state.dx = dx;
-		if (!state.row) {
-			state.control?.classList.remove("swipe-target", "swipe-armed");
-			state.control = pageLink(state.nav, dx);
-			state.control?.classList.add("swipe-target");
-			state.control?.classList.toggle("swipe-armed", Math.abs(dx) >= PAGE);
-			return;
-		}
 		const control = controlFor(state.row, dx < 0 ? state.pair.left : state.pair.right);
 		const side = dx < 0 ? "left" : "right";
 		if (state.control !== control || state.side !== side) {
@@ -284,19 +267,13 @@
 		gesture = null;
 		if (!state.live) { clear(state); return; }
 		spent = { id: event.pointerId, region: state.region, until: performance.now() + 400 };
-		const threshold = state.row ? Math.max(64, Math.min(120, state.row.offsetWidth / 3)) : PAGE;
+		const threshold = Math.max(64, Math.min(120, state.row.offsetWidth / 3));
 		if (name === "pointercancel" || Math.abs(state.dx) < threshold) {
-			if (state.row) {
-				state.row.animate([{ transform: state.row.style.transform }, { transform: "none" }], { duration: still.matches ? 0 : 150, easing: "ease-out" });
-			}
+			state.row.animate([{ transform: state.row.style.transform }, { transform: "none" }], { duration: still.matches ? 0 : 150, easing: "ease-out" });
 			clear(state);
 			return;
 		}
-		if (!state.row) {
-			const link = pageLink(state.nav, state.dx);
-			clear(state);
-			link?.click();
-		} else if (state.control?.hasAttribute("data-swipe-confirm")) {
+		if (state.control?.hasAttribute("data-swipe-confirm")) {
 			reveal(state);
 		} else {
 			clear(state);

@@ -104,9 +104,6 @@ func TestSearchFindsARedStarInEverySection(t *testing.T) {
 	if b, _ := block(t, c.Page(t, "core.search", url.Values{"query": {"-is:red"}}), "tasks"); !strings.Contains(b, "Plain") || strings.Contains(b, "Marked") {
 		t.Errorf("tasks do not leave the red one out of -is:red: %q", b)
 	}
-	if resp := c.Get(t, "core.search", url.Values{"query": {"is:red is:blue"}, "section": {"mail"}}); resp.StatusCode != http.StatusBadRequest {
-		t.Errorf("mail answers two colours with %s", resp.Status)
-	}
 }
 
 // A word is matched by IMAP SEARCH, and in the task, event and card fields.
@@ -159,10 +156,6 @@ func TestSearchFindsAWordInAnyCase(t *testing.T) {
 		if b, _ := block(t, c.Page(t, "core.search", url.Values{"query": {query}}), "mail"); !strings.Contains(b, "Ideas for the redesign") {
 			t.Errorf("mail does not find Eve's message for %q: %q", query, b)
 		}
-		// The rows alborz holds answer while the reader types.
-		if resp := c.Get(t, "core.search", url.Values{"query": {query}, "section": {"mail"}, "held": {"1"}}); !strings.Contains(resp.Text, "Ideas for the redesign") {
-			t.Errorf("the held rows do not find Eve's message for %q", query)
-		}
 	}
 }
 
@@ -184,67 +177,6 @@ func TestSearchSaysWhereAKeyWasNotSearched(t *testing.T) {
 	}
 	if list := c.Follow(t, all); !strings.Contains(list, "Ideas for the redesign") {
 		t.Errorf("mail's own search at %s does not find Eve's message", all)
-	}
-}
-
-// asked is what the header's search is answered when it asks one section, as its script does.
-func asked(t *testing.T, a *App, c *Client, params url.Values) *Response {
-	t.Helper()
-	req, err := http.NewRequest(http.MethodGet, a.URL+a.Path("core.search", params), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("HX-Request", "true")
-	req.Header.Set("HX-Target", "search-dialog")
-	return c.Do(t, req)
-}
-
-// Typing asks mail nothing: its block answers from the rows alborz holds, so thirty accounts cost no
-// IMAP search a keystroke, and says the search goes on.
-func TestHeaderSearchAsksNoMailServerWhileTyping(t *testing.T) {
-	a := Alborz(t)
-	c := a.SignIn(t, User)
-	if !strings.Contains(c.Page(t, "mail.mailbox", "INBOX"), "Ideas for the redesign") {
-		t.Fatal("the inbox does not list Eve's message")
-	}
-	a.IMAP.Close()
-
-	held := asked(t, a, c, url.Values{"query": {"eve"}, "section": {"mail"}, "held": {"1"}})
-	if held.StatusCode != http.StatusOK {
-		t.Fatalf("the held answer is %s with the server gone", held.Status)
-	}
-	if !strings.Contains(held.Text, "Ideas for the redesign") {
-		t.Errorf("the held block does not show Eve's message: %q", held.Text)
-	}
-	// A state is not in a row's headers: nothing held is shown for it.
-	unread := asked(t, a, c, url.Values{"query": {"is:unread"}, "section": {"mail"}, "held": {"1"}})
-	if strings.Contains(unread.Text, "Ideas for the redesign") {
-		t.Errorf("held rows answer is:unread: %q", unread.Text)
-	}
-}
-
-// Each section is asked on its own, and answers with its block; a plain request gets the whole page.
-func TestHeaderSearchAsksEachSection(t *testing.T) {
-	a := Alborz(t)
-	c := a.SignIn(t, User)
-	sections(t, a, c, "Lantern", "Kettle")
-
-	tasks := asked(t, a, c, url.Values{"query": {"Lantern"}, "section": {"tasks"}})
-	if !strings.Contains(tasks.Text, "Lantern task") || strings.Contains(tasks.Text, "Kettle") {
-		t.Errorf("the tasks block is not the one task, answered: %q", tasks.Text)
-	}
-	mail := asked(t, a, c, url.Values{"query": {"eve"}, "section": {"mail"}})
-	if !strings.Contains(mail.Text, "Ideas for the redesign") {
-		t.Errorf("mail's block is not its search of every folder: %q", mail.Text)
-	}
-	for _, bad := range []url.Values{{"query": {"eve"}, "section": {"nowhere"}}, {"query": {"eve"}, "section": {"tasks"}, "held": {"1"}}} {
-		if resp := asked(t, a, c, bad); resp.StatusCode != http.StatusBadRequest {
-			t.Errorf("%v answered %s", bad, resp.Status)
-		}
-	}
-	whole := c.Page(t, "core.search", url.Values{"query": {"eve"}, "section": {"mail"}})
-	if !strings.Contains(whole, "<!DOCTYPE") || !strings.Contains(whole, `id="search-mail"`) || strings.Contains(whole, `id="search-tasks"`) {
-		t.Errorf("a plain request for one section is not the page with that section")
 	}
 }
 

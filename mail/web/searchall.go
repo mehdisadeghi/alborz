@@ -106,25 +106,6 @@ func (p *plugin) found(ctx *web.Context, q search.Query, view string, limit int)
 	return web.Found{Rows: data, Total: data.Total, All: ctx.SearchURL("mail.search", q, view), Down: down}, nil
 }
 
-// held is mail's part in the search across sections from the rows alborz holds, which asks no server.
-func (p *plugin) held(ctx *web.Context, q search.Query, view string, limit int) (web.Found, error) {
-	if view != "" {
-		return web.Found{}, nil
-	}
-	logins := []*alborz.Login{ctx.Login}
-	if ctx.Unified {
-		logins = ctx.Logins()
-	}
-	rows, ok := p.Held(logins, q, limit)
-	if !ok {
-		return web.Found{}, nil
-	}
-	ask := mail.ListAsk{Page: alborz.Page{Size: limit}, Query: q.String()}
-	data := spanningPage(ctx, ask, &mail.Listing{Rows: rows, Page: alborz.Page{Size: limit}, Total: len(rows)})
-	data.SelectForm, data.ListPath = "", ctx.Path("mail.search")
-	return web.Found{Rows: data, Total: len(rows)}, nil
-}
-
 // ViewLabel names a view for a page heading.
 func ViewLabel(ctx *web.Context, view string) string {
 	if view == alborz.ViewStarred {

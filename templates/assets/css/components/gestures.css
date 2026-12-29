@@ -1,8 +1,4 @@
 /* Gestures keep vertical scrolling and pinch zoom available. */
-html[data-swipe-navigation="on"] :is([data-swipe-nav], [data-swipe-calendar]) {
-  touch-action: pan-y pinch-zoom;
-}
-
 .list-row.swiping {
   position: relative;
   z-index: 1;
@@ -45,14 +41,6 @@ html[data-swipe-navigation="on"] :is([data-swipe-nav], [data-swipe-calendar]) {
 
 .swipe-confirm {
   pointer-events: auto;
-}
-
-[data-swipe-step].swipe-target {
-  background: var(--bg-inset);
-}
-
-[data-swipe-step].swipe-armed {
-  outline: 2px solid currentColor; outline-offset: -2px;
 }
 
 @media (width <= 600px) {

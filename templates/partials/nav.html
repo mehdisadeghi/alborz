@@ -65,9 +65,6 @@
       {{ template "filter-menu" (dict "id" "menu-search-view" "icon" "list-filter" "title" ($.T "filter.menu") "rows" .GlobalData.SearchViews "name" "view") }}
     </form>
     <p class="hint search-dialog-hint">{{$.T "search.starhint"}} <code dir="ltr">is:starred</code> <code dir="ltr">is:red</code> <code dir="ltr">-is:red</code></p>
-    <div class="search-dialog-found" data-failed="{{$.T "search.failed"}}" hidden>
-      {{ template "search-found" (dict "g" $ "id" "search-dialog" "blocks" .GlobalData.SearchBlocks) }}
-    </div>
   </dialog>
   <dialog id="keys-help" class="keys-help" closedby="any" aria-labelledby="keys-help-title">
     <h2 id="keys-help-title">{{$.T "keys.title"}}</h2>
@@ -214,21 +211,17 @@
 </div>
 {{ end }}
 
-{{/* dict: g id blocks. id names the blocks: the page's and the header's are on one page. */}}
+{{/* dict: g id blocks. id names the blocks: each block's id is prefixed with it. */}}
 {{ define "search-found" }}
 {{ $g := .g }}{{ $id := .id }}
 {{ range .blocks }}
-<section class="search-block" id="{{$id}}-{{.Kind}}" data-section="{{.Kind}}"{{ if .Remote }} data-remote{{ end }}{{ if or .Waiting .Held }} aria-busy="true"{{ end }} aria-labelledby="{{$id}}-{{.Kind}}-label">
+<section class="search-block" id="{{$id}}-{{.Kind}}" data-section="{{.Kind}}" aria-labelledby="{{$id}}-{{.Kind}}-label">
   <h2 id="{{$id}}-{{.Kind}}-label" class="search-kind">{{.Label}}</h2>
   {{ if .Unasked }}
   <p class="hint list-option">{{ $g.T "search.unasked" }} {{ range $i, $key := .Unasked }}{{ if $i }}, {{ end }}{{ template "ltr" (printf "%s:" $key) }}{{ end }}</p>
-  {{ else if .Waiting }}
-  <p class="hint list-option">{{ $g.T "search.searching" }}</p>
   {{ else }}
   {{ .Rows }}
-  {{ if .Held }}
-  <p class="hint list-option">{{ $g.T "search.searching" }}</p>
-  {{ else if .Total }}
+  {{ if .Total }}
   <p class="list-option"><a href="{{ localhref .All }}">{{ $g.GlobalData.Tf "search.all" .Total .Label }}</a></p>
   {{ else }}
   <p class="hint list-option">{{ $g.T "search.none" }}</p>
@@ -237,6 +230,3 @@
 </section>
 {{ end }}
 {{ end }}
-
-{{/* The header search's answer: the blocks it asked for. */}}
-{{ define "search-answer" }}{{ template "search-found" (dict "g" . "id" "search-dialog" "blocks" .Blocks) }}{{ end }}

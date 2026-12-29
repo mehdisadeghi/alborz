@@ -26,7 +26,7 @@ func Mount(g *web.Group) (*mail.Mailboxes, error) {
 	s := g.Server()
 	p := &plugin{Mailboxes: mail.New(s.Server)}
 	p.registerRoutes(g)
-	s.Searchers = append(s.Searchers, web.Searcher{Kind: "mail", Answers: imapsearch.Keys(), Rows: "mail-found", Search: p.found, Held: p.held})
+	s.Searchers = append(s.Searchers, web.Searcher{Kind: "mail", Answers: imapsearch.Keys(), Rows: "mail-found", Search: p.found, Remote: true})
 	images, err := localImage(s)
 	if err != nil {
 		return nil, err

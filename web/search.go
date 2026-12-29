@@ -24,9 +24,8 @@ type Searcher struct {
 	Rows string
 	// Search finds the first limit rows the query and the view find, view being a star or empty.
 	Search func(ctx *Context, q search.Query, view string, limit int) (Found, error)
-	// Held is Search answered from what alborz holds, where Search asks a server; nil where it asks none.
-	// Rows nil says the query asks what is not held.
-	Held func(ctx *Context, q search.Query, view string, limit int) (Found, error)
+	// Remote says Search asks a server, so it is shown last.
+	Remote bool
 }
 
 // Found is what a section found: its first rows, how many there are in all, the section's own list
@@ -52,15 +51,7 @@ type SearchBlock struct {
 	Rows    template.HTML
 	Total   int
 	All     string
-	// Remote says the section's search asks a server, and Held that these rows are what alborz holds
-	// while it does.
-	Remote, Held bool
-	// Waiting says the section has not been asked yet.
-	Waiting bool
 }
-
-// searchDialog is the header's search, which asks for its blocks one section at a time.
-const searchDialog = "search-dialog"
 
 type searchRenderData struct {
 	BaseRenderData
@@ -94,16 +85,6 @@ func handleSearch(ctx *Context) error {
 		return NewError(http.StatusBadRequest, "no such view")
 	}
 	searchers := ctx.searchers()
-	if section := ctx.QueryParam("section"); section != "" {
-		searchers = slices.DeleteFunc(searchers, func(s Searcher) bool { return s.Kind != section })
-		if len(searchers) == 0 {
-			return NewError(http.StatusBadRequest, "no such section")
-		}
-	}
-	held := ctx.QueryParam("held") != ""
-	if held && (len(searchers) != 1 || searchers[0].Held == nil) {
-		return NewError(http.StatusBadRequest, "only a section that asks a server holds rows of its own")
-	}
 	data := &searchRenderData{
 		BaseRenderData: *NewBaseRenderData(ctx).WithTitle(ctx.T("search.title")),
 		Query:          text,
@@ -120,18 +101,15 @@ func handleSearch(ctx *Context) error {
 	}
 	if text != "" || view != "" {
 		var err error
-		if data.Blocks, err = ctx.searchSections(searchers, state.ParsedQuery(), view, held, data.GlobalData); err != nil {
+		if data.Blocks, err = ctx.searchSections(searchers, state.ParsedQuery(), view, data.GlobalData); err != nil {
 			return err
 		}
-	}
-	if ctx.PartialFor(searchDialog) {
-		return ctx.Render(http.StatusOK, "search-answer", data)
 	}
 	return ctx.Render(http.StatusOK, "search", data)
 }
 
-// searchers are the sections in the order they are shown: those that ask a server last, so that what
-// they bring moves nothing under it.
+// searchers are the sections in the order they are shown: those that ask a
+// server last, so what they bring moves nothing under it.
 func (ctx *Context) searchers() []Searcher {
 	return slices.SortedStableFunc(slices.Values(ctx.Server.Searchers), func(a, b Searcher) int {
 		return cmp.Compare(remote(a), remote(b))
@@ -139,23 +117,14 @@ func (ctx *Context) searchers() []Searcher {
 }
 
 func remote(s Searcher) int {
-	if s.Held != nil {
+	if s.Remote {
 		return 1
 	}
 	return 0
 }
 
-func (ctx *Context) waitingBlocks() []SearchBlock {
-	var blocks []SearchBlock
-	for _, s := range ctx.searchers() {
-		blocks = append(blocks, SearchBlock{Kind: s.Kind, Label: ctx.T(s.Kind + ".search"), Remote: s.Held != nil, Waiting: true})
-	}
-	return blocks
-}
-
-// searchSections asks the sections that read the query's keys, all at once, and draws what each found;
-// held asks them for what alborz holds.
-func (ctx *Context) searchSections(searchers []Searcher, q search.Query, view string, held bool, global GlobalRenderData) ([]SearchBlock, error) {
+// searchSections asks the sections that read the query's keys, all at once, and draws what each found.
+func (ctx *Context) searchSections(searchers []Searcher, q search.Query, view string, global GlobalRenderData) ([]SearchBlock, error) {
 	blocks := make([]SearchBlock, len(searchers))
 	found := make([]Found, len(searchers))
 	errs := make([]error, len(searchers))
@@ -164,7 +133,7 @@ func (ctx *Context) searchSections(searchers []Searcher, q search.Query, view st
 	ctx.Logins()
 	var wg sync.WaitGroup
 	for i, s := range searchers {
-		blocks[i] = SearchBlock{Kind: s.Kind, Label: ctx.T(s.Kind + ".search"), Remote: s.Held != nil, Held: held}
+		blocks[i] = SearchBlock{Kind: s.Kind, Label: ctx.T(s.Kind + ".search")}
 		for _, key := range q.Keys() {
 			if !slices.Contains(s.Answers, key) {
 				blocks[i].Unasked = append(blocks[i].Unasked, key)
@@ -174,9 +143,6 @@ func (ctx *Context) searchSections(searchers []Searcher, q search.Query, view st
 			continue
 		}
 		own, ask := *ctx, s.Search
-		if held {
-			ask = s.Held
-		}
 		wg.Go(func() { found[i], errs[i] = ask(&own, q, view, searchLimit) })
 	}
 	wg.Wait()

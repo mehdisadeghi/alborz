@@ -51,6 +51,10 @@
 
 ### Changed
 
+- The header search asks the server as the reader types no more: the dialog's
+  form is a plain search, as it is with scripting off. Swiping between list
+  pages and calendar dates is gone with it; the pager's links and the keys
+  remain.
 - A search asks each bare word on its own, so `report design` finds a message
   with the two words anywhere; it used to ask for the words joined as one
   string, which matched nothing. A quoted phrase is still one string.

@@ -80,15 +80,6 @@
   margin: 0.15rem 0 0; padding: var(--space-2) var(--space-3);
 }
 
-.search-dialog-found {
-  overflow-y: auto;
-}
-
-/* An answer under way leaves the last one readable, dimmed as not yet this query's. */
-.search-block[aria-busy="true"] > :not(.search-kind) {
-  opacity: 0.6;
-}
-
 .search-kind {
   grid-column: 1 / -1;
   margin: 0;

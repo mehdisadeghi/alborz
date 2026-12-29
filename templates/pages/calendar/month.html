@@ -19,7 +19,7 @@
       <div hidden hx-get="{{ localhref .URL }}" hx-trigger="load, every 3600s" hx-swap="none" hx-headers='{"Alborz-Unasked":"1"}'></div>
       {{ end }}
 
-      <section class="dates" data-swipe-calendar>
+      <section class="dates">
         {{range .Weekdays}}
         <h2 class="weekday">{{.}}</h2>
         {{end}}

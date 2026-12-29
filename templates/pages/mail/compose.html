@@ -159,9 +159,9 @@
 {{ end }}
 
 {{ define "scripts" }}
-<script src="{{call .GlobalData.Asset "compose.js"}}"></script>
-<script src="{{call .GlobalData.Asset "recipients.js"}}"></script>
-<script src="{{call .GlobalData.Asset "squire.js"}}"></script>
-<script src="{{call .GlobalData.Asset "editor.js"}}"></script>
-<script src="{{call .GlobalData.Asset "emoji.js"}}"></script>
+<script defer src="{{call .GlobalData.Asset "compose.js"}}"></script>
+<script defer src="{{call .GlobalData.Asset "recipients.js"}}"></script>
+<script defer src="{{call .GlobalData.Asset "squire.js"}}"></script>
+<script defer src="{{call .GlobalData.Asset "editor.js"}}"></script>
+<script defer src="{{call .GlobalData.Asset "emoji.js"}}"></script>
 {{ end }}

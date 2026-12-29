@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -356,8 +357,49 @@ func (s *Server) AssetURL(name string) string {
 	return s.mustPath("core.asset", name)
 }
 
-var shellAssets = []string{"style.css", "scheme.js", "session-lock.js", "htmx.js", "helpers.js", "event-edit.js", "keys.js", "phone.js", "gestures.js", "tour.js", "print.css",
+var shellAssets = []string{"style.css", "scheme.js", "session-lock.js", "app.js", "print.css",
 	"favicon-32x32.png", "icon-192.png", "icon-512.png"}
+
+// appAssets are the shell's scripts, concatenated into the one app.js a page loads: htmx and
+// helpers run at once, the rest wait for idle so they stay off the first paint.
+var appAssets = [2][]string{
+	{"htmx.js", "helpers.js"},
+	{"event-edit.js", "keys.js", "phone.js", "gestures.js", "tour.js"},
+}
+
+// bundleScripts joins the shell's scripts: the eager pair as written, then the rest inside one
+// idle callback. The key stats every source so a changed script changes app.js's digest.
+func bundleScripts(files fs.FS) ([]byte, string, error) {
+	var out bytes.Buffer
+	var key strings.Builder
+	idle := false
+	for group := range appAssets {
+		for _, name := range appAssets[group] {
+			info, err := fs.Stat(files, path.Join("assets", name))
+			if err != nil {
+				return nil, "", err
+			}
+			fmt.Fprintf(&key, "%s:%d.%d;", name, info.ModTime().UnixNano(), info.Size())
+			raw, err := fs.ReadFile(files, path.Join("assets", name))
+			if err != nil {
+				return nil, "", err
+			}
+			if group == 1 {
+				if !idle {
+					out.WriteString("const alborzIdle = window.requestIdleCallback || (fn => setTimeout(fn, 200));\nalborzIdle(() => {\n")
+					idle = true
+				} else {
+					out.WriteString("\n")
+				}
+			}
+			out.Write(raw)
+		}
+		if group == 1 {
+			out.WriteString("\n});\n")
+		}
+	}
+	return out.Bytes(), key.String(), nil
+}
 
 // A page carries the digest so a tab on an older shell can tell and load the page whole.
 // shellHeader names the shell an answer was built for (ADR 19).
@@ -385,6 +427,10 @@ func (s *Server) assetStamp(name string) string {
 	}
 	if name == "style.css" {
 		_, stamp := s.styleCSS()
+		return stamp
+	}
+	if name == "app.js" {
+		_, stamp := s.appJS()
 		return stamp
 	}
 	files, file, ok := s.assetSource(name)
@@ -428,6 +474,22 @@ func (s *Server) styleCSS() ([]byte, string) {
 	}
 	stamp := stampOf(content)
 	s.assets["style.css"] = assetStamp{key: key, stamp: stamp, content: content}
+	return content, stamp
+}
+
+// appJS is the shell's one script bundle, cached like style.css.
+func (s *Server) appJS() ([]byte, string) {
+	content, key, err := bundleScripts(s.files)
+	if err != nil {
+		return nil, ""
+	}
+	s.assetsMu.Lock()
+	defer s.assetsMu.Unlock()
+	if e, ok := s.assets["app.js"]; ok && e.key == key {
+		return e.content, e.stamp
+	}
+	stamp := stampOf(content)
+	s.assets["app.js"] = assetStamp{key: key, stamp: stamp, content: content}
 	return content, stamp
 }
 

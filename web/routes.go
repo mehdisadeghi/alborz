@@ -103,6 +103,13 @@ func PublicRoutes(g *Group) {
 			}
 			return ctx.Blob(http.StatusOK, "text/css; charset=utf-8", css)
 		}
+		if name == "app.js" {
+			js, _ := s.appJS()
+			if len(js) == 0 {
+				return NewError(http.StatusNotFound)
+			}
+			return ctx.Blob(http.StatusOK, "text/javascript; charset=utf-8", js)
+		}
 		files, file, ok := s.assetSource(name)
 		if !ok {
 			return NewError(http.StatusNotFound)

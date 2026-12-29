@@ -1,5 +1,5 @@
 {{ define "body" }}{{ template "bare" . }}
-<script src="{{call .GlobalData.Asset "passkeys.js"}}"></script>
+<script defer src="{{call .GlobalData.Asset "passkeys.js"}}"></script>
 {{ end }}
 {{ define "main-class" }} class="login"{{ end }}
 {{ define "main" }}

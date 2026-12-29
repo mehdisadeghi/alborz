@@ -299,6 +299,8 @@ type assetStamp struct {
 	key     string
 	stamp   string
 	content []byte
+	// css is the inlined sheets' cached template.CSS, so a render copies no bytes.
+	css template.CSS
 }
 
 var aLongTimeAgo = time.Unix(233431200, 0)
@@ -357,7 +359,8 @@ func (s *Server) AssetURL(name string) string {
 	return s.mustPath("core.asset", name)
 }
 
-var shellAssets = []string{"style.css", "scheme.js", "session-lock.js", "app.js", "print.css",
+// The shell's fetched files; the two stylesheets ride inline in the page instead.
+var shellAssets = []string{"scheme.js", "session-lock.js", "app.js",
 	"favicon-32x32.png", "icon-192.png", "icon-512.png"}
 
 // appAssets are the shell's scripts, concatenated into the one app.js a page loads: htmx and
@@ -417,6 +420,12 @@ func (s *Server) shell() ([]string, string) {
 		urls = append(urls, u)
 		version.Write([]byte(u))
 	}
+	// The two sheets ride inline in the page, so their digests join the shell's:
+	// a CSS-only deploy must still bump Alborz-Shell and the worker's version.
+	_, css := s.styleCSS()
+	_, pr := s.printCSS()
+	version.Write([]byte(css))
+	version.Write([]byte(pr))
 	return urls, hex.EncodeToString(version.Sum(nil))[:12]
 }
 
@@ -459,12 +468,17 @@ func (s *Server) assetStamp(name string) string {
 }
 
 func (s *Server) styleCSS() ([]byte, string) {
+	s.assetsMu.Lock()
+	defer s.assetsMu.Unlock()
+	return s.bundleStyleCSS()
+}
+
+// bundleStyleCSS caches the sheet under its import key; the caller holds assetsMu.
+func (s *Server) bundleStyleCSS() ([]byte, string) {
 	_, key, err := styleImports(s.files)
 	if err != nil {
 		return nil, ""
 	}
-	s.assetsMu.Lock()
-	defer s.assetsMu.Unlock()
 	if e, ok := s.assets["style.css"]; ok && e.key == key {
 		return e.content, e.stamp
 	}
@@ -473,8 +487,41 @@ func (s *Server) styleCSS() ([]byte, string) {
 		return nil, ""
 	}
 	stamp := stampOf(content)
-	s.assets["style.css"] = assetStamp{key: key, stamp: stamp, content: content}
+	s.assets["style.css"] = assetStamp{key: key, stamp: stamp, content: content, css: template.CSS(string(content))}
 	return content, stamp
+}
+
+// shellCSS is the shell's stylesheet, inlined into the head; the bundled
+// result is cached under its import key, so a render never rescans the
+// imports unless a source changed (debug mode picks edits up, as styleCSS does).
+func (s *Server) shellCSS() template.CSS {
+	s.assetsMu.Lock()
+	defer s.assetsMu.Unlock()
+	s.bundleStyleCSS()
+	return s.assets["style.css"].css
+}
+
+// printCSS is the print sheet, inlined into the head. It caches like the other
+// assets, keyed on mtime and size, so an edit in debug mode is picked up.
+func (s *Server) printCSS() (template.CSS, string) {
+	s.assetsMu.Lock()
+	defer s.assetsMu.Unlock()
+	file := path.Join("assets", "print.css")
+	info, err := fs.Stat(s.files, file)
+	if err != nil {
+		return "", ""
+	}
+	key := fmt.Sprintf("%d.%d", info.ModTime().UnixNano(), info.Size())
+	if e, ok := s.assets["print.css"]; ok && e.key == key {
+		return e.css, e.stamp
+	}
+	raw, err := fs.ReadFile(s.files, file)
+	if err != nil {
+		return "", ""
+	}
+	stamp := stampOf(raw)
+	s.assets["print.css"] = assetStamp{key: key, stamp: stamp, content: raw, css: template.CSS(string(raw))}
+	return s.assets["print.css"].css, stamp
 }
 
 // appJS is the shell's one script bundle, cached like style.css.

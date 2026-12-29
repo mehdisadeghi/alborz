@@ -45,10 +45,10 @@ func TestListMultiDayEvents(t *testing.T) {
 			t.Errorf("the day-grouped list shows %s %d times, want %d:\n%s", summary, n, want, page)
 		}
 	}
-	if n := strings.Count(page, "continues-before"); n != 3 { // Retreat's middle and end, Conference's end.
+	if n := strings.Count(page, " continues-before"); n != 3 { // Retreat's middle and end, Conference's end.
 		t.Errorf("the day-grouped list marks %d rows as continuing before, want 3:\n%s", n, page)
 	}
-	if n := strings.Count(page, "continues-after"); n != 3 { // Retreat's start and middle, Conference's start.
+	if n := strings.Count(page, " continues-after"); n != 3 { // Retreat's start and middle, Conference's start.
 		t.Errorf("the day-grouped list marks %d rows as continuing after, want 3:\n%s", n, page)
 	}
 	if before, after := strings.Index(page, "Conference"), strings.Index(page, "Standup"); before > after {

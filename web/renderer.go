@@ -103,6 +103,10 @@ type GlobalRenderData struct {
 	Theme string
 	// ThemeAsset is the chosen theme's asset path, including an add-on prefix when applicable.
 	ThemeAsset string
+	// ShellCSS is the shell's one stylesheet and PrintCSS the print sheet, inlined into the head
+	// so the first paint waits on no stylesheet request.
+	ShellCSS template.CSS
+	PrintCSS template.CSS
 	// AddonStyles are styles supplied by registered add-ons.
 	AddonStyles []string
 
@@ -351,6 +355,8 @@ func NewBaseRenderData(ctx *Context) *BaseRenderData {
 	}
 	global.Theme = ctx.Theme()
 	global.ThemeAsset = ctx.theme().Asset
+	global.ShellCSS = ctx.Server.shellCSS()
+	global.PrintCSS, _ = ctx.Server.printCSS()
 	global.AddonStyles = ctx.Server.addonStyles()
 	global.TextSize = ctx.TextSize()
 	global.Accent = ctx.Accent()

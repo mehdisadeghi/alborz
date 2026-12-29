@@ -21,7 +21,8 @@
     {{ end }}
     {{/* Not deferred: it sets the scheme before the first paint. */}}
     <script src="{{call .GlobalData.Asset "scheme.js"}}"></script>
-    <link rel="stylesheet" href="{{call .GlobalData.Asset "style.css"}}">
+    {{/* The shell's one stylesheet, inline: the first paint waits on no request. */}}
+    <style>{{.GlobalData.ShellCSS}}</style>
     {{- range .GlobalData.AddonStyles}}
     <link rel="stylesheet" href="{{.}}">
     {{- end}}
@@ -32,7 +33,7 @@
     {{/* Last, so the deployment can override the theme. */}}
     <link rel="stylesheet" href="{{call .GlobalData.Asset "custom.css"}}">
     {{- end}}
-    <link rel="stylesheet" href="{{call .GlobalData.Asset "print.css"}}" media="print">
+    <style media="print">{{.GlobalData.PrintCSS}}</style>
     <link rel="manifest" href="{{url "core.manifest"}}" crossorigin="use-credentials">
     <link rel="apple-touch-icon" href="{{call .GlobalData.Asset "icon-192.png"}}">
     <link rel="icon" type="image/png" href="{{call .GlobalData.Asset "favicon-196x196.png"}}" sizes="196x196" />

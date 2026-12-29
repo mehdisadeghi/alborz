@@ -213,10 +213,10 @@ func TestACalendarOnAlborzDrawsItsSolarHijriRule(t *testing.T) {
 	if resp := c.Post(t, "calendar.event.create", form); resp.StatusCode != http.StatusFound {
 		t.Fatalf("creating the yearly event answered %s", resp.Status)
 	}
-	if page := c.Page(t, "calendar.month", url.Values{"month": {"1406-01"}}); !strings.Contains(page, "Nowruz") {
+	if page := c.Page(t, "calendar.month", url.Values{"month": {"1406-01"}}); !strings.Contains(page, ">Nowruz<") {
 		t.Errorf("the next year's Farvardin does not show the event")
 	}
-	if page := c.Page(t, "calendar.month", url.Values{"month": {"1406-02"}}); strings.Contains(page, "Nowruz") {
+	if page := c.Page(t, "calendar.month", url.Values{"month": {"1406-02"}}); strings.Contains(page, ">Nowruz<") {
 		t.Errorf("a month without an instance shows the event")
 	}
 }
@@ -384,10 +384,10 @@ func TestAnExceptionHidesOneSolarHijriYear(t *testing.T) {
 	a.Put(t, coll+"nowruz.ics", "text/calendar", "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//test//EN\r\n"+
 		"BEGIN:VEVENT\r\nUID:nowruz\r\nDTSTAMP:20260101T080000Z\r\nDTSTART:20260321T100000Z\r\nDTEND:20260321T110000Z\r\n"+
 		"RRULE:RSCALE=PERSIAN;FREQ=YEARLY;SKIP=BACKWARD\r\nEXDATE:20270321T100000Z\r\nSUMMARY:Nowruz\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
-	if page := c.Page(t, "calendar.month", url.Values{"month": {"1406-01"}}); strings.Contains(page, "Nowruz") {
+	if page := c.Page(t, "calendar.month", url.Values{"month": {"1406-01"}}); strings.Contains(page, ">Nowruz<") {
 		t.Errorf("the excepted year still shows the event")
 	}
-	if page := c.Page(t, "calendar.month", url.Values{"month": {"1407-01"}}); !strings.Contains(page, "Nowruz") {
+	if page := c.Page(t, "calendar.month", url.Values{"month": {"1407-01"}}); !strings.Contains(page, ">Nowruz<") {
 		t.Errorf("the year after the exception does not show the event")
 	}
 }

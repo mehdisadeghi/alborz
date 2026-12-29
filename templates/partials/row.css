@@ -8,6 +8,13 @@
   display: contents;
 }
 
+/* The row is display:contents, so the cell carries the skipping: off-screen rows
+   paint nothing, and the grid keeps their height from the remembered size. */
+.list-row > .list-cell {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2.5rem;
+}
+
 /* Keyboard focus only: a click on a row is not the cursor arriving. */
 .list-row:has(a:focus-visible) > .list-cell {
   background: var(--bg-active);
@@ -438,6 +445,9 @@
     min-height: 0;
     border-inline: 0;
     border-bottom: 0;
+    /* A skipped cell of a two-line phone card estimates at its compact height,
+       not the desktop row's 2.5rem. */
+    contain-intrinsic-size: auto 1.5rem;
   }
 
   .list-header {

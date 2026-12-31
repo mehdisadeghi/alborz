@@ -308,6 +308,10 @@ func reconcile(ctx context.Context, st *store.Store, account string, update func
 	var dropped []store.Dropped
 	held := map[string]store.Collection{}
 	err := update(ctx, subscriptionsKey, &subs, func() error {
+		// Reset per attempt the lookups a retry re-reads; made is kept, since
+		// a calendar a failed attempt created is held by the retry and would
+		// otherwise never be filled or shown.
+		dropped, held = nil, map[string]store.Collection{}
 		var err error
 		dropped, err = st.Dropped(account)
 		if err != nil {
@@ -365,12 +369,17 @@ func reconcile(ctx context.Context, st *store.Store, account string, update func
 		return made, err
 	}
 	// What held still has, the list no longer names: unsubscribed on another alborz.
+	// A calendar made by an attempt that then lost its place in the list is
+	// deleted here, so it must not reach follows() to be filled.
+	deleted := map[string]bool{}
 	for _, c := range held {
 		if err := st.Delete(c.Ref()); err != nil {
 			return made, err
 		}
+		deleted[c.ID] = true
 		dropped = append(dropped, store.Dropped{ID: c.ID})
 	}
+	made = slices.DeleteFunc(made, func(c store.Collection) bool { return deleted[c.ID] })
 	for _, d := range dropped {
 		if err := st.Told(store.Ref{Owner: account, ID: d.ID}); err != nil {
 			return made, err

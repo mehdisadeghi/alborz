@@ -574,13 +574,15 @@ type loginManager struct {
 	// logins are the open ones, for shutdown to close.
 	logins           map[*Login]struct{} // protected by locker
 	warnedNoMetadata bool                // protected by locker
+	storeCache       *settingsFileCache
 }
 
-func newLoginManager(dialIMAP, dialTransfer dialIMAPFunc, dialWatch dialIMAPWatchFunc, dialSMTP dialSMTPFunc, dialSieve dialSieveFunc, logger *log.Logger, settings *settingsRecords, keys *keyring.Ring, unlock func(*Login) error, idle time.Duration, keep func(*Login) bool) *loginManager {
+func newLoginManager(dialIMAP, dialTransfer dialIMAPFunc, dialWatch dialIMAPWatchFunc, dialSMTP dialSMTPFunc, dialSieve dialSieveFunc, logger *log.Logger, settings *settingsRecords, storeCache *settingsFileCache, keys *keyring.Ring, unlock func(*Login) error, idle time.Duration, keep func(*Login) bool) *loginManager {
 	return &loginManager{
 		idle:             idle,
 		keep:             keep,
 		settings:         settings,
+		storeCache:       storeCache,
 		keys:             keys,
 		unlock:           unlock,
 		logins:           make(map[*Login]struct{}),

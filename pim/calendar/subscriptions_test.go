@@ -197,3 +197,37 @@ func TestAFeedWaitsForItsEncryptedOwner(t *testing.T) {
 		t.Fatalf("with its owner back: %d fetches, %d objects (%v), want one and the feed's two", hits, len(objects), err)
 	}
 }
+
+// A retry after a failed attempt must still report the calendar the first
+// attempt made: it is held by the retry, not created again.
+func TestReconcileRetryKeepsCalendarMadeByFailedAttempt(t *testing.T) {
+	f, _ := feedsAt(t, http.DefaultClient)
+	const account = "a@test.localdomain"
+	list := shared{}
+	if err := list.Put(context.Background(), subscriptionsKey, []Subscription{{URL: "https://example.com/cal.ics", Name: "Holidays"}}); err != nil {
+		t.Fatal(err)
+	}
+	attempts := 0
+	update := func(ctx context.Context, key string, v any, edit func() error) error {
+		// Like Login.Update: a contended attempt retries from the read,
+		// whatever the edit answered, once the edit has run.
+		for {
+			attempts++
+			err := list.update(ctx, key, v, edit)
+			if attempts == 1 {
+				continue
+			}
+			return err
+		}
+	}
+	made, err := reconcile(context.Background(), f.store, account, update)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if attempts != 2 {
+		t.Fatalf("attempts = %d, want 2", attempts)
+	}
+	if len(made) != 1 || made[0].Feed == nil || made[0].Feed.URL != "https://example.com/cal.ics" {
+		t.Fatalf("made = %+v, want the calendar the first attempt created", made)
+	}
+}

@@ -268,7 +268,14 @@ func New(log *log.Logger, options Options) (*Server, error) {
 		return nil, fmt.Errorf("no usable domains left")
 	}
 
-	s.logins = newLoginManager(s.dialIMAP, s.dialIMAPTransfer, s.dialIMAPWatch, s.dialSMTP, s.dialSieve, log, settings, s.Keys, s.unlock, s.Options.LoginIdle,
+	var storeCache *settingsFileCache
+	if s.Options.Cache && s.Options.CacheDir != "" {
+		storeCache = newSettingsFileCache(s.Options.CacheDir, s.LoginKey.Key("alborz.settings-cache"), s.LoginKey.Names())
+		s.OnAccountGone = append(s.OnAccountGone, func(username string) {
+			_ = storeCache.forget(username)
+		})
+	}
+	s.logins = newLoginManager(s.dialIMAP, s.dialIMAPTransfer, s.dialIMAPWatch, s.dialSMTP, s.dialSieve, log, settings, storeCache, s.Keys, s.unlock, s.Options.LoginIdle,
 		func(l *Login) bool { return s.KeepLogin != nil && s.KeepLogin(l) })
 	if needsSetup {
 		s.startSetup()

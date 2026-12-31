@@ -274,7 +274,6 @@ func (r *settingsRecords) Forget(account string) error {
 	return r.apart.remove(r.key(account))
 }
 
-// reseal moves the account's record under the key the ring gives it now.
 func (r *settingsRecords) reseal(account string) error {
 	name := r.keys.Name(account)
 	return r.db.Update(func(tx kv.Tx) error {

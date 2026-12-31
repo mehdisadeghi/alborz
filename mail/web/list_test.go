@@ -1427,6 +1427,20 @@ func TestAThreadReadsNewestFirst(t *testing.T) {
 	}
 }
 
+// A filtered read must not leave the account's own inbox holding a short list.
+func TestAFilteredReadLeavesTheAccountsInboxWhole(t *testing.T) {
+	t.Parallel()
+	a := Alborz(t)
+	c := bothAccounts(t, a)
+	filtered := rowUIDs(c.Page(t, "mail.mailbox", "INBOX", url.Values{"account": {User}, "query": {"from:eve"}}))
+	if len(filtered) == 0 || len(filtered) == 5 {
+		t.Fatalf("the filtered read lists %d rows, want a narrow of the five", len(filtered))
+	}
+	if rows := rowUIDs(c.Page(t, "mail.mailbox", "INBOX", url.Values{"account": {User}})); len(rows) != 5 {
+		t.Errorf("the account's inbox holds %d rows after a filtered read, want 5", len(rows))
+	}
+}
+
 // A filter narrows one list; clicking another folder or account must not keep it.
 func TestAFilterDoesNotFollowAFolderOrAccount(t *testing.T) {
 	t.Parallel()

@@ -1444,6 +1444,32 @@ func TestAThreadReadsNewestFirst(t *testing.T) {
 	}
 }
 
+// A search row names its folder; the link must name the folder, not carry the filter along.
+func TestARowFolderLinkDropsTheFilter(t *testing.T) {
+	t.Parallel()
+	a := Alborz(t)
+	c := bothAccounts(t, a)
+	page := c.Page(t, "mail.search", url.Values{"query": {"from:eve"}, "all": {"1"}})
+	u := folderLink(t, page)
+	if got := u.Query().Get("query"); got != "" {
+		t.Errorf("the folder link keeps the filter %q, want none", got)
+	}
+}
+
+// folderLink is where a spanning list's first folder chip leads.
+func folderLink(t *testing.T, page string) *url.URL {
+	t.Helper()
+	m := regexp.MustCompile(`<a class="row-folder"[^>]*href="([^"]+)"`).FindStringSubmatch(page)
+	if m == nil {
+		t.Fatal("the list names no row's folder")
+	}
+	u, err := url.Parse(html.UnescapeString(m[1]))
+	if err != nil {
+		t.Fatalf("folder link %q: %v", m[1], err)
+	}
+	return u
+}
+
 // A filtered read must not leave the account's own inbox holding a short list.
 func TestAFilteredReadLeavesTheAccountsInboxWhole(t *testing.T) {
 	t.Parallel()

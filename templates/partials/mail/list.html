@@ -108,7 +108,7 @@
             {{ if or $.GlobalData.Unified $.Spanning }}
             <span class="row-meta">
               {{ if $.GlobalData.Unified }}{{ template "account-label" (dict "label" ($.GlobalData.AccountLabel .Account) "account" .Account) }}{{ end }}
-              {{ if $.Spanning }}<a class="row-folder" dir="auto" title="{{.Mailbox}}" href="{{ localhref (printf "%s?query=%s%s" (url "mail.mailbox" .Mailbox) ($.FolderQuery | qv) (account "&" .Account)) }}">{{.Mailbox}}</a>{{ end }}
+              {{ if $.Spanning }}<a class="row-folder" dir="auto" title="{{.Mailbox}}" href="{{ localhref (printf "%s%s" (url "mail.mailbox" .Mailbox) (account "?" .Account)) }}">{{.Mailbox}}</a>{{ end }}
             </span>
             {{ end }}
             </div>

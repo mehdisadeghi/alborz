@@ -8,7 +8,6 @@ import (
 	"git.mehdix.org/alborz"
 	"git.mehdix.org/alborz/internal/fts"
 	"git.mehdix.org/alborz/mail"
-	"git.mehdix.org/alborz/mail/imapsearch"
 	"git.mehdix.org/alborz/search"
 	"git.mehdix.org/alborz/web"
 	"github.com/emersion/go-imap/v2"
@@ -88,7 +87,6 @@ func (p *plugin) searchRows(ctx *web.Context, ask mail.ListAsk) (*MailboxRenderD
 func spanningPage(ctx *web.Context, ask mail.ListAsk, list *mail.Listing) *MailboxRenderData {
 	data := listPage(ctx, ask, list)
 	data.Merged, data.Spanning, data.Role = true, true, searchRole
-	data.FolderQuery = search.Parse(ask.Query).Without(imapsearch.In)
 	return data
 }
 

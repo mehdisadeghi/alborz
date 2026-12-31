@@ -31,6 +31,7 @@ var latinMarks = map[string][]rune{
 	"de": {'ä', 'ö', 'ü', 'ß'},
 	"es": {'ñ', '¿', '¡'},
 	"fr": {'é', 'è', 'ê', 'à', 'ç', 'œ', 'ù'},
+	"sq": {'ë', 'ç'},
 }
 
 var latinWords = map[string][]string{
@@ -38,6 +39,7 @@ var latinWords = map[string][]string{
 	"es": {"el", "la", "los", "las", "que", "para", "con", "por", "una", "del", "es", "sus", "como"},
 	"fr": {"le", "la", "les", "des", "une", "dans", "pour", "avec", "sur", "pas", "plus", "est", "sont", "cette", "aux"},
 	"en": {"the", "and", "of", "to", "is", "for", "with", "you", "this", "that", "your", "from", "are"},
+	"sq": {"është", "në", "për", "që", "edhe", "nga", "gjithë", "nuk", "mund", "nëse", "juaj", "kur"},
 }
 
 // OfContent names the language of interface text, "" where it is the page's own.
@@ -131,7 +133,7 @@ func wordCounts(s string, dictionary map[string][]string) map[string]int {
 
 func soleMax(score map[string]int) (string, bool) {
 	best, top, tied := "", 0, false
-	for _, lang := range []string{"en", "de", "es", "fr"} {
+	for _, lang := range []string{"en", "de", "es", "fr", "sq"} {
 		switch n := score[lang]; {
 		case n > top:
 			best, top, tied = lang, n, false

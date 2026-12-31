@@ -28,9 +28,8 @@ func TestRegisterFSMergesWithCore(t *testing.T) {
 
 func TestRegisterFSRejectsAKeyAnotherBundleHolds(t *testing.T) {
 	locale.ResetKeysForTest()
-	langs := []string{"en", "de", "es", "fr", "fa", "ar"}
 	files := make(fstest.MapFS)
-	for _, l := range langs {
+	for _, l := range locale.Languages {
 		files[l+".toml"] = &fstest.MapFile{Data: []byte("zzz.probe = \"x\"\n")}
 	}
 	if err := locale.RegisterFS(files); err != nil {

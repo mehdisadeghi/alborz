@@ -57,7 +57,7 @@ func RegisterFS(fsys fs.FS) error {
 }
 
 // Languages are the supported UI Languages, in fallback order.
-var Languages = []string{"en", "fa", "de", "es", "fr", "ar"}
+var Languages = []string{"en", "fa", "de", "es", "fr", "ar", "sq"}
 
 var languageTags = func() []language.Tag {
 	tags := make([]language.Tag, len(Languages))
@@ -133,6 +133,7 @@ var names = map[string]string{
 	"es": "Español",
 	"fr": "Français",
 	"ar": "العربية",
+	"sq": "Shqip",
 }
 
 // Name is the language in its own name, empty for none supported.

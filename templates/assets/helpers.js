@@ -449,6 +449,15 @@ if (location.hash === "#quick-add") {
 }
 // detail.target is the element the swap replaced, which is gone for outerHTML swaps;
 // the inserted element is the event's target (and detail.elt).
+// A toast is an acknowledgement: touching its body closes it. A button on it (Undo) acts instead.
+document.addEventListener("click", ev => {
+	const notice = ev.target.closest && ev.target.closest("dialog.notice");
+	if (!notice || notice.hasAttribute("closed") || ev.target.closest(".notice-action, button")) {
+		return;
+	}
+	notice.close();
+});
+
 // A tick's form is replaced by its own swap, so the submit-on-change binding is delegated:
 // a per-element listener would die with the element it was bound to.
 document.addEventListener("change", ev => {

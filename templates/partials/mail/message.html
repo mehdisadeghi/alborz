@@ -56,7 +56,7 @@
 {{ end }}
 
 {{ define "message-conversation" }}
-          <tr id="message-conversation"{{ if not (or .InReplyTo .Answers .Message.ListID .ContextPending) }} hidden{{ end }}>
+          <tr id="message-conversation"{{ if not (or .InReplyTo .Answers .Message.ListID) }} hidden{{ end }}>
             <th scope="row">{{ if .ThreadSupported }}<a href="{{ localhref (printf "%s?thread=%d%s" (url "mail.mailbox" $.Mailbox.Name) .Message.UID (account "&" $.GlobalData.URLAccount)) }}">{{$.T "list.conversation"}}</a>{{ else }}{{$.T "list.conversation"}}{{ end }}:</th>
             <td class="conversation">
               {{ with .InReplyTo }}<a href="{{url "mail.message" .Mailbox .UID}}{{$.GlobalData.AccountQuery}}">{{ $.Tf "list.answering" (or .From ($.T "mailbox.nosender")) }}</a>{{ end }}

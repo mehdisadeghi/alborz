@@ -182,11 +182,25 @@ func (p *plugin) handleGetMailbox(ctx *web.Context) error {
 		}
 		ask.Thread = imap.UID(n)
 	}
-	list, err := p.Folder(ctx.Request().Context(), ctx.Login, settings, mboxName, ask, ctx.Request().Method == http.MethodGet, ctx.Reading().PreferHTML)
+	// A role with folders asked into it reads those folders too, on this account's own page as on the merged one.
+	joined := slices.Contains(mail.Roles, mboxName) && len(settings.MergedIn) > 0
+	var list *mail.Listing
+	if joined {
+		list, _, _, err = p.Merged(ctx.Request().Context(), []*alborz.Login{ctx.Login}, mboxName, ask, ctx.Request().Method == http.MethodGet)
+	} else {
+		list, err = p.Folder(ctx.Request().Context(), ctx.Login, settings, mboxName, ask, ctx.Request().Method == http.MethodGet, ctx.Reading().PreferHTML)
+	}
 	if err != nil {
 		return err
 	}
 	sb := list.Rail
+	if joined {
+		if sb, err = p.Rail(ctx.Login); err != nil {
+			return err
+		}
+		sb = sb.Clone()
+		sb.Active = sb.Statuses[mboxName]
+	}
 
 	ibase := assembleIMAPBase(ctx, web.NewBaseRenderData(ctx), mboxName, sb, ask.View)
 	ibase.SidebarAccounts = p.sidebarAccounts(ctx)
@@ -201,6 +215,7 @@ func (p *plugin) handleGetMailbox(ctx *web.Context) error {
 
 	data := listPage(ctx, ask, list)
 	data.IMAPBaseRenderData = *ibase
+	data.Merged, data.Spanning = joined, joined
 	data.Outgoing = mail.Outgoing(sb.Mailboxes, mboxName)
 	data.ThreadSupported = list.ThreadAlgorithm != ""
 	data.Threaded = ask.Sort == mail.SortThread && list.ThreadAlgorithm != ""

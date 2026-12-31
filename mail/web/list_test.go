@@ -1410,6 +1410,21 @@ func TestAJoinedRowKeepsItsFolderAndContent(t *testing.T) {
 	}
 }
 
+// A folder asked into the inbox shows on the account's own inbox page too, not only the merged one.
+func TestAJoinedFolderShowsOnTheAccountsOwnInbox(t *testing.T) {
+	t.Parallel()
+	a := Alborz(t)
+	c := bothAccounts(t, a)
+	form := url.Values{"shown": {"INBOX", "INBOX/Lists"}, "merged": {"INBOX", "INBOX/Lists"}, "next": {"/mailbox/INBOX"}}
+	if resp := c.Post(t, "mail.merged", form, url.Values{"account": {User}}); resp.StatusCode != http.StatusFound {
+		t.Fatalf("joining the folder answered %s", resp.Status)
+	}
+	body := c.Page(t, "mail.mailbox", "INBOX", url.Values{"account": {User}, "ipp": {"100"}})
+	if !strings.Contains(body, User+"|INBOX/Lists|") {
+		t.Error("the account's own inbox does not hold the joined folder's rows")
+	}
+}
+
 // A changed merged folder returns to its first page, so rows joined by the tick are not left beyond it.
 func TestAChangedMergedFolderReturnsToItsFirstPage(t *testing.T) {
 	t.Parallel()

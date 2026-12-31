@@ -45,6 +45,14 @@ type Shown struct {
 	InviteFiled     string
 	// Contact is what "Add to contacts" offers; nil where no address book takes a card.
 	Contact *ContactOffer
+	// ContactOf maps an address, lowercased, to the card that holds it, so a header names a
+	// contact and links to them.
+	ContactOf map[string]ContactCard
+}
+
+// ContactCard is where a contact's card is shown and reached.
+type ContactCard struct {
+	Name, URL string
 }
 
 // ContactOffer is the message's addresses and the address books one can be added to.

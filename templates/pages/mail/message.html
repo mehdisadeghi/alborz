@@ -15,19 +15,27 @@
       {{define "addr-list"}}
         {{ $aamp := account "&" .account }}
         {{ $toamp := printf "&next=%s%s" (.next | qv) $aamp }}
-        {{ $folder := url "mail.mailbox" .mbox }}
         {{range $i, $addr := .addrs}}
           {{if $i}},{{end}}
-          {{/* By name: the From a list wrote does not carry the author's address. */}}
-          {{ $term := $addr.Addr }}{{ if $.byname }}{{ $term = printf "%q" $addr.Name }}{{ end }}
-          {{ $filter := "" }}{{ with $.key }}{{ $filter = localhref (printf "%s?query=%s%s" $folder (printf "%s:%s" . $term | qv) $aamp) }}{{ end }}
-          {{ if .Name }}
-          <bdi dir="auto">{{ with $filter }}<a class="addr-filter" href="{{.}}" title="{{$.filterlabel}}">{{$addr.Name}}</a>{{ else }}<strong>{{.Name}}</strong>{{ end }}
-          &lt;<a href="{{ localhref (printf "%s?to=%s%s" (url "mail.compose") (.Addr | qv) $toamp) }}">{{.Addr}}</a>&gt;</bdi>
+          {{/* The wire's own name, as written; a card links it to the contact, and supplies a
+                 name only where the wire carried none. */}}
+          {{ $card := index $.cards $addr.Addr }}
+          {{ $name := $addr.Name }}{{ if not $name }}{{ $name = $card.Name }}{{ end }}
+          {{ if $name }}
+          <bdi dir="auto">{{ with $card.URL }}<a class="addr-contact" href="{{.}}">{{$name}}</a>{{ else }}<strong>{{$name}}</strong>{{ end }}
+          &lt;<a href="{{ localhref (printf "%s?to=%s%s" (url "mail.compose") ($addr.Addr | qv) $toamp) }}">{{$addr.Addr}}</a>&gt;</bdi>
           {{ else }}
-          <bdi dir="auto">{{ with $filter }}<a class="addr-filter" href="{{.}}" title="{{$.filterlabel}}">{{$addr.Addr}}</a>{{ else }}<a href="{{ localhref (printf "%s?to=%s%s" (url "mail.compose") ($addr.Addr | qv) $toamp) }}">{{$addr.Addr}}</a>{{ end }}</bdi>
+          <bdi dir="auto"><a href="{{ localhref (printf "%s?to=%s%s" (url "mail.compose") ($addr.Addr | qv) $toamp) }}">{{$addr.Addr}}</a></bdi>
           {{ end }}
         {{end}}
+      {{end}}
+
+      {{/* The row's label asks the folder for the messages it names: From: filters by sender. */}}
+      {{define "addr-filter-label"}}
+        {{ $first := "" }}{{ with .addrs }}{{ $first = (index . 0).Addr }}{{ end }}
+        {{ if $first }}
+        <a href="{{ localhref (printf "%s?query=%s%s" (url "mail.mailbox" .mbox) (printf "%s:%s" .key $first | qv) (account "&" .account)) }}" title="{{.title}}">{{.text}}</a>
+        {{ else }}{{.text}}{{ end }}
       {{end}}
 
 {{ define "message-block-form" }}
@@ -201,14 +209,14 @@
             </th>
           </tr>
           <tr>
-            <th scope="row">{{$.T "compose.from"}}:</th>
+            <th scope="row">{{template "addr-filter-label" (dict "addrs" .Message.Envelope.From "key" "from" "text" ($.T "compose.from") "title" ($.T "message.filterfrom") "mbox" .Mailbox.Name "account" $.GlobalData.URLAccount)}}:</th>
             <td>
                 {{ if .Message.Author }}
-                {{template "addr-list" (dict "addrs" (tuple .Message.Author) "account" $.GlobalData.URLAccount "next" $here "mbox" .Mailbox.Name "key" "from" "byname" true "filterlabel" ($.T "message.filterfrom"))}}
+                {{template "addr-list" (dict "addrs" (tuple .Message.Author) "account" $.GlobalData.URLAccount "next" $here "mbox" .Mailbox.Name "cards" $.ContactOf)}}
                 {{$.T "message.via"}}
-                {{template "addr-list" (dict "addrs" (tuple .Message.Via) "account" $.GlobalData.URLAccount "next" $here "mbox" .Mailbox.Name "key" "from" "filterlabel" ($.T "message.filterfrom"))}}
+                {{template "addr-list" (dict "addrs" (tuple .Message.Via) "account" $.GlobalData.URLAccount "next" $here "mbox" .Mailbox.Name "cards" $.ContactOf)}}
                 {{ else }}
-                {{template "addr-list" (dict "addrs" .Message.Envelope.From "account" $.GlobalData.URLAccount "next" $here "mbox" .Mailbox.Name "key" "from" "filterlabel" ($.T "message.filterfrom"))}}
+                {{template "addr-list" (dict "addrs" .Message.Envelope.From "account" $.GlobalData.URLAccount "next" $here "mbox" .Mailbox.Name "cards" $.ContactOf)}}
                 {{ end }}
               {{/* Outside the body frame: a message can style its own body to look
                    like a verdict. It may read the whole message, so it comes after the page. */}}
@@ -222,17 +230,17 @@
             <td>{{ template "date-full" (dict "g" .Global "time" .Message.Date) }}</td>
           </tr>
           <tr>
-            <th scope="row">{{$.T "compose.to"}}:</th><td>{{template "addr-list" (dict "addrs" .Message.Envelope.To "account" $.GlobalData.URLAccount "next" $here "mbox" .Mailbox.Name "key" "to" "filterlabel" ($.T "message.filterto"))}}</td>
+            <th scope="row">{{template "addr-filter-label" (dict "addrs" .Message.Envelope.To "key" "to" "text" ($.T "compose.to") "title" ($.T "message.filterto") "mbox" .Mailbox.Name "account" $.GlobalData.URLAccount)}}:</th><td>{{template "addr-list" (dict "addrs" .Message.Envelope.To "account" $.GlobalData.URLAccount "next" $here "mbox" .Mailbox.Name "cards" $.ContactOf)}}</td>
           </tr>
           {{if .Message.Envelope.Cc}}
           <tr>
-            <th scope="row">{{$.T "compose.cc"}}:</th><td>{{template "addr-list" (dict "addrs" .Message.Envelope.Cc "account" $.GlobalData.URLAccount "next" $here "mbox" .Mailbox.Name "key" "cc" "filterlabel" ($.T "message.filterto"))}}</td>
+            <th scope="row">{{$.T "compose.cc"}}:</th><td>{{template "addr-list" (dict "addrs" .Message.Envelope.Cc "account" $.GlobalData.URLAccount "next" $here "mbox" .Mailbox.Name "cards" $.ContactOf)}}</td>
           </tr>
           {{end}}
           {{if .Message.Envelope.Bcc}}
           <tr>
             <th scope="row">{{$.T "compose.bcc"}}:</th>
-            <td>{{template "addr-list" (dict "addrs" .Message.Envelope.Bcc "account" $.GlobalData.URLAccount "next" $here "mbox" .Mailbox.Name "key" "")}}</td>
+            <td>{{template "addr-list" (dict "addrs" .Message.Envelope.Bcc "account" $.GlobalData.URLAccount "next" $here "mbox" .Mailbox.Name "cards" $.ContactOf)}}</td>
           </tr>
           {{ end }}
           {{ with .DeliveredTo }}

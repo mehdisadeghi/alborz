@@ -58,30 +58,11 @@ func Mount(g *web.Group, st *store.Store) (*contacts.Books, error) {
 		return nil
 	})
 
+	// A header names a contact whose card holds the address, and offers to file addresses that
+	// are not there yet. One round trip to the books answers both.
 	web.Extend(srv, func(ctx *web.Context, data *mail.Shown) error {
-		groups, err := p.writableBookGroups(ctx)
-		if err != nil || len(groups) == 0 {
-			return nil
-		}
-		var addrs []*netmail.Address
 		env := data.Message.Envelope
 		if env == nil {
-			return nil
-		}
-		for _, a := range slices.Concat(env.From, env.To, env.Cc) {
-			addrs = append(addrs, &netmail.Address{Name: a.Name, Address: a.Addr()})
-		}
-		data.Contact = &mail.ContactOffer{Addresses: contacts.Distinct(addrs), Books: groups}
-		return nil
-	})
-
-	// 1-click add to contacts: a normal address book makes the sender trusted (ADR 106); previous recipients is not trust.
-	web.Extend(srv, func(ctx *web.Context, data *mail.Shown) error {
-		if data.Contact == nil || data.Message.Envelope == nil || len(data.Message.Envelope.From) == 0 {
-			return nil
-		}
-		sender := data.Message.Envelope.From[0].Addr()
-		if sender == "" {
 			return nil
 		}
 		acct := data.Message.Account
@@ -92,17 +73,40 @@ func Mount(g *web.Group, st *store.Store) (*contacts.Books, error) {
 		if login == nil {
 			return nil
 		}
-		trusted, _, err := p.Addresses(ctx.Request().Context(), login)
+		cards, err := p.Cards(ctx.Request().Context(), login)
 		if err != nil {
-			return nil // Fail closed: an unknown trust state offers no quick add.
+			return nil // Fail closed: an unreadable book offers no name and no quick add.
 		}
-		for _, a := range trusted {
-			if strings.EqualFold(a, sender) {
-				return nil
+		if len(cards) > 0 {
+			data.ContactOf = map[string]mail.ContactCard{}
+			for _, a := range slices.Concat(env.From, env.To, env.Cc) {
+				if c, ok := contacts.MatchCard(cards, a.Addr()); ok {
+					ref := mail.ContactCard{Name: c.Name, URL: pimweb.ObjectURL(ctx, "contacts.contact", c.Path, c.Account, nil)}
+					data.ContactOf[a.Addr()] = ref
+					data.ContactOf[strings.ToLower(a.Addr())] = ref
+				}
 			}
 		}
-		groups, ok := data.Contact.Books.([]dav.Group)
-		if !ok {
+		groups, err := p.writableBookGroups(ctx)
+		if err != nil || len(groups) == 0 {
+			return nil
+		}
+		var addrs []*netmail.Address
+		for _, a := range slices.Concat(env.From, env.To, env.Cc) {
+			addrs = append(addrs, &netmail.Address{Name: a.Name, Address: a.Addr()})
+		}
+		data.Contact = &mail.ContactOffer{Addresses: contacts.Distinct(addrs), Books: groups}
+
+		// 1-click add to contacts: a normal address book makes the sender trusted (ADR 106);
+		// previous recipients is not trust.
+		if len(env.From) == 0 {
+			return nil
+		}
+		sender := env.From[0].Addr()
+		if sender == "" {
+			return nil
+		}
+		if _, known := contacts.MatchCard(cards, sender); known {
 			return nil
 		}
 		for _, g := range groups {
@@ -114,7 +118,7 @@ func Mount(g *web.Group, st *store.Store) (*contacts.Books, error) {
 				if err != nil || prev || !c.Writable {
 					continue
 				}
-				if from := data.Message.Envelope.From[0]; from.Name != "" {
+				if from := env.From[0]; from.Name != "" {
 					data.Contact.QuickAddress = from.Name + " <" + sender + ">"
 				} else {
 					data.Contact.QuickAddress = sender

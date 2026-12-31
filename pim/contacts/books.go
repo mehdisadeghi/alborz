@@ -158,6 +158,64 @@ func Emails(ctx context.Context, c *carddav.Client, books []dav.Collection) ([]*
 	return out, errors.Join(errs...)
 }
 
+// Card is one address a contact's card holds: the name to show and where the card lives.
+type Card struct {
+	Name, Email   string
+	Path, Account string
+}
+
+// Cards are the cards the login's own address books hold. The Previous recipients book is left
+// out: it holds addresses mail was written to, not contacts. A login without a book has none.
+func (p *Books) Cards(ctx context.Context, s *alborz.Login) ([]Card, error) {
+	c, books, err := p.Open(ctx, s)
+	if errors.Is(err, ErrNoAddressBook) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	was, err := loadPrevious(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	own := slices.DeleteFunc(slices.Clone(books), func(b dav.Collection) bool { return b.Path == was.Book })
+	query := carddav.AddressBookQuery{
+		DataRequest: carddav.AddressDataRequest{Props: []string{vcard.FieldFormattedName, vcard.FieldEmail}},
+		PropFilters: []carddav.PropFilter{{Name: vcard.FieldEmail}},
+	}
+	results := dav.Each(ctx, own, func(ctx context.Context, book dav.Collection) ([]carddav.AddressObject, error) {
+		return c.QueryAddressBook(ctx, book.Path, &query)
+	})
+	var out []Card
+	var errs []error
+	for _, result := range results {
+		errs = append(errs, result.Err)
+		for _, ao := range result.Value {
+			for _, email := range ao.Card.Values(vcard.FieldEmail) {
+				if email == "" {
+					continue
+				}
+				out = append(out, Card{
+					Name:    ao.Card.PreferredValue(vcard.FieldFormattedName),
+					Email:   email,
+					Path:    ao.Path,
+					Account: result.Site.Account,
+				})
+			}
+		}
+	}
+	return out, errors.Join(errs...)
+}
+
+// MatchCard is the card holding an address, compared without case.
+func MatchCard(cards []Card, addr string) (Card, bool) {
+	for _, c := range cards {
+		if strings.EqualFold(c.Email, addr) {
+			return c, true
+		}
+	}
+	return Card{}, false
+}
+
 // Addresses are the addresses the login's address books hold, and apart those only Previous
 // recipients holds; none where it has no book.
 func (p *Books) Addresses(ctx context.Context, s *alborz.Login) (contacts, recipients []string, err error) {

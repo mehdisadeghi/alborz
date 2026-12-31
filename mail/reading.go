@@ -595,6 +595,9 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 		}
 	}
 	sent := sentFolder(sb.Mailboxes)
+	needsThread := func() bool {
+		return msg != nil && msg.Envelope != nil && (len(msg.Envelope.InReplyTo) > 0 || msg.References != "" || (sent != "" && r.Mailbox == sent))
+	}
 	// Left to the page, the place and the thread take a queue turn of their own instead of holding the body up.
 	// What a held body already carries is not left: it asks nothing.
 	deferContext := func() bool {
@@ -609,7 +612,7 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 	if held == nil {
 		bodyToken = p.bodies.claim(bodyKey{r.Login.Username(), r.Mailbox, p.mailboxValidity(r.Login.Username(), r.Mailbox), r.UID}, partPath)
 	}
-	if held == nil || sb.Active == nil || (!deferred && !placed) {
+	if held == nil || sb.Active == nil || (!deferred && !placed) || (heldThread == nil && needsThread()) {
 		err = r.Login.DoIMAPContext(ctx, alborz.RoundTripTimeout, func(c *imapclient.Client) error {
 			var load *sidebarLoad
 			var err error

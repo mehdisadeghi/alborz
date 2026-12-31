@@ -263,8 +263,20 @@ func (p *Books) Dates(ctx context.Context, login *alborz.Login) ([]Dated, error)
 	return out, errors.Join(errs...)
 }
 
+// heldDated returns the copy last read of a book, whatever stamp it was read under.
+func (p *Books) heldDated(key string) ([]Dated, bool) {
+	p.datedMu.Lock()
+	defer p.datedMu.Unlock()
+	held, ok := p.dated[key]
+	if !ok {
+		return nil, false
+	}
+	return held.contacts, true
+}
+
 // datedIn reads a book's dated contacts, again only once the copy of the book has changed (dav.Provider.Stamp);
-// a book with no copy is asked each time.
+// a book with no copy is asked each time. A failed re-query serves the copy held, stale dates
+// being better than none on a page that must not wait on a slow server.
 func (p *Books) datedIn(ctx context.Context, login *alborz.Login, c *carddav.Client, book string) ([]Dated, error) {
 	key := datedKey(login.Username(), book)
 	stamp, stamped := p.DAV.Stamp(ctx, login, book)
@@ -276,6 +288,9 @@ func (p *Books) datedIn(ctx context.Context, login *alborz.Login, c *carddav.Cli
 	}
 	objects, err := c.QueryAddressBook(ctx, book, &datesQuery)
 	if err != nil {
+		if held, ok := p.heldDated(key); ok {
+			return held, nil
+		}
 		return nil, err
 	}
 	var out []Dated

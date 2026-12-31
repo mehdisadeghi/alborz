@@ -16,6 +16,10 @@ import (
 	"github.com/emersion/go-webdav/caldav"
 )
 
+// contactDatesBudget bounds a month page's wait on one account's contacts' dates; a slow
+// CardDAV server costs the dates alone, never the page.
+const contactDatesBudget = 2 * time.Second
+
 // pooledEvents is pooledCalendars with, after the calendars of each account whose contacts name a
 // date, the calendar of those dates (calendar.DatesCalendar), and beside them the dates by account.
 func (p *plugin) pooledEvents(ctx *web.Context) ([]pim.Account[*caldav.Client], map[string][]contacts.Dated, error) {
@@ -26,6 +30,8 @@ func (p *plugin) pooledEvents(ctx *web.Context) ([]pim.Account[*caldav.Client], 
 	dated := map[string][]contacts.Dated{}
 	for i, r := range dav.Across(ctx.Request().Context(), accounts, func(acc pim.Account[*caldav.Client]) string { return acc.Name },
 		func(rc context.Context, acc pim.Account[*caldav.Client]) ([]contacts.Dated, error) {
+			rc, cancel := context.WithTimeout(rc, contactDatesBudget)
+			defer cancel()
 			return p.ContactDates(rc, acc.Login)
 		}) {
 		// The address books' troubles are told on their own pages; here they cost the dates alone.

@@ -1,6 +1,7 @@
 package alborz_test
 
 import (
+	"net/http"
 	"net/url"
 	"slices"
 	"strings"
@@ -168,7 +169,7 @@ func TestARowActionShipsDarkWhenTheListHasNoRows(t *testing.T) {
 	a.Put(t, tasks+"t.ics", "text/calendar", Todo("t1", "Task"))
 	a.Put(t, journalDir+"j.ics", "text/calendar", "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//test//EN\r\nBEGIN:VJOURNAL\r\nUID:j1\r\nDTSTAMP:20260901T080000Z\r\nSUMMARY:Entry\r\nEND:VJOURNAL\r\nEND:VCALENDAR\r\n")
 	a.Put(t, book+"p.vcf", "text/vcard", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:p1\r\nFN:Person\r\nN:Person;;;\r\nEND:VCARD\r\n")
-	emptyMailbox(t, a, "INBOX")
+	emptyMailbox(t, a, c, "INBOX")
 
 	// Every list page, with rows and with none: the same rule, that a row-scoped control is dark
 	// when the page has no row to act on.
@@ -204,7 +205,7 @@ func TestARowActionShipsDarkWhenTheListHasNoRows(t *testing.T) {
 }
 
 // emptyMailbox deletes every message in the folder and expunges them.
-func emptyMailbox(t *testing.T, a *App, mbox string) {
+func emptyMailbox(t *testing.T, a *App, client *Client, mbox string) {
 	t.Helper()
 	c := a.IMAP.Dial(t)
 	if _, err := c.Select(mbox, nil).Wait(); err != nil {
@@ -221,5 +222,10 @@ func emptyMailbox(t *testing.T, a *App, mbox string) {
 	}
 	if _, err := c.Expunge().Collect(); err != nil {
 		t.Fatal(err)
+	}
+	// The direct IMAP write bypasses alborz's cache events. Refresh explicitly
+	// so the page under test cannot race the asynchronous watcher.
+	if resp := client.Post(t, "mail.mailbox.refresh", nil, mbox); resp.StatusCode != http.StatusFound {
+		t.Fatalf("refresh %s answered %s", mbox, resp.Status)
 	}
 }

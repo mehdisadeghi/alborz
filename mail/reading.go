@@ -13,6 +13,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"git.mehdix.org/alborz"
@@ -526,6 +527,11 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 	trusted := p.TrustedAuthServ(r.Login, r.Settings)
 	partPath := r.Part
 	cached, place, placed := p.cachedPlace(r.Login.Username(), r.Mailbox, r.UID, r.List)
+	// The identity a held place answers to: the same inputs the listing lookup
+	// above cut its view from, and the page size it was cut at.
+	sortKey, _ := r.List.order()
+	placeKey := listingView(r.Mailbox, r.List.Query, r.List.View, sortKey, r.List.Dir, r.List.Algo) +
+		"|" + strconv.Itoa(r.List.Page.Size)
 	// A list across accounts or folders is read back through its own pages, not this folder's order.
 	if r.Merged {
 		place, placed = Place{}, true
@@ -539,6 +545,11 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 		}
 	}
 	held := p.bodies.current(r.Login.Username(), r.Mailbox, r.UID, partPath)
+	var heldPlace *Place
+	var heldThread *threadHeld
+	if held != nil {
+		heldPlace, heldThread = p.bodies.context(held, placeKey)
+	}
 	if held != nil && len(partPath) == 0 {
 		partPath = held.part
 	}
@@ -575,13 +586,20 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 		permanentFlags = held.permanent
 		validity = held.validity
 		authResults = readAuthResults(messageRootHeader(msg), trusted)
+		if heldPlace != nil && !r.Merged {
+			place, placed = *heldPlace, true
+		}
+		if heldThread != nil {
+			inReplyTo, answers = heldThread.inReplyTo, heldThread.answers
+			threadAlgorithm = heldThread.algorithm
+		}
 	}
 	sent := sentFolder(sb.Mailboxes)
-	needsThread := func() bool {
-		return msg != nil && msg.Envelope != nil && (len(msg.Envelope.InReplyTo) > 0 || msg.References != "" || (sent != "" && r.Mailbox == sent))
-	}
 	// Left to the page, the place and the thread take a queue turn of their own instead of holding the body up.
-	deferContext := func() bool { return r.Deferrable && (!placed || needsThread() || r.Merged) }
+	// What a held body already carries is not left: it asks nothing.
+	deferContext := func() bool {
+		return r.Deferrable && (!placed || r.Merged)
+	}
 	deferred := held != nil && sb.Active != nil && deferContext()
 	if cached != nil {
 		threadAlgorithm = cached.threadAlgorithm
@@ -591,7 +609,7 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 	if held == nil {
 		bodyToken = p.bodies.claim(bodyKey{r.Login.Username(), r.Mailbox, p.mailboxValidity(r.Login.Username(), r.Mailbox), r.UID}, partPath)
 	}
-	if held == nil || sb.Active == nil || (!deferred && (!placed || needsThread())) {
+	if held == nil || sb.Active == nil || (!deferred && !placed) {
 		err = r.Login.DoIMAPContext(ctx, alborz.RoundTripTimeout, func(c *imapclient.Client) error {
 			var load *sidebarLoad
 			var err error
@@ -664,13 +682,20 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 				}
 			}
 			threadAlgorithm = ThreadAlgorithm(c)
-			if deferred = deferContext(); !deferred {
-				if !placed {
-					if place, err = p.placeInList(c, r.Login.Username(), r.Settings, r.Mailbox, r.UID, r.List); err != nil {
-						return err
-					}
+			deferred = deferContext()
+			if !placed {
+				if place, err = p.placeInList(c, r.Login.Username(), r.Settings, r.Mailbox, r.UID, r.List); err != nil {
+					return err
 				}
-				inReplyTo, answers = readThread(p.server.Logger(), c, r.Mailbox, sent, msg)
+				if validity != 0 {
+					p.bodies.place(r.Login.Username(), r.Mailbox, validity, r.UID, placeKey, place)
+				}
+			}
+			// The thread is server-rendered on first paint, not left to the page.
+			inReplyTo, answers = readThread(p.server.Logger(), c, r.Mailbox, sent, msg)
+			if validity != 0 {
+				p.bodies.thread(r.Login.Username(), r.Mailbox, validity, r.UID, &threadHeld{
+					inReplyTo: inReplyTo, answers: answers, algorithm: threadAlgorithm})
 			}
 			if held == nil {
 				authResults = readAuthResults(messageRootHeader(msg), trusted)
@@ -685,13 +710,20 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 		}
 	}
 	// The held body carries only the part its row opens; the HTML part's links
-	// are fetched bounded, so a prefetched plain alternative still warns.
+	// are fetched bounded, so a prefetched plain alternative still warns. A
+	// held HTML part answers the same question without the server.
 	if held != nil {
 		if hp := msg.HTMLPart(); hp != nil && htmlPart == nil && !slices.Equal(hp.Path, partPath) && hp.Size <= linkPartMax {
-			_ = r.Login.DoIMAPContext(ctx, alborz.RoundTripTimeout, func(c *imapclient.Client) error {
-				_, htmlPart, _ = fetchMessagePartUpTo(c, r.Mailbox, r.UID, hp.Path, linkPartMax)
-				return nil
-			})
+			if buf, ok := held.parts[partKey(hp.Path)]; ok {
+				if _, hpPart, err := messagePart(buf, r.Mailbox, r.UID, hp.Path, true); err == nil {
+					htmlPart = hpPart
+				}
+			} else {
+				_ = r.Login.DoIMAPContext(ctx, alborz.RoundTripTimeout, func(c *imapclient.Client) error {
+					_, htmlPart, _ = fetchMessagePartUpTo(c, r.Mailbox, r.UID, hp.Path, linkPartMax)
+					return nil
+				})
+			}
 		}
 	}
 	// A message in Junk is told the same: what happened is for every folder.

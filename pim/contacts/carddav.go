@@ -302,6 +302,18 @@ type Books struct {
 	// dated holds, per account and address book, the contacts that name a date as the copy its stamp marks held them.
 	datedMu sync.Mutex
 	dated   map[string]datedBook
+	// named holds, per account, the cards its books hold, so a mail list names its people
+	// without asking CardDAV per row.
+	namedMu sync.Mutex
+	named   map[string]namedHold
+}
+
+// A card changed in another client shows itself once the hold passes; a card changed here drops it.
+const namesHold = 30 * time.Second
+
+type namedHold struct {
+	at    time.Time
+	cards []Card
 }
 
 // Client is the login's CardDAV client.
@@ -356,8 +368,8 @@ func New(srv *alborz.Server, st *store.Store) (*Books, error) {
 	if err != nil {
 		return nil, err
 	}
-	b := &Books{DAV: provider, dated: map[string]datedBook{}}
-	srv.OnAccountGone = append(srv.OnAccountGone, func(username string) { b.keepDates(username, nil) })
+	b := &Books{DAV: provider, dated: map[string]datedBook{}, named: map[string]namedHold{}}
+	srv.OnAccountGone = append(srv.OnAccountGone, func(username string) { b.keepDates(username, nil); b.ForgetNames(username) })
 	return b, nil
 }
 

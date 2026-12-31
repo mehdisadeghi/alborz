@@ -348,6 +348,8 @@ func (p *plugin) updateContact(ctx *web.Context) error {
 			ctx.Notify(pimweb.Unsaved(ctx, err))
 			return reject("")
 		}
+		// The reader just changed the books, so the next list must not answer from the cards held.
+		p.ForgetNames(ctx.Login.Username())
 		// The PUT answer carries only the path, so the card as written names the contact.
 		named := contacts.AddressObject{AddressObject: &carddav.AddressObject{Path: made.Path, Card: card}}
 		if creating {

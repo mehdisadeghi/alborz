@@ -85,11 +85,15 @@
           <div class="message-list-sender {{$classes}}" role="cell">
             {{ $people := .Envelope.From }}{{ $field := "from" }}{{ if $.Outgoing }}{{ $people = .Envelope.To }}{{ $field = "to" }}{{ end }}
             {{ if not $people }}{{$.T "mailbox.nosender"}}{{ end }}
-            {{/* One line cut once at its end, so the first names stay whole. */}}
+            {{/* One line cut once at its end, so the first names stay whole. A known person's
+                   wire name links to their card; the card's name shows only where the wire has none. */}}
             {{ $sep := $.T "list.separator" }}
             <span class="sender-names" dir="auto"{{ if gt (len $people) 1 }} title="{{ range $i, $p := $people }}{{ if $i }}{{ $sep }}{{ end }}{{ or $p.Name $p.Addr }}{{ end }}"{{ end }}>
             {{- range $i, $p := $people }}{{ if $i }}{{ $sep }}{{ end -}}
-            <a dir="auto"{{with $.GlobalData.ContentLang $p.Name}} lang="{{.}}"{{end}} href="{{ localhref (printf "%s?query=%s:%s%s" $.ListPath $field ($p.Addr | qv) $scope) }}">{{ or $p.Name $p.Addr }}</a>
+            {{ $card := index $.ContactOf $p.Addr }}
+            {{ $who := $p.Name }}{{ if not $who }}{{ $who = $card.Name }}{{ end }}{{ if not $who }}{{ $who = $p.Addr }}{{ end }}
+            {{ $href := localhref (printf "%s?query=%s:%s%s" $.ListPath $field ($p.Addr | qv) $scope) }}{{ with $card.URL }}{{ $href = localhref . }}{{ end }}
+            <a dir="auto"{{with $.GlobalData.ContentLang $who}} lang="{{.}}"{{end}} href="{{$href}}">{{$who}}</a>
             {{- end -}}
             </span>
           </div>

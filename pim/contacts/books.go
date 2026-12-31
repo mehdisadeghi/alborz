@@ -10,6 +10,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 	"uuid"
 
 	"git.mehdix.org/alborz/mail"
@@ -204,6 +205,43 @@ func (p *Books) Cards(ctx context.Context, s *alborz.Login) ([]Card, error) {
 		}
 	}
 	return out, errors.Join(errs...)
+}
+
+// Named is the login's cards, kept for a moment so one page of mail asks once rather than per row.
+func (p *Books) Named(ctx context.Context, s *alborz.Login) ([]Card, error) {
+	p.namedMu.Lock()
+	if held, ok := p.named[s.Username()]; ok && time.Since(held.at) < namesHold {
+		cards := held.cards
+		p.namedMu.Unlock()
+		return cards, nil
+	}
+	p.namedMu.Unlock()
+	cards, err := p.Cards(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	p.namedMu.Lock()
+	defer p.namedMu.Unlock()
+	if len(cards) == 0 {
+		delete(p.named, s.Username())
+		return nil, nil
+	}
+	return cards, p.rememberNamed(s.Username(), cards)
+}
+
+func (p *Books) rememberNamed(user string, cards []Card) error {
+	if p.named == nil {
+		p.named = map[string]namedHold{}
+	}
+	p.named[user] = namedHold{at: time.Now(), cards: cards}
+	return nil
+}
+
+// ForgetNames drops what one account's cards were held as, so a write shows on the next read.
+func (p *Books) ForgetNames(user string) {
+	p.namedMu.Lock()
+	defer p.namedMu.Unlock()
+	delete(p.named, user)
 }
 
 // MatchCard is the card holding an address, compared without case.

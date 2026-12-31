@@ -50,6 +50,15 @@ type Shown struct {
 	ContactOf map[string]ContactCard
 }
 
+// ListShown is a page of rows mail hands its features as it draws them: contacts names
+// known people there, so a row reads as the reader names them.
+type ListShown struct {
+	Messages []IMAPMessage
+	// ContactOf maps an address, as given and lowercased, to the card that holds it. A row links
+	// the wire's name to the card, and shows the card's name only where the wire carried none.
+	ContactOf map[string]ContactCard
+}
+
 // ContactCard is where a contact's card is shown and reached.
 type ContactCard struct {
 	Name, URL string

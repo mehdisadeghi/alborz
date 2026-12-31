@@ -30,6 +30,9 @@ type MailboxRenderData struct {
 	// Merged says the rows span accounts, and Spanning that they span folders too.
 	Merged, Spanning bool
 	Role             string
+	// ContactOf maps an address, lowercased as given, to the card holding it, so a row can name
+	// the person a mail spells differently.
+	ContactOf map[string]mail.ContactCard
 	// Everywhere is the query asked of every folder; empty when it already is.
 	Everywhere string
 	// Outgoing says the folder holds what the reader wrote, so rows name recipients.
@@ -143,8 +146,10 @@ func merging(ctx *web.Context, logins []*alborz.Login, role string) ([]*alborz.L
 	return fed, nil
 }
 
+// listPage is a page of rows; it is also where a list lets the features add their part, so
+// contacts can name the people a row shows.
 func listPage(ctx *web.Context, ask mail.ListAsk, l *mail.Listing) *MailboxRenderData {
-	return &MailboxRenderData{
+	data := &MailboxRenderData{
 		Messages:      l.Rows,
 		Pager:         web.NewPager(ctx.Request().URL, l.Page, l.Total, web.PerPageChoices(ctx)),
 		Total:         l.Total,
@@ -159,6 +164,13 @@ func listPage(ctx *web.Context, ask mail.ListAsk, l *mail.Listing) *MailboxRende
 		PreferHTML:    ctx.Reading().PreferHTML,
 		SelectForm:    "messages-form",
 	}
+	// A book that does not answer leaves the rows as the mail wrote them.
+	shown := &mail.ListShown{Messages: data.Messages}
+	if err := web.Extended(ctx, shown); err != nil {
+		ctx.Logger().Printf("listing names: %v", err)
+	}
+	data.ContactOf = shown.ContactOf
+	return data
 }
 
 func (p *plugin) handleGetMailbox(ctx *web.Context) error {

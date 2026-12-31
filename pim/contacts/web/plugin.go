@@ -59,6 +59,48 @@ func Mount(g *web.Group, st *store.Store) (*contacts.Books, error) {
 		return nil
 	})
 
+	// A list links a known person's wire name to their card; the card's name only shows when the
+	// wire carried none.
+	web.Extend(srv, func(ctx *web.Context, data *mail.ListShown) error {
+		seen := map[string]bool{}
+		found := map[string]mail.ContactCard{}
+		for i := range data.Messages {
+			row := &data.Messages[i]
+			if row.Envelope == nil {
+				continue
+			}
+			acct := row.Account
+			if acct == "" {
+				acct = ctx.Login.Username()
+			}
+			if seen[acct] {
+				continue
+			}
+			seen[acct] = true
+			login := ctx.LoginFor(acct)
+			if login == nil {
+				continue
+			}
+			cards, err := p.Named(ctx.Request().Context(), login)
+			if err != nil {
+				continue // Fail closed: a book that does not answer leaves the rows as written.
+			}
+			for _, c := range cards {
+				ref := mail.ContactCard{
+					Name: c.Name,
+					URL:  pimweb.ObjectURL(ctx, "contacts.contact", c.Path, cmp.Or(c.Account, login.Username()), nil),
+				}
+				found[c.Email] = ref
+				found[strings.ToLower(c.Email)] = ref
+			}
+		}
+		if len(found) == 0 {
+			return nil
+		}
+		data.ContactOf = found
+		return nil
+	})
+
 	// A header names a contact whose card holds the address, and offers to file addresses that
 	// are not there yet. One round trip to the books answers both.
 	web.Extend(srv, func(ctx *web.Context, data *mail.Shown) error {
@@ -74,7 +116,7 @@ func Mount(g *web.Group, st *store.Store) (*contacts.Books, error) {
 		if login == nil {
 			return nil
 		}
-		cards, err := p.Cards(ctx.Request().Context(), login)
+		cards, err := p.Named(ctx.Request().Context(), login)
 		if err != nil {
 			return nil // Fail closed: an unreadable book offers no name and no quick add.
 		}
@@ -98,8 +140,19 @@ func Mount(g *web.Group, st *store.Store) (*contacts.Books, error) {
 			return nil
 		}
 		var addrs []*netmail.Address
+		mine := map[string]bool{}
+		for _, l := range ctx.Logins() {
+			mine[strings.ToLower(l.Username())] = true
+		}
 		for _, a := range slices.Concat(env.From, env.To, env.Cc) {
+			// A card already holds the address, and the reader's own is never worth filing.
+			if _, known := contacts.MatchCard(cards, a.Addr()); known || mine[strings.ToLower(a.Addr())] {
+				continue
+			}
 			addrs = append(addrs, &netmail.Address{Name: a.Name, Address: a.Addr()})
+		}
+		if len(addrs) == 0 {
+			return nil
 		}
 		data.Contact = &mail.ContactOffer{Addresses: contacts.Distinct(addrs), Books: groups}
 

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -81,7 +82,12 @@ func Mount(g *web.Group, st *store.Store) (*contacts.Books, error) {
 			data.ContactOf = map[string]mail.ContactCard{}
 			for _, a := range slices.Concat(env.From, env.To, env.Cc) {
 				if c, ok := contacts.MatchCard(cards, a.Addr()); ok {
-					ref := mail.ContactCard{Name: c.Name, URL: pimweb.ObjectURL(ctx, "contacts.contact", c.Path, c.Account, nil)}
+					// A book the login itself owns names no account, and a pooled reader still
+					// needs to be told which login to open it with.
+					ref := mail.ContactCard{
+						Name: c.Name,
+						URL:  pimweb.ObjectURL(ctx, "contacts.contact", c.Path, cmp.Or(c.Account, login.Username()), nil),
+					}
 					data.ContactOf[a.Addr()] = ref
 					data.ContactOf[strings.ToLower(a.Addr())] = ref
 				}

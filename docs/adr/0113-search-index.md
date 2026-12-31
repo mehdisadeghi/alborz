@@ -41,8 +41,8 @@ flat key/value interface with ordered prefix scans and sealed values.
    (case, Turkish i, Arabic/Persian yeh and kaf, `ß`), split on
    anything that is not a letter, number or combining mark (the
    Persian zero-width non-joiner separates words), and field values
-   compare as whole folded tokens; a bare word also matches, through
-   the folder's dictionary, any term containing it.
+   compare as whole folded tokens; a bare word matches whole tokens only,
+   and a `*` asks for a substring of a term.
 7. Postings are kept per account and folder per term, carrying UID and
    term frequencies per field (`all`, `from`, `to`, `cc`, `bcc`,
    `subject`, `list`, `body`). `has:attachment` is a synthetic term so
@@ -61,8 +61,8 @@ flat key/value interface with ordered prefix scans and sealed values.
 9. Any other key or unreadable value MUST return
    `search.ErrUnsupportedQuery`; the caller then asks the upstream
    server rather than silently dropping the term. Search matches whole
-   folded tokens and, through the folder's dictionary, substrings of
-   them; the stored document text verifies the match.
+   folded tokens, and substrings only where a `*` asks for them; the
+   stored document text verifies the match.
 
 ## Consequences
 

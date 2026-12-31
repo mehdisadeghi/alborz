@@ -370,7 +370,7 @@ func TestTheIndexIsItsOwnFileAndAlgorithmsCoexist(t *testing.T) {
 	}
 }
 
-func TestBareWordsMatchSubstrings(t *testing.T) {
+func TestBareWordsMatchWholeTokensOnly(t *testing.T) {
 	ix := newIndex(t, testRoot(t, 7), "alice@example.org")
 	ctx := context.Background()
 	docs := []search.Document{
@@ -384,10 +384,10 @@ func TestBareWordsMatchSubstrings(t *testing.T) {
 		query string
 		want  []uint32
 	}{
-		{"factory", []uint32{1, 2}},  // bare word matches any term containing it
-		{"mind", []uint32{1}},        // MindFactory contains mind
-		{"factory*", []uint32{1, 2}}, // prefix
+		{"factory", []uint32{2}},     // bare word matches the whole token only
+		{"mind", []uint32{}},         // MindFactory is not the word mind
 		{"*factory", []uint32{1, 2}}, // suffix finds MindFactory
+		{"factory*", []uint32{1, 2}}, // prefix
 		{"mindfactory", []uint32{1}}, // whole word
 		{"*inder", []uint32{1}},      // substring inside reminder
 	}

@@ -976,6 +976,11 @@ func (p *plugin) handleForward(ctx *web.Context) error {
 		}
 
 		msg.Attachments = append(msg.Attachments, composeSourceAttachments(sourcePath, source)...)
+		// The original travels whole as message/rfc822, as the major clients forward it, so the
+		// recipient renders it verbatim rather than through our quoted copy.
+		if err := mail.AttachMessages(ctx.Request().Context(), ctx.Login, &msg, []mail.MessagePath{sourcePath}); err != nil {
+			return err
+		}
 	}
 
 	return p.handleCompose(ctx, &msg, &mail.ComposeOptions{Forward: &sourcePath})

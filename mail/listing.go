@@ -629,7 +629,6 @@ func folderNamed(mbox *MailboxInfo, named string) bool {
 func (p *Mailboxes) searchWindow(ctx context.Context, logins []*alborz.Login, ask ListAsk, settings *Settings) (*listingEntry, []string, error) {
 	spec := ask.spec("")
 	q := search.Parse(spec.query)
-	class, bound := listingBudget(spec)
 	return p.gather(ctx, logins, spec, func(s *alborz.Login) (*listingEntry, error) {
 		sb, err := p.Rail(s)
 		if err != nil {
@@ -638,9 +637,14 @@ func (p *Mailboxes) searchWindow(ctx context.Context, logins []*alborz.Login, as
 		// One turn per folder, so the account's other pages are served between them.
 		found := &listingEntry{sortSupported: true}
 		for _, folder := range searchFolders(sb.Mailboxes, q) {
-			e, err := readOn(s, class, bound, func(c *imapclient.Client) (*listingEntry, error) {
-				return p.fetchUnifiedAccount(c, s.Username(), folder, spec, settings, ask.Page.Window(), listFetchOptions, false)
-			})(ctx)
+			// A folder's window is held like a page: stale while revalidating, so a
+			// repeat search answers from what is held instead of re-fetching every row.
+			key := listingPage(listingView(folder, spec.query, spec.view, spec.sortKey, spec.sortDir, spec.algo), ask.Page.Number, ask.Page.Size)
+			e, err := p.listing(ctx, s, key, ask.Page.Window(), spec,
+				func(*imapclient.Client) (string, error) { return folder, nil },
+				func(c *imapclient.Client) (*listingEntry, error) {
+					return p.fetchUnifiedAccount(c, s.Username(), folder, spec, settings, ask.Page.Window(), listFetchOptions, false)
+				}, true)
 			if err != nil {
 				return nil, err
 			}

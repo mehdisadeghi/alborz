@@ -151,6 +151,25 @@ func TestATaskListPages(t *testing.T) {
 	}
 }
 
+// Changing a list's visibility returns to its first page, so newly shown rows are not left beyond it.
+func TestAChangedTaskListReturnsToItsFirstPage(t *testing.T) {
+	t.Parallel()
+	a, c := SignedIn(t, User)
+	chores := c.CreateCalendar(t, "Chores", "tasks")
+	for i := 1; i <= 3; i++ {
+		a.Put(t, fmt.Sprintf("%st%d.ics", chores, i), "text/calendar", Todo(fmt.Sprintf("t%d", i), fmt.Sprintf("Chore %d", i)))
+	}
+	form := url.Values{"shown": {chores}, "cal": {chores}, "next": {a.Path("calendar.tasks", url.Values{"ipp": {"2"}, "page": {"1"}})}}
+	resp := c.Post(t, "calendar.tasks", form)
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("changing the task list answered %s", resp.Status)
+	}
+	want := a.Path("calendar.tasks", url.Values{"ipp": {"2"}})
+	if got := resp.Header.Get("Location"); got != want {
+		t.Errorf("the changed task list returns to %q, want %q", got, want)
+	}
+}
+
 // The pager swaps the next page into main, so that answer is main alone, never a second page with its nav.
 func TestAPagedTaskListSwapsOnlyItsMain(t *testing.T) {
 	t.Parallel()

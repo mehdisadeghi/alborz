@@ -270,6 +270,9 @@ func (p *plugin) handleMerged(ctx *web.Context) error {
 		}
 	}
 	to := ctx.NextOr(ctx.Path("mail.mailbox", "INBOX"))
+	if u, err := url.Parse(to); err == nil {
+		to = web.FirstPage(u)
+	}
 	// The rail and the list come back holding what was chosen. The merged
 	// membership is in the listing keys, but a choice that reverts to a
 	// previously seen key would serve what is held; drop it so the page

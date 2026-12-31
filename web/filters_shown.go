@@ -77,6 +77,11 @@ func (ctx *Context) QueryFilters(labels map[string]string) []Filter {
 	return out
 }
 
+// FirstPage returns a list address at its first page, keeping the list's other parameters.
+func FirstPage(at *url.URL) string {
+	return pageHref(at, 0)
+}
+
 // PageHref returns this page at page n; the first page carries no number.
 func (ctx *Context) PageHref(n int) string {
 	return pageHref(ctx.Request().URL, n)

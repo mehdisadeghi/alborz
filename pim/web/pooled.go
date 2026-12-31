@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"maps"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -183,6 +184,9 @@ func HandleChoose(p *dav.Provider, list, field string, keep func(ctx context.Con
 			return err
 		}
 		to := Widened(ctx.NextOr(ctx.Path(list)), field)
+		if u, err := url.Parse(to); err == nil {
+			to = web.FirstPage(u)
+		}
 		colls, err := p.Collections(ctx.Request().Context(), ctx.Login)
 		if err == nil {
 			all := make([]string, len(colls))

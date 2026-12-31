@@ -1410,6 +1410,60 @@ func TestAJoinedRowKeepsItsFolderAndContent(t *testing.T) {
 	}
 }
 
+// A changed merged folder returns to its first page, so rows joined by the tick are not left beyond it.
+func TestAChangedMergedFolderReturnsToItsFirstPage(t *testing.T) {
+	t.Parallel()
+	a := Alborz(t)
+	c := bothAccounts(t, a)
+	form := url.Values{"shown": {"INBOX"}, "merged": {"INBOX"}, "next": {a.Path("mail.mailbox", "INBOX", url.Values{"ipp": {"2"}, "page": {"1"}})}}
+	resp := c.Post(t, "mail.merged", form, url.Values{"account": {User}})
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("changing the merged folder answered %s", resp.Status)
+	}
+	want := a.Path("mail.mailbox", "INBOX", url.Values{"ipp": {"2"}})
+	if got := resp.Header.Get("Location"); got != want {
+		t.Errorf("the changed merged folder returns to %q, want %q", got, want)
+	}
+}
+
+// Two folders joined in one settings write both feed the merged inbox after a full reload.
+func TestTwoJoinedFoldersBothFeedTheMergedInbox(t *testing.T) {
+	t.Parallel()
+	a := Alborz(t)
+	c := bothAccounts(t, a)
+	created := c.Page(t, "mail.mailbox.create", url.Values{"account": {User}})
+	match := regexp.MustCompile(`<option value="(\d+)"`).FindStringSubmatch(created)
+	if len(match) != 2 {
+		t.Fatal("the new-folder form offers no location")
+	}
+	location := match[1]
+	if resp := c.Post(t, "mail.mailbox.create", url.Values{"name": {"Notes"}, "location": {location}}, url.Values{"account": {User}}); resp.StatusCode != http.StatusFound {
+		t.Fatalf("creating the second folder answered %s", resp.Status)
+	}
+	for deadline := time.Now().Add(2 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if resp := c.Get(t, "mail.mailbox", "Notes"); resp.StatusCode == http.StatusOK {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the new folder never became listable")
+		}
+	}
+	future := time.Now().AddDate(1, 0, 0)
+	a.IMAP.Append(t, "INBOX/Lists", letter("Nadia <nadia@example.org>", "First joined folder", future))
+	a.IMAP.Append(t, "Notes", letter("Omar <omar@example.org>", "Second joined folder", future.Add(-time.Second)))
+	tick := url.Values{"shown": {"INBOX", "INBOX/Lists", "Notes"}, "next": {"/mailbox/INBOX"}}
+	tick["merged"] = []string{"INBOX", "INBOX/Lists", "Notes"}
+	if resp := c.Post(t, "mail.merged", tick, url.Values{"account": {User}}); resp.StatusCode != http.StatusFound {
+		t.Fatalf("joining both folders answered %s", resp.Status)
+	}
+	body := c.Page(t, "mail.mailbox", "INBOX", url.Values{"ipp": {"100"}})
+	for _, want := range []string{"First joined folder", "Second joined folder"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the merged inbox does not hold %q", want)
+		}
+	}
+}
+
 // The folders asked into the merged inbox are each account's own: a tick placed on one account's rail
 // joins that account's folder and no other's, and the merged view reads it whichever account the page
 // is anchored to.

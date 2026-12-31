@@ -14,7 +14,7 @@ var cacheTypes = map[string]string{"listings": "listingCache", "bodies": "bodyCa
 // Everything unlisted is denied, so a method added later is guarded from the start.
 var cacheDirect = map[string][]string{
 	"listingCache": {"lookup", "message", "load", "claim", "release", "keeps", "epoch", "pageSize", "heldSize", "storeAt", "fill", "refresh", "order", "heldOrder", "held", "supersede"},
-	"bodyCache":    {"current", "claim", "put"},
+	"bodyCache":    {"current", "claim", "put", "context", "place", "thread"},
 }
 
 // Patches assert a claim, so they belong on the connection turn that confirmed it.

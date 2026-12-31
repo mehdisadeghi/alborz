@@ -40,7 +40,20 @@ type cachedBody struct {
 	parts     map[string]*imapclient.FetchMessageBuffer
 	part      []int // the first part held, what an unnamed open shows
 	permanent []imap.Flag
-	lastUse   time.Time
+	// place and thread hold what an open computed for its page's navigation,
+	// so a repeat open asks the server nothing for them either.
+	place    *Place
+	placeKey string
+	thread   *threadHeld
+	lastUse  time.Time
+}
+
+// threadHeld is a message's thread as last computed: its parent, its answers,
+// and whether the server threads at all.
+type threadHeld struct {
+	inReplyTo *ThreadNeighbour
+	answers   []ThreadNeighbour
+	algorithm imap.ThreadAlgorithm
 }
 
 // partKey names a part path in a cachedBody's parts.
@@ -315,6 +328,43 @@ func (bc *bodyCache) observe(user, mailbox string, validity uint32) {
 	}
 	bc.validity[key] = validity
 	bc.drop(func(k bodyKey) bool { return k.user == user && k.mbox == mailbox && k.validity != validity })
+}
+
+// context reads the place and thread held with a body, under the lock that
+// keeps them from moving while they are read.
+func (bc *bodyCache) context(b *cachedBody, placeKey string) (place *Place, th *threadHeld) {
+	bc.mu.Lock()
+	defer bc.mu.Unlock()
+	if b.place != nil && b.placeKey == placeKey {
+		place = b.place
+	}
+	return place, b.thread
+}
+
+// place holds a computed place with the body it was computed for.
+func (bc *bodyCache) place(user, mbox string, validity uint32, uid imap.UID, key string, place Place) {
+	bc.mu.Lock()
+	defer bc.mu.Unlock()
+	if bc.validity[mailboxKey{user, mbox}] != validity {
+		return
+	}
+	if b := bc.entries[bodyKey{user, mbox, validity, uid}]; b != nil {
+		b.place, b.placeKey = &place, key
+		b.lastUse = time.Now()
+	}
+}
+
+// thread holds a computed thread with the body it was computed for.
+func (bc *bodyCache) thread(user, mbox string, validity uint32, uid imap.UID, th *threadHeld) {
+	bc.mu.Lock()
+	defer bc.mu.Unlock()
+	if bc.validity[mailboxKey{user, mbox}] != validity {
+		return
+	}
+	if b := bc.entries[bodyKey{user, mbox, validity, uid}]; b != nil {
+		b.thread = th
+		b.lastUse = time.Now()
+	}
 }
 
 func (bc *bodyCache) current(user, mailbox string, uid imap.UID, part []int) *cachedBody {

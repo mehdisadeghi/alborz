@@ -32,6 +32,11 @@ func mergedKey(role string, spec listingSpec, settings *Settings) string {
 	if len(settings.Unmerged) > 0 {
 		key += "|unmerged=" + strings.Join(settings.Unmerged, ",")
 	}
+	// A clicked thread is a different list of the same folder, so the key must name it,
+	// or the thread page answers with the whole folder held under the plain view.
+	if spec.thread != 0 {
+		key = fmt.Sprintf("%s|thread=%d", key, spec.thread)
+	}
 	return key
 }
 

@@ -30,8 +30,6 @@ type MailboxRenderData struct {
 	// Merged says the rows span accounts, and Spanning that they span folders too.
 	Merged, Spanning bool
 	Role             string
-	// FolderQuery is the query less its in:, for narrowing to a row's folder.
-	FolderQuery string
 	// Everywhere is the query asked of every folder; empty when it already is.
 	Everywhere string
 	// Outgoing says the folder holds what the reader wrote, so rows name recipients.
@@ -66,6 +64,9 @@ func (p *plugin) handleUnifiedMailbox(ctx *web.Context) error {
 	}
 	if to != "" {
 		return ctx.FoundRedirect(to)
+	}
+	if ask, err = askThread(ctx, ask); err != nil {
+		return err
 	}
 	fed, err := merging(ctx, ctx.Logins(), role)
 	if err != nil {
@@ -175,12 +176,11 @@ func (p *plugin) handleGetMailbox(ctx *web.Context) error {
 	if to != "" {
 		return ctx.FoundRedirect(to)
 	}
-	if raw := ctx.QueryParam("thread"); raw != "" {
-		n, perr := strconv.ParseUint(raw, 10, 32)
-		if perr != nil || n == 0 {
-			return web.NewError(http.StatusBadRequest, "invalid thread")
-		}
-		ask.Thread = imap.UID(n)
+	if to != "" {
+		return ctx.FoundRedirect(to)
+	}
+	if ask, err = askThread(ctx, ask); err != nil {
+		return err
 	}
 	// A role with folders asked into it reads those folders too, on this account's own page as on the merged one.
 	joined := slices.Contains(mail.Roles, mboxName) && len(settings.MergedIn) > 0
@@ -233,6 +233,20 @@ func mailboxAsk(ctx *web.Context, also string) (mail.ListAsk, *mail.Settings, st
 	}
 	settings, err := mail.LoadSettings(ctx.Request().Context(), ctx.Login.Store())
 	return ask, settings, "", err
+}
+
+// askThread reads the thread a page is narrowed to, which both a folder's page and the merged one answer.
+func askThread(ctx *web.Context, ask mail.ListAsk) (mail.ListAsk, error) {
+	raw := ctx.QueryParam("thread")
+	if raw == "" {
+		return ask, nil
+	}
+	n, err := strconv.ParseUint(raw, 10, 32)
+	if err != nil || n == 0 {
+		return ask, web.NewError(http.StatusBadRequest, "invalid thread")
+	}
+	ask.Thread = imap.UID(n)
+	return ask, nil
 }
 
 // A star view keeps the narrowing and order already in force.

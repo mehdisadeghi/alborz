@@ -1410,6 +1410,23 @@ func TestAJoinedRowKeepsItsFolderAndContent(t *testing.T) {
 	}
 }
 
+// A thread asked of the merged inbox holds its own rows, not the folder's.
+func TestAThreadInTheMergedInboxHoldsTheThread(t *testing.T) {
+	t.Parallel()
+	a := Alborz(t, WithIMAP(IMAP(t, Sorting())))
+	c := a.SignIn(t, User)
+	old := a.IMAP.Append(t, "INBOX", "From: a <a@example.org>\r\nTo: "+User+"\r\nSubject: merged thread old\r\nMessage-Id: <mold@test>\r\nDate: Mon, 02 Nov 2026 09:00:00 +0000\r\n\r\nOld.\r\n")
+	a.IMAP.Append(t, "INBOX", "From: b <b@example.org>\r\nTo: "+User+"\r\nSubject: merged thread new\r\nMessage-Id: <mnew@test>\r\nIn-Reply-To: <mold@test>\r\nDate: Mon, 02 Nov 2026 10:00:00 +0000\r\n\r\nNew.\r\n")
+	whole := rowUIDs(c.Page(t, "mail.mailbox", "INBOX", url.Values{"all": {"1"}, "ipp": {"100"}}))
+	if len(whole) <= 2 {
+		t.Fatalf("the merged inbox holds %d rows, want more than the thread's two", len(whole))
+	}
+	got := rowUIDs(c.Page(t, "mail.mailbox", "INBOX", url.Values{"all": {"1"}, "ipp": {"100"}, "thread": {strconv.FormatUint(uint64(old), 10)}}))
+	if len(got) != 2 {
+		t.Errorf("the merged thread page holds %v, want the thread's two", got)
+	}
+}
+
 // A clicked thread reads newest first, as the list does, not in reply-chain order.
 func TestAThreadReadsNewestFirst(t *testing.T) {
 	t.Parallel()

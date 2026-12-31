@@ -126,20 +126,8 @@ func handleListFilters(ctx *web.Context) error {
 			continue
 		}
 		login := ctx.LoginFor(account.Username)
-		group := AccountFilters{Account: account.Username, Server: ctx.Server.SieveHost(login.Domain())}
-		err := login.DoSieve(func(c alborz.SieveClient) error {
-			var err error
-			group.Scripts, err = c.ListScripts()
-			group.Software = c.Implementation()
-			group.Extensions = describe(c.Extensions())
-			for _, e := range group.Extensions {
-				if e.Hint != "" {
-					group.Explained = append(group.Explained,
-						web.Explained{Term: e.Name, Hint: ctx.T(e.Hint)})
-				}
-			}
-			return err
-		})
+		group, err := listScripts(login, ctx.Server.SieveHost(login.Domain()))
+		explain(ctx, &group)
 		if err != nil {
 			// An unreachable filter server is news about that server, not a fault here.
 			ctx.Logger().Printf("failed to list sieve scripts on %s: %v", group.Server, err)
@@ -300,6 +288,7 @@ func handleSaveFilter(ctx *web.Context) error {
 		return renderFilterRefusal(ctx, http.StatusUnprocessableEntity, err.Error(), name, content, loaded)
 	}
 
+	forgetScripts(ctx.Login.Username())
 	switch {
 	case warnings != "":
 		ctx.Notify(web.Notice{Kind: web.NoticeWarning, Text: fmt.Sprintf(ctx.T("notice.filterwarn"), warnings)})
@@ -326,7 +315,7 @@ func handleActivateFilter(ctx *web.Context) error {
 }
 
 func handleDeactivateFilter(ctx *web.Context) error {
-	return answer(ctx, ctx.DoSieve(func(c alborz.SieveClient) error { return c.ActivateScript("") }), "filters.list", ctx.T("notice.filteroff"))
+	return answer(ctx, sieveWrite(ctx, func(c alborz.SieveClient) error { return c.ActivateScript("") }), "filters.list", ctx.T("notice.filteroff"))
 }
 
 func handleDeleteFilter(ctx *web.Context) error {
@@ -338,6 +327,9 @@ func handleDeleteFilter(ctx *web.Context) error {
 func filterAction(ctx *web.Context, notice string, action func(alborz.SieveClient, string) error) error {
 	name := ctx.Param("name")
 	err := ctx.DoSieve(func(c alborz.SieveClient) error { return action(c, name) })
+	if err == nil {
+		forgetScripts(ctx.Login.Username())
+	}
 	return answer(ctx, err, "filters.list", ctx.T(notice))
 }
 

@@ -184,7 +184,7 @@ func handleReplySave(ctx *web.Context) error {
 	sent := false
 	loaded := ctx.FormValue("loaded")
 	if loaded != "" && index >= 0 {
-		err = ctx.DoSieve(func(c alborz.SieveClient) error {
+		err = sieveWrite(ctx, func(c alborz.SieveClient) error {
 			var err error
 			sent, err = filters.ReplaceReply(c, loaded, was, index, v)
 			return err
@@ -226,7 +226,7 @@ func handleReplyDelete(ctx *web.Context) error {
 	// Deleting the reply being sent stops it.
 	loaded := ctx.FormValue("loaded")
 	if loaded != "" {
-		err = ctx.DoSieve(func(c alborz.SieveClient) error {
+		err = sieveWrite(ctx, func(c alborz.SieveClient) error {
 			return filters.WithdrawReply(c, loaded, gone)
 		})
 	}
@@ -242,7 +242,7 @@ func handleReplyActivate(ctx *web.Context) error {
 	loaded := ctx.FormValue("loaded")
 	at := ctx.FormValue("index")
 	if at == "" {
-		err = ctx.DoSieve(func(c alborz.SieveClient) error {
+		err = sieveWrite(ctx, func(c alborz.SieveClient) error {
 			return filters.DeactivateReply(c, loaded)
 		})
 		return answer(ctx, err, "filters.autoreply", ctx.T("notice.autoreplyoff"))
@@ -251,7 +251,7 @@ func handleReplyActivate(ctx *web.Context) error {
 	if err != nil || index < 0 || index >= len(replies.Items) {
 		return alborz.NotFound("notfound.reply")
 	}
-	err = ctx.DoSieve(func(c alborz.SieveClient) error {
+	err = sieveWrite(ctx, func(c alborz.SieveClient) error {
 		return filters.ActivateReply(c, loaded, replies.Items[index])
 	})
 	return answer(ctx, err, "filters.autoreply", ctx.T("notice.autoreplyon"))

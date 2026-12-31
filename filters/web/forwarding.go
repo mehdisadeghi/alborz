@@ -64,7 +64,7 @@ func hasControl(s string) bool {
 }
 
 func changeForwarding(ctx *web.Context, change func(f *filters.Forwarding)) error {
-	return ctx.DoSieve(func(c alborz.SieveClient) error {
+	return sieveWrite(ctx, func(c alborz.SieveClient) error {
 		return filters.ChangeForwarding(c, ctx.FormValue("loaded"), change)
 	})
 }

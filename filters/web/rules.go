@@ -198,7 +198,7 @@ func handleBlock(ctx *web.Context) error {
 	if junk == "" {
 		return ctx.NotifyRedirect(web.Notice{Kind: web.NoticeWarning, Text: ctx.T("filters.nojunk")}, ctx.NextOr(ctx.URL("filters.rules")))
 	}
-	err = ctx.DoSieve(func(c alborz.SieveClient) error {
+	err = sieveWrite(ctx, func(c alborz.SieveClient) error {
 		return filters.Block(c, value, domain, junk)
 	})
 	return answer(ctx, err, "filters.rules", fmt.Sprintf(ctx.T("notice.blocked"), value))
@@ -259,7 +259,7 @@ func formIndex(ctx *web.Context) (int, error) {
 }
 
 func changeRules(ctx *web.Context, change func([]filters.Rule) []filters.Rule) error {
-	return ctx.DoSieve(func(c alborz.SieveClient) error {
+	return sieveWrite(ctx, func(c alborz.SieveClient) error {
 		return filters.ChangeRules(c, ctx.FormValue("loaded"), change)
 	})
 }

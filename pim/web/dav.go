@@ -109,12 +109,15 @@ func HandleRefresh(p *dav.Provider, list string) func(*web.Context) error {
 }
 
 // Guarded sends an account with none of the kind to create its first, at the route create, instead of failing.
+// Guarded sends a reader to the page that makes what is missing, and carries where they came from,
+// so the form's Cancel can take them back there.
 func Guarded(none error, create string, h func(*web.Context) error) func(*web.Context) error {
 	return func(ctx *web.Context) error {
 		if err := h(ctx); !errors.Is(err, none) {
 			return err
 		}
-		return ctx.FoundRedirect(ctx.URL(create))
+		next := url.Values{"next": {ctx.Request().URL.RequestURI()}}
+		return ctx.FoundRedirect(web.QueryPath(ctx.Path(create), next))
 	}
 }
 

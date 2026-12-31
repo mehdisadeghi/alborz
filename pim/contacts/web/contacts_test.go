@@ -531,3 +531,22 @@ func TestOneClickAddToContacts(t *testing.T) {
 		t.Error("added sender still offers one-click Add to contacts")
 	}
 }
+
+// A reader without an address book is sent to make one, and the form is told where they came from,
+// so its Cancel returns them there rather than to a list they never asked for.
+func TestAMissingAddressBookKeepsTheReaderWhereTheyWere(t *testing.T) {
+	t.Parallel()
+	c := Alborz(t, WithDAV(DAV(t))).SignIn(t, User)
+	resp := c.Get(t, "contacts.contact", "someone.vcf")
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("a reader without an address book answered %s, want a redirect", resp.Status)
+	}
+	loc, err := url.Parse(resp.Header.Get("Location"))
+	if err != nil {
+		t.Fatalf("redirect %q: %v", resp.Header.Get("Location"), err)
+	}
+	want := "/contacts/someone.vcf"
+	if got := loc.Query().Get("next"); got != want {
+		t.Errorf("the create page carries next %q, want %q", got, want)
+	}
+}

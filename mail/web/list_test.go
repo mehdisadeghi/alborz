@@ -1427,6 +1427,23 @@ func TestAThreadReadsNewestFirst(t *testing.T) {
 	}
 }
 
+// A filter narrows one list; clicking another folder or account must not keep it.
+func TestAFilterDoesNotFollowAFolderOrAccount(t *testing.T) {
+	t.Parallel()
+	a := Alborz(t)
+	c := bothAccounts(t, a)
+	filtered := c.Page(t, "mail.mailbox", "INBOX", url.Values{"query": {"from:eve"}})
+	if len(rowRefs(filtered)) == 0 {
+		t.Fatal("the filter lists no rows")
+	}
+	if rows := rowRefs(c.Page(t, "mail.mailbox", "INBOX/Lists")); len(rows) == len(rowRefs(filtered)) {
+		t.Error("another folder still shows the filtered rows")
+	}
+	if rows := rowRefs(c.Page(t, "mail.mailbox", "INBOX", url.Values{"account": {User2}})); len(rows) == len(rowRefs(filtered)) {
+		t.Error("another account still shows the filtered rows")
+	}
+}
+
 // A folder asked into the inbox shows on the account's own inbox page too, not only the merged one.
 func TestAJoinedFolderShowsOnTheAccountsOwnInbox(t *testing.T) {
 	t.Parallel()

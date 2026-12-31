@@ -8,3 +8,6 @@
 "moon.phase.6" = "Cuarto menguante"
 "moon.phase.7" = "Luna menguante"
 "moon.lit" = "%d %% iluminada"
+"moon.days" = "Próximos días"
+"moon.nextnew" = "Próxima luna nueva"
+"moon.nextfull" = "Próxima luna llena"

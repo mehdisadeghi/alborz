@@ -25,12 +25,33 @@ var emoji = [phases]string{"🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗
 // Emoji draws the phase as seen from the northern hemisphere.
 func (p Phase) Emoji() string { return emoji[p] }
 
-// At is the phase at t and the fraction of the disc lit.
-func At(t time.Time) (Phase, float64) {
+// Age is how far t sits into the mean synodic cycle: 0 at new moon, half at full.
+func Age(t time.Time) float64 {
 	days := t.Sub(newMoon).Hours() / 24
 	age := math.Mod(days/synodicMonth, 1)
 	if age < 0 {
 		age++
 	}
+	return age
+}
+
+// At is the phase at t and the fraction of the disc lit.
+func At(t time.Time) (Phase, float64) {
+	age := Age(t)
 	return Phase(int(math.Floor(age*phases+0.5)) % phases), (1 - math.Cos(2*math.Pi*age)) / 2
+}
+
+// NextNew is the next new moon after t.
+func NextNew(t time.Time) time.Time { return nextAt(t, 0) }
+
+// NextFull is the next full moon after t.
+func NextFull(t time.Time) time.Time { return nextAt(t, 0.5) }
+
+// nextAt is the next time the cycle reaches target, a fraction of it from 0 to 1, after t.
+func nextAt(t time.Time, target float64) time.Time {
+	until := target - Age(t)
+	if until <= 0 {
+		until++
+	}
+	return t.Add(time.Duration(until * synodicMonth * 24 * float64(time.Hour)))
 }

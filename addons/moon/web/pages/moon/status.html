@@ -1,0 +1,43 @@
+{{ define "rail" }}
+  {{ template "settings-rail" . }}
+{{ end }}
+
+{{ define "main-class" }} class="settings"{{ end }}
+
+{{ define "main" }}
+      {{ template "settings-head" (dict "g" $ "title" ($.T "moon.status") "path" (url "moon.status")) }}
+
+      <section class="info-card moon-strip" aria-labelledby="moon-days-title">
+        <h2 class="record-label" id="moon-days-title">{{$.T "moon.days"}}</h2>
+        <ol class="moon-spots">
+          {{range .Days}}
+          <li class="moon-spot" title="{{ .Name }} · {{ $.Tf "moon.lit" .Lit }}">
+            <time class="moon-spot-day" datetime="{{ .At.Format "2006-01-02" }}">{{ $.GlobalData.ShortDate .At }}</time>
+            <span class="moon-spot-glyph" aria-hidden="true">{{ .Glyph }}</span>
+            <span class="moon-spot-lit">{{ template "ltr" .Lit }}</span>
+          </li>
+          {{end}}
+        </ol>
+      </section>
+
+      <section class="list-items">
+        <div class="list-item">
+          <div class="list-content">
+            <span class="list-summary">{{ .Phase.Emoji }} {{ $.T (printf "moon.phase.%d" .Phase) }}</span>
+            <span class="list-detail">{{ $.Tf "moon.lit" .Lit }}</span>
+          </div>
+        </div>
+        <div class="list-item">
+          <div class="list-content">
+            <span class="list-summary">{{ $.T "moon.nextnew" }}</span>
+            <span class="list-detail">{{ template "date-day" (dict "g" $.Global "time" .NextNew) }}</span>
+          </div>
+        </div>
+        <div class="list-item">
+          <div class="list-content">
+            <span class="list-summary">{{ $.T "moon.nextfull" }}</span>
+            <span class="list-detail">{{ template "date-day" (dict "g" $.Global "time" .NextFull) }}</span>
+          </div>
+        </div>
+      </section>
+{{ end }}

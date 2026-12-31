@@ -8,3 +8,6 @@
 "moon.phase.6" = "Last quarter"
 "moon.phase.7" = "Waning crescent"
 "moon.lit" = "%d%% lit"
+"moon.days" = "Days ahead"
+"moon.nextnew" = "Next new moon"
+"moon.nextfull" = "Next full moon"

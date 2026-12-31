@@ -689,10 +689,10 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 						parts: map[string]*imapclient.FetchMessageBuffer{partKey(partPath): raw}, part: partPath, permanent: c.Mailbox().PermanentFlags})
 				}
 				if hp := msg.HTMLPart(); hp != nil && !slices.Equal(hp.Path, partPath) && hp.Size <= linkPartMax && htmlPart == nil {
-					_, htmlPart, err = fetchMessagePartUpTo(c, r.Mailbox, r.UID, hp.Path, linkPartMax)
-					if err != nil {
-						htmlPart = nil
-						err = nil // The page shows its part; the links are only missed.
+					if _, h, herr := fetchMessagePartUpTo(c, r.Mailbox, r.UID, hp.Path, linkPartMax); herr != nil {
+						htmlPart = nil // The page shows its part; the links are only missed.
+					} else {
+						htmlPart = h
 					}
 				}
 				permanentFlags = c.Mailbox().PermanentFlags

@@ -8,3 +8,6 @@
 "moon.phase.6" = "Letztes Viertel"
 "moon.phase.7" = "Abnehmende Sichel"
 "moon.lit" = "%d %% beleuchtet"
+"moon.days" = "Nächste Tage"
+"moon.nextnew" = "Nächster Neumond"
+"moon.nextfull" = "Nächster Vollmond"

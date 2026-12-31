@@ -8,3 +8,6 @@
 "moon.phase.6" = "تربيع أخير"
 "moon.phase.7" = "هلال متناقص"
 "moon.lit" = "مضاء بنسبة %d%%"
+"moon.days" = "الأيام القادمة"
+"moon.nextnew" = "المحاق القادم"
+"moon.nextfull" = "البدر القادم"

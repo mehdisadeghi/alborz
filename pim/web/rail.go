@@ -18,6 +18,7 @@ type ObjectRenderData struct {
 
 // NewObjectRenderData builds the common frame shared by every individual PIM object page.
 func NewObjectRenderData(ctx *rootweb.Context, title string, rail Rail, collection *dav.Collection, authors dav.Authors, list, star string, neighbours rootweb.Neighbours) ObjectRenderData {
+	rail.MarkOnly(collection)
 	return ObjectRenderData{
 		PageData: *rootweb.NewPageData(ctx, title, rail).WithItem(), Collection: collection,
 		Authors: authors, List: list, Star: star, Neighbours: neighbours,
@@ -99,8 +100,23 @@ type EditRenderData[O any] struct {
 	Object     *O
 }
 
+// MarkOnly highlights the rail's item for the collection an object page is of,
+// so the collection, not the account heading, reads as current. A collection
+// opened through a single login names no account, so its path alone decides.
+func (r *Rail) MarkOnly(collection *dav.Collection) {
+	if collection == nil {
+		return
+	}
+	for i := range r.Items {
+		if r.Items[i].Path == collection.Path && (collection.Account == "" || r.Items[i].Account == collection.Account) {
+			r.Items[i].Only = true
+		}
+	}
+}
+
 // NewEditRenderData builds the common frame for a PIM object form, including an optional refusal.
 func NewEditRenderData[O any](ctx *rootweb.Context, title string, rail Rail, groups []dav.Group, collection *dav.Collection, object *O, refused string) EditRenderData[O] {
+	rail.MarkOnly(collection)
 	page := rootweb.NewPageData(ctx, title, rail)
 	if refused != "" {
 		page.WithRefused(refused)

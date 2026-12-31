@@ -129,6 +129,7 @@ func (p *plugin) updateEntry(ctx *web.Context) error {
 		if err != nil {
 			return err
 		}
+		rail.MarkOnly(e.collection)
 		data.Rail = rail
 		return ctx.Render(status, "journal/entry-edit", data)
 	}

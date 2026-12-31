@@ -211,6 +211,8 @@
 "contacts.groupname" = "اسم المجموعة"
 "contacts.addtogroup" = "إضافة إلى مجموعة"
 "contacts.ingroups" = "المجموعات"
+"contacts.frommail" = "بريد من هذا العنوان"
+"contacts.tomail" = "بريد إلى هذا العنوان"
 "contacts.categories" = "الفئات"
 "contacts.categorieshint" = "كلمات مفصولة بفواصل تُصنّف تحتها جهة الاتصال هذه."
 "contacts.leavegroup" = "إزالة من هذه المجموعة"

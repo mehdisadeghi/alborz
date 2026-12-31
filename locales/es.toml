@@ -221,6 +221,8 @@
 "contacts.groupname" = "Nombre del grupo"
 "contacts.addtogroup" = "Añadir a un grupo"
 "contacts.ingroups" = "Grupos"
+"contacts.frommail" = "Correo de esta dirección"
+"contacts.tomail" = "Correo a esta dirección"
 "contacts.categories" = "Categorías"
 "contacts.categorieshint" = "Palabras, separadas por comas, con las que se archiva este contacto."
 "contacts.leavegroup" = "Quitar de este grupo"

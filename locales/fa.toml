@@ -221,6 +221,8 @@
 "contacts.groupname" = "نام گروه"
 "contacts.addtogroup" = "افزودن به یک گروه"
 "contacts.ingroups" = "گروه‌ها"
+"contacts.frommail" = "نامه از این نشانی"
+"contacts.tomail" = "نامه به این نشانی"
 "contacts.categories" = "دسته‌ها"
 "contacts.categorieshint" = "واژه‌هایی جدا شده با ویرگول که این مخاطب در آن‌ها دسته‌بندی می‌شود."
 "contacts.leavegroup" = "برداشتن از این گروه"

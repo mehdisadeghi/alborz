@@ -1510,17 +1510,22 @@ func starredUIDs(conn *imapclient.Client, criteria *imap.SearchCriteria, reverse
 		if len(uids) == 0 {
 			return nil, nil
 		}
-		fetched, err := conn.Fetch(imap.UIDSetNum(uids...), &imap.FetchOptions{UID: true, InternalDate: true}).Collect()
+		fetched, err := conn.Fetch(imap.UIDSetNum(uids...), &imap.FetchOptions{UID: true, InternalDate: true, Envelope: true}).Collect()
 		if err != nil {
 			return nil, fmt.Errorf("failed to fetch starred dates: %v", err)
 		}
+		// The unflagged half orders by the server's SORT DATE, the envelope
+		// Date; the flagged half must use the same date, not arrival.
 		dates := make(map[imap.UID]time.Time, len(fetched))
 		for _, m := range fetched {
 			if m.UID != 0 {
 				dates[m.UID] = m.InternalDate
+				if m.Envelope != nil && !m.Envelope.Date.IsZero() {
+					dates[m.UID] = m.Envelope.Date
+				}
 			}
 		}
-		slices.SortFunc(uids, func(a, b imap.UID) int {
+		slices.SortStableFunc(uids, func(a, b imap.UID) int {
 			return dates[b].Compare(dates[a])
 		})
 		return uids, nil

@@ -24,15 +24,13 @@ import (
 // of the list without it.
 func mergedKey(role string, spec listingSpec, settings *Settings) string {
 	key := listingView("#"+role, spec.query, spec.view, spec.sortKey, spec.sortDir, spec.algo)
-	if role == "INBOX" {
-		if len(settings.MergedIn) > 0 {
-			key += "|join=" + strings.Join(settings.MergedIn, ",")
-		}
-		// Leaving a role out changes which accounts feed the merged folder,
-		// so the key must name it, or a tick serves the list as held.
-		if len(settings.Unmerged) > 0 {
-			key += "|unmerged=" + strings.Join(settings.Unmerged, ",")
-		}
+	if role == "INBOX" && len(settings.MergedIn) > 0 {
+		key += "|join=" + strings.Join(settings.MergedIn, ",")
+	}
+	// Leaving a role out changes which accounts feed the merged folder,
+	// so the key must name it, or a tick serves the list as held.
+	if len(settings.Unmerged) > 0 {
+		key += "|unmerged=" + strings.Join(settings.Unmerged, ",")
 	}
 	return key
 }
@@ -72,15 +70,14 @@ func (p *Mailboxes) mergedWindow(ctx context.Context, logins []*alborz.Login, ro
 		if size == ask.Page.Size {
 			fields = listFetchOptions
 		}
-		primary := func(c *imapclient.Client) (string, error) { return p.resolveRole(c, user, role) }
 		fetch := func(c *imapclient.Client) (*listingEntry, error) {
 			names, err := p.mergedFolders(c, user, role, settings)
 			if err != nil || len(names) == 0 {
 				return nil, err
 			}
 			var one *listingEntry
-			for i, name := range names {
-				e, err := p.fetchUnifiedAccount(c, user, name, spec, settings, size, fields, cacheable && i == 0)
+			for _, name := range names {
+				e, err := p.fetchUnifiedAccount(c, user, name, spec, settings, size, fields, cacheable)
 				if err != nil {
 					return nil, err
 				}
@@ -93,7 +90,9 @@ func (p *Mailboxes) mergedWindow(ctx context.Context, logins []*alborz.Login, ro
 			return one, nil
 		}
 		if cacheable {
-			return p.listing(ctx, s, key, size, spec, primary, fetch, true)
+			return p.listing(ctx, s, key, size, spec, func(c *imapclient.Client) ([]string, error) {
+				return p.mergedFolders(c, user, role, settings)
+			}, fetch, true)
 		}
 		alborz.CacheTiming(ctx, "listing", false)
 		return readOn(s, class, bound, fetch)(ctx)
@@ -352,6 +351,7 @@ func (p *Mailboxes) fetchUnifiedAccount(c *imapclient.Client, user, folder strin
 	if snapCmd != nil {
 		if st, err := snapCmd.Wait(); err == nil {
 			e.snap = st
+			e.snaps = map[string]*imap.StatusData{folder: st}
 		}
 	}
 	return e, nil
@@ -422,7 +422,7 @@ func (p *Mailboxes) Folder(ctx context.Context, login *alborz.Login, settings *S
 		return p.fetchListing(c, login.Username(), spec, settings, ask.Page)
 	}
 	e, err := p.listing(ctx, login, key, ask.Page.Size, spec,
-		func(*imapclient.Client) (string, error) { return folder, nil }, fetch, cached)
+		func(*imapclient.Client) ([]string, error) { return []string{folder}, nil }, fetch, cached)
 	if err != nil {
 		return nil, err
 	}
@@ -644,13 +644,18 @@ func (p *Mailboxes) searchWindow(ctx context.Context, logins []*alborz.Login, as
 		// One turn per folder, so the account's other pages are served between them.
 		found := &listingEntry{sortSupported: true}
 		for _, folder := range searchFolders(sb.Mailboxes, q) {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			// A folder's window is held like a page: stale while revalidating, so a
 			// repeat search answers from what is held instead of re-fetching every row.
-			key := listingPage(listingView(folder, spec.query, spec.view, spec.sortKey, spec.sortDir, spec.algo), ask.Page.Number, ask.Page.Size)
+			// The key names the search, not the folder page: a window fetched wide
+			// for a search is not a page, and a page's snapshot is not a window's.
+			key := listingPage(listingView("search:"+folder, spec.query, spec.view, spec.sortKey, spec.sortDir, spec.algo), ask.Page.Number, ask.Page.Window())
 			e, err := p.listing(ctx, s, key, ask.Page.Window(), spec,
-				func(*imapclient.Client) (string, error) { return folder, nil },
+				func(*imapclient.Client) ([]string, error) { return []string{folder}, nil },
 				func(c *imapclient.Client) (*listingEntry, error) {
-					return p.fetchUnifiedAccount(c, s.Username(), folder, spec, settings, ask.Page.Window(), listFetchOptions, false)
+					return p.fetchUnifiedAccount(c, s.Username(), folder, spec, settings, ask.Page.Window(), listFetchOptions, true)
 				}, true)
 			if err != nil {
 				return nil, err

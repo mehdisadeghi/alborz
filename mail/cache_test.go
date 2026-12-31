@@ -2,6 +2,7 @@ package mail
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -130,5 +131,34 @@ func TestARelativeDateListTurnsWithTheDay(t *testing.T) {
 	}
 	if got := queryDays("subject:plans", evening); got != "" {
 		t.Errorf("a query without a date names the days %q", got)
+	}
+}
+
+func TestRefreshClearsChanged(t *testing.T) {
+	lc := newListingCache(time.Minute, nil, nil)
+	e := &listingEntry{perPage: 20, fetched: time.Now().Add(-time.Hour), changed: true}
+	lc.mu.Lock()
+	lc.entries[listingKey{"user@example.com", "INBOX"}] = e
+	lc.mu.Unlock()
+	lc.refresh("user@example.com", "INBOX")
+	if e.changed {
+		t.Error("a confirmed-unchanged entry kept its changed mark")
+	}
+	if _, state := lc.lookup("user@example.com", "INBOX", 20); state != listingFresh {
+		t.Errorf("state = %v, want listingFresh", state)
+	}
+}
+
+func TestMergedKeyNamesUnmergedForEveryRole(t *testing.T) {
+	s := &Settings{Unmerged: []string{"Sent"}}
+	for _, role := range []string{"INBOX", "Sent", "Drafts", "Junk"} {
+		if key := mergedKey(role, listingSpec{}, s); !strings.Contains(key, "|unmerged=Sent") {
+			t.Errorf("role %s: key %q does not name Unmerged", role, key)
+		}
+	}
+	// MergedIn belongs to the inbox only.
+	joined := mergedKey("Sent", listingSpec{}, &Settings{MergedIn: []string{"Archive"}})
+	if strings.Contains(joined, "|join=") {
+		t.Errorf("non-inbox key %q names MergedIn", joined)
 	}
 }

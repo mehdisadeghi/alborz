@@ -65,8 +65,11 @@ type listingEntry struct {
 	// A search's bare terms reached only the headers.
 	headersOnly bool
 	snap        *imap.StatusData
-	fetched     time.Time
-	lastUse     time.Time
+	// snaps holds one folder's STATUS per folder a merged entry was read
+	// from, so revalidation can ask each of them, not just the primary.
+	snaps   map[string]*imap.StatusData
+	fetched time.Time
+	lastUse time.Time
 	// Known wrong, as against merely aged.
 	changed bool
 }
@@ -369,6 +372,12 @@ func (e *listingEntry) absorb(other *listingEntry) {
 	e.total += other.total
 	e.headersOnly = e.headersOnly || other.headersOnly
 	e.sortSupported = e.sortSupported && other.sortSupported
+	for name, st := range other.snaps {
+		if e.snaps == nil {
+			e.snaps = map[string]*imap.StatusData{}
+		}
+		e.snaps[name] = st
+	}
 }
 
 func (e *listingEntry) snapshot() *listingEntry {
@@ -381,6 +390,7 @@ func (e *listingEntry) snapshot() *listingEntry {
 		sortSupported:   e.sortSupported,
 		threadAlgorithm: e.threadAlgorithm,
 		snap:            e.snap,
+		snaps:           maps.Clone(e.snaps),
 		headersOnly:     e.headersOnly,
 	}
 }
@@ -675,7 +685,7 @@ func (lc *listingCache) stale(user, folder string) {
 	}
 }
 
-func (p *Mailboxes) revalidate(s *alborz.Login, view string, e *listingEntry, folder func(*imapclient.Client) (string, error), fetch func(*imapclient.Client) (*listingEntry, error)) {
+func (p *Mailboxes) revalidate(s *alborz.Login, view string, e *listingEntry, folders func(*imapclient.Client) ([]string, error), fetch func(*imapclient.Client) (*listingEntry, error)) {
 	user := s.Username()
 	if !p.listings.claim(user, view) {
 		return
@@ -685,23 +695,37 @@ func (p *Mailboxes) revalidate(s *alborz.Login, view string, e *listingEntry, fo
 		defer p.listings.release(user, view)
 		var fresh *listingEntry
 		err := s.DoIMAPBackground(func(c *imapclient.Client) error {
-			name, err := folder(c)
-			if err != nil || name == "" {
+			names, err := folders(c)
+			if err != nil || len(names) == 0 {
 				return err
 			}
-			st, err := c.Status(name, listingStatusOptions(c)).Wait()
-			if err != nil {
-				return err
+			// A merged view reads several folders, each snapshotted at fetch;
+			// any one of them moving means the held list is wrong.
+			changed := false
+			for _, name := range names {
+				st, err := c.Status(name, listingStatusOptions(c)).Wait()
+				if err != nil {
+					return err
+				}
+				want := e.snaps[name]
+				if want == nil && len(names) == 1 {
+					want = e.snap
+				}
+				if !statusUnchanged(want, st) {
+					changed = true
+				}
 			}
-			if statusUnchanged(e.snap, st) {
+			if !changed {
 				p.listings.refresh(user, view)
 				return nil
 			}
-			p.folderMoved(user, name)
+			for _, name := range names {
+				p.folderMoved(user, name)
+			}
 			fresh, err = fetch(c)
 			return err
 		})
-		if err == nil && fresh != nil && fresh.snap != nil {
+		if err == nil && fresh != nil {
 			p.listings.storeAt(user, view, fresh, generation)
 		}
 	}()
@@ -710,7 +734,8 @@ func (p *Mailboxes) revalidate(s *alborz.Login, view string, e *listingEntry, fo
 func (lc *listingCache) refresh(user, view string) {
 	lc.mu.Lock()
 	if e, ok := lc.entries[listingKey{user, view}]; ok {
-		e.fetched = time.Now()
+		// Confirmed unchanged: the entry is fresh again, not merely re-timed.
+		e.fetched, e.changed = time.Now(), false
 	}
 	lc.mu.Unlock()
 }

@@ -29,7 +29,10 @@ func readOn(s *alborz.Login, class alborz.IMAPClass, bound time.Duration, fetch 
 	}
 }
 
-func (p *Mailboxes) listing(ctx context.Context, s *alborz.Login, view string, size int, spec listingSpec, folder func(*imapclient.Client) (string, error), fetch func(*imapclient.Client) (*listingEntry, error), cached bool) (*listingEntry, error) {
+func (p *Mailboxes) listing(ctx context.Context, s *alborz.Login, view string, size int, spec listingSpec, folders func(*imapclient.Client) ([]string, error), fetch func(*imapclient.Client) (*listingEntry, error), cached bool) (*listingEntry, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if cached {
 		// A folder the watcher saw change, or one simply old, is served as held and
 		// revalidated behind it: the count beside it may be a moment behind, but the
@@ -37,7 +40,7 @@ func (p *Mailboxes) listing(ctx context.Context, s *alborz.Login, view string, s
 		if e, state := p.listings.lookup(s.Username(), view, size); e != nil {
 			alborz.CacheTiming(ctx, "listing", true)
 			if state != listingFresh {
-				p.revalidate(s, view, e, folder, fetch)
+				p.revalidate(s, view, e, folders, fetch)
 			}
 			return e, nil
 		}

@@ -288,7 +288,9 @@ func (p *Mailboxes) warmInbox(s *alborz.Login) error {
 	generation := p.listings.epoch(user)
 	// Warmed at the reader's page size: another size is a miss.
 	perPage := p.listings.pageSize(user, "INBOX", defaultMessagesPerPage)
-	own, err := p.listings.load(context.Background(), user, "INBOX", perPage, false, readOn(s, alborz.IMAPBackground, alborz.RoundTripTimeout, func(c *imapclient.Client) (*listingEntry, error) {
+	// Speculative: a foreground reader takes the flight over instead of waiting
+	// behind a background warm the reader did not ask for.
+	own, err := p.listings.load(context.Background(), user, "INBOX", perPage, true, readOn(s, alborz.IMAPBackground, alborz.RoundTripTimeout, func(c *imapclient.Client) (*listingEntry, error) {
 		return p.fetchListing(c, user, listingSpec{mbox: "INBOX"}, settings, alborz.Page{Size: perPage})
 	}))
 	if err != nil {

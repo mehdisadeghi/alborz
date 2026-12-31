@@ -20,7 +20,7 @@
   background: var(--bg-active);
 }
 
-.message-list-subject a {
+.message-row .message-list-subject a {
   color: var(--link-read);
 }
 

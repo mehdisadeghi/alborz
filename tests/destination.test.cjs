@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const helpers = fs.readFileSync(path.join(__dirname, '../templates/assets/helpers.js'), 'utf8');
 const start = helpers.indexOf('// A destination picker opens');
-const end = helpers.indexOf('const submit_on_change', start);
+const end = helpers.indexOf('// The reply is written above the quote', start);
 assert.ok(start >= 0 && end > start);
 
 function picker(saved, from) {
@@ -22,7 +22,7 @@ function picker(saved, from) {
 	};
 	const store = new Map(saved ? [['alborz.destination.event', saved]] : []);
 	vm.runInNewContext(helpers.slice(start, end), {
-		document: {querySelectorAll: () => [select]}, once: () => true,
+		document: {querySelectorAll: () => [select]}, root: {querySelectorAll: () => [select]}, once: () => true,
 		localStorage: {getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value)},
 	});
 	return {painted, choose(value) { select.value = value; listeners.forEach(fn => fn()); }};

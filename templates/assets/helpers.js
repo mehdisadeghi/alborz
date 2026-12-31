@@ -38,13 +38,15 @@ const once = (el, key) => {
 // One fit per toolbar: a second one, from enhance running again, would take the items the first moved for the menu's own.
 const fits = new WeakMap();
 
-const enhance = () => {
+const enhance = (root = document) => {
 	// A list is any form its rows' checkboxes name, and any form the markup marks as one; a marked form
-	// with no checkboxes has no row to act on, so its controls stay dark as they ship.
-	const check_all = document.getElementById("action-checkbox-all");
+	// with no checkboxes has no row to act on, so its controls stay dark as they ship. Forms are found
+	// in the swapped subtree, but a form's controls and boxes are document-wide: a row swapped in on
+	// its own still belongs to the form whose toolbar sits outside it.
+	const check_all = document.querySelector("#action-checkbox-all");
 	const bulk_forms = new Set(Array.prototype.map.call(
-		document.querySelectorAll('input[type="checkbox"][form]'), box => box.getAttribute("form")));
-	for (const form of document.querySelectorAll("form[data-bulk]")) {
+		root.querySelectorAll('input[type="checkbox"][form]'), box => box.getAttribute("form")));
+	for (const form of root.querySelectorAll("form[data-bulk]")) {
 		bulk_forms.add(form.id);
 	}
 	for (const formId of bulk_forms) {
@@ -121,7 +123,7 @@ const enhance = () => {
 		update();
 	}
 
-	for (const search of document.querySelectorAll(".actions-search input")) {
+	for (const search of root.querySelectorAll(".actions-search input")) {
 		if (!once(search, "escape")) {
 			continue;
 		}
@@ -133,7 +135,7 @@ const enhance = () => {
 		});
 	}
 
-	for (const name of document.querySelectorAll("input[data-local-name-error]")) {
+	for (const name of root.querySelectorAll("input[data-local-name-error]")) {
 		if (!once(name, "localname")) {
 			continue;
 		}
@@ -151,7 +153,7 @@ const enhance = () => {
 	}
 
 	// CSS hides the secondary calendar's option the primary takes; a secondary already on it falls back to none, as saving would.
-	for (const secondary of document.querySelectorAll("select[data-excludes]")) {
+	for (const secondary of root.querySelectorAll("select[data-excludes]")) {
 		const primary = secondary.form && secondary.form.elements[secondary.dataset.excludes];
 		if (!primary || !once(secondary, "excludes")) {
 			continue;
@@ -164,8 +166,8 @@ const enhance = () => {
 	}
 
 	// The accent's Default switch owns the colour field: checked, it blocks the pick, and a pick releases it.
-	for (const box of document.querySelectorAll("input[name=accent_default]")) {
-		const field = document.getElementById("accent");
+	for (const box of root.querySelectorAll("input[name=accent_default]")) {
+		const field = root.querySelector("#accent");
 		if (!field || !once(box, "accent")) {
 			continue;
 		}
@@ -174,10 +176,10 @@ const enhance = () => {
 		field.addEventListener("input", () => { box.checked = false; sync(); });
 		sync();
 	}
-	for (const preset of document.querySelectorAll(".accent-preset")) {
+	for (const preset of root.querySelectorAll(".accent-preset")) {
 		if (typeof preset.addEventListener !== "function") continue;
 		preset.addEventListener("click", () => {
-			const field = document.getElementById("accent");
+			const field = root.querySelector("#accent");
 			if (!field) return;
 			field.value = preset.dataset.accent;
 			field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -185,7 +187,7 @@ const enhance = () => {
 	}
 
 	// A destination picker opens on the collection last chosen, unless the objects are in it, and wears the chosen one's colour.
-	for (const select of document.querySelectorAll("select[data-destination-key]")) {
+	for (const select of root.querySelectorAll("select[data-destination-key]")) {
 		if (!once(select, "destination")) {
 			continue;
 		}
@@ -203,19 +205,10 @@ const enhance = () => {
 		paint();
 	}
 
-	const submit_on_change = document.querySelectorAll("[data-submit-on-change]");
-	for (let i = 0; i < submit_on_change.length; i++) {
-		if (!once(submit_on_change[i], "submitonchange")) {
-			continue;
-		}
-		submit_on_change[i].addEventListener("change", ev => {
-			ev.currentTarget.form.requestSubmit();
-		});
-	}
 
 	// The reply is written above the quote or below it; data-caret says which end.
 	// At the end, the writing goes above the sign-off, a blank line after the quote.
-	const caret = document.querySelector("textarea[data-caret][autofocus]");
+	const caret = root.querySelector("textarea[data-caret][autofocus]");
 	if (caret && !touch && once(caret, "caret")) {
 		const sign = caret.value.lastIndexOf("\n-- \n");
 		const above = sign < 0 ? "" : caret.value.slice(0, sign).replace(/\n+$/, "");
@@ -273,7 +266,7 @@ const enhance = () => {
 		}
 	}
 
-	for (const d of document.querySelectorAll("details[data-rail-key]")) {
+	for (const d of root.querySelectorAll("details[data-rail-key]")) {
 		if (!once(d, "railkey")) {
 			continue;
 		}
@@ -311,7 +304,7 @@ const enhance = () => {
 
 	// Priority-plus toolbar: data-yield is "hide", "word", "split" (a group whose members move into the menu one by one), or by default a move into the overflow menu.
 	const phoneBar = () => document.documentElement.dataset.phone === "bar" && matchMedia("(width <= 600px)").matches;
-	for (const wrap of document.querySelectorAll(".actions-wrap")) {
+	for (const wrap of root.querySelectorAll(".actions-wrap")) {
 		if (fits.has(wrap)) {
 			fits.get(wrap).fit();
 			continue;
@@ -410,7 +403,7 @@ const enhance = () => {
 
 	// Without anchor positioning the UA sheet centres a popover in the viewport.
 	if (!CSS.supports("position-area", "block-end")) {
-		for (const panel of document.querySelectorAll("[popover].overflow-menu")) {
+		for (const panel of root.querySelectorAll("[popover].overflow-menu")) {
 			if (!once(panel, "popoverplace")) {
 				continue;
 			}
@@ -418,7 +411,7 @@ const enhance = () => {
 				if (event.newState !== "open") {
 					return;
 				}
-				const button = document.querySelector(`[popovertarget="${panel.id}"]`);
+				const button = root.querySelector(`[popovertarget="${panel.id}"]`);
 				if (!button) return;
 				const box = button.getBoundingClientRect();
 				const viewport = window.visualViewport;
@@ -454,7 +447,18 @@ enhance();
 if (location.hash === "#quick-add") {
 	document.getElementById("quick")?.focus();
 }
-document.addEventListener("htmx:load", enhance);
+// detail.target is the element the swap replaced, which is gone for outerHTML swaps;
+// the inserted element is the event's target (and detail.elt).
+// A tick's form is replaced by its own swap, so the submit-on-change binding is delegated:
+// a per-element listener would die with the element it was bound to.
+document.addEventListener("change", ev => {
+	const el = ev.target;
+	if (el && el.matches && el.matches("[data-submit-on-change]") && el.form) {
+		el.form.requestSubmit();
+	}
+});
+document.addEventListener("htmx:afterSwap", ev => enhance((ev.detail && ev.detail.elt) || ev.target || document));
+document.addEventListener("htmx:oobAfterSwap", ev => enhance((ev.detail && ev.detail.elt) || ev.target || document));
 
 // htmx lets a removed element's request run on; aborting it lets the server stop, as for a signature check.
 document.addEventListener("htmx:beforeCleanupElement", ev => {

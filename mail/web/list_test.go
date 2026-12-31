@@ -1410,6 +1410,23 @@ func TestAJoinedRowKeepsItsFolderAndContent(t *testing.T) {
 	}
 }
 
+// A clicked thread reads newest first, as the list does, not in reply-chain order.
+func TestAThreadReadsNewestFirst(t *testing.T) {
+	t.Parallel()
+	a := Alborz(t)
+	c := a.SignIn(t, User)
+	old := a.IMAP.Append(t, "INBOX", "From: a <a@example.org>\r\nTo: "+User+"\r\nSubject: thread old\r\nMessage-Id: <old@test>\r\nDate: Mon, 02 Nov 2026 09:00:00 +0000\r\n\r\nOld.\r\n")
+	a.IMAP.Append(t, "INBOX", "From: b <b@example.org>\r\nTo: "+User+"\r\nSubject: thread new\r\nMessage-Id: <new@test>\r\nIn-Reply-To: <old@test>\r\nDate: Mon, 02 Nov 2026 10:00:00 +0000\r\n\r\nNew.\r\n")
+	body := c.Page(t, "mail.mailbox", "INBOX", url.Values{"thread": {strconv.FormatUint(uint64(old), 10)}})
+	iOld, iNew := strings.Index(body, "thread old"), strings.Index(body, "thread new")
+	if iOld < 0 || iNew < 0 {
+		t.Fatalf("the thread page holds neither message")
+	}
+	if iNew > iOld {
+		t.Error("the thread lists the older message above the newer")
+	}
+}
+
 // A folder asked into the inbox shows on the account's own inbox page too, not only the merged one.
 func TestAJoinedFolderShowsOnTheAccountsOwnInbox(t *testing.T) {
 	t.Parallel()

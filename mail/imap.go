@@ -1298,7 +1298,13 @@ func oneThread(conn *imapclient.Client, mboxName string, algorithm imap.ThreadAl
 	for i, r := range want {
 		uids[i] = r.uid
 	}
-	return fetchProjectedRows(conn, mboxName, uids, want, listFetchOptions, "thread")
+	msgs, err = fetchProjectedRows(conn, mboxName, uids, want, listFetchOptions, "thread")
+	if err != nil {
+		return nil, err
+	}
+	// A thread reads as a conversation newest first, as the list does, not in reply-chain order.
+	slices.SortStableFunc(msgs, func(a, b IMAPMessage) int { return b.Date().Compare(a.Date()) })
+	return msgs, nil
 }
 
 // UIDs rise with arrival, so the highest is a thread's newest message.

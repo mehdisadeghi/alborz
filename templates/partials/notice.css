@@ -61,7 +61,8 @@ dialog.notice:not([open]) {
   animation: notice-in 120ms ease-out, notice-out 120ms ease-in 10s forwards;
 }
 
-.notice-done:is(:hover, :focus-within, :active) {
+/* Hover must not pause the in-animation: a toast that appears under a still cursor would stay at opacity 0. */
+.notice-done:is(:focus-within, :active) {
   animation-play-state: paused;
 }
 

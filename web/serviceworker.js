@@ -218,6 +218,9 @@ self.addEventListener("fetch", event => {
 		return;
 	}
 	if (request.method !== "GET") {
+		// A mutation changes a list; the saved copy of it is stale and must not
+		// answer an offline reload with the state it was saved in.
+		event.waitUntil(caches.delete(PAGES));
 		return;
 	}
 	// The shell is stamped with a digest, so a hit is the right file by

@@ -1490,26 +1490,96 @@ var sortKeys = map[string]struct {
 	"size":    {imapclient.SortKeySize, true},
 }
 
-func starredHalves(criteria *imap.SearchCriteria, reverse bool) (first, second *imap.SearchCriteria) {
+// starredUIDs joins the flagged and unflagged halves, flagged first when descending.
+// The flagged half is a UID SEARCH sorted by arrival date locally: a SORT over it
+// costs as much as over the whole folder, and the flagged set is small. The
+// unflagged half keeps one UID SORT. A criteria that already asks for, or
+// against, the flag makes the other half empty.
+func starredUIDs(conn *imapclient.Client, criteria *imap.SearchCriteria, reverse bool) ([]imap.UID, error) {
 	flagged := *criteria
 	flagged.Flag = append(append([]imap.Flag{}, criteria.Flag...), imap.FlagFlagged)
 	unflagged := *criteria
 	unflagged.NotFlag = append(append([]imap.Flag{}, criteria.NotFlag...), imap.FlagFlagged)
-	if !reverse {
-		return &unflagged, &flagged
+	byDate := []imapclient.SortCriterion{{Key: imapclient.SortKeyDate, Reverse: true}}
+	flaggedByDate := func() ([]imap.UID, error) {
+		data, err := conn.UIDSearch(&flagged, nil).Wait()
+		if err != nil {
+			return nil, fmt.Errorf("UID SEARCH failed: %v", err)
+		}
+		uids := data.AllUIDs()
+		if len(uids) == 0 {
+			return nil, nil
+		}
+		fetched, err := conn.Fetch(imap.UIDSetNum(uids...), &imap.FetchOptions{UID: true, InternalDate: true}).Collect()
+		if err != nil {
+			return nil, fmt.Errorf("failed to fetch starred dates: %v", err)
+		}
+		dates := make(map[imap.UID]time.Time, len(fetched))
+		for _, m := range fetched {
+			if m.UID != 0 {
+				dates[m.UID] = m.InternalDate
+			}
+		}
+		slices.SortFunc(uids, func(a, b imap.UID) int {
+			return dates[b].Compare(dates[a])
+		})
+		return uids, nil
 	}
-	return &flagged, &unflagged
+	unflaggedByDate := func() ([]imap.UID, error) {
+		nums, err := conn.UIDSort(&imapclient.SortOptions{SearchCriteria: &unflagged, SortCriteria: byDate}).Wait()
+		if err != nil {
+			return nil, fmt.Errorf("UID SORT failed: %v", err)
+		}
+		uids := make([]imap.UID, len(nums))
+		for i, n := range nums {
+			uids[i] = imap.UID(n)
+		}
+		return uids, nil
+	}
+	flaggedOnly := slices.Contains(criteria.Flag, imap.FlagFlagged)
+	unflaggedOnly := slices.Contains(criteria.NotFlag, imap.FlagFlagged)
+	if reverse {
+		if unflaggedOnly {
+			return unflaggedByDate()
+		}
+		uids, err := flaggedByDate()
+		if err != nil {
+			return nil, err
+		}
+		out := append([]imap.UID{}, uids...)
+		if !flaggedOnly {
+			rest, err := unflaggedByDate()
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, rest...)
+		}
+		return out, nil
+	}
+	if !flaggedOnly {
+		uids, err := unflaggedByDate()
+		if err != nil {
+			return nil, err
+		}
+		out := append([]imap.UID{}, uids...)
+		if !unflaggedOnly {
+			rest, err := flaggedByDate()
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, rest...)
+		}
+		return out, nil
+	}
+	return flaggedByDate()
 }
 
 func sortedUIDs(conn *imapclient.Client, criteria *imap.SearchCriteria, sort string, reverse bool) ([]imap.UID, error) {
-	var cmds []*imapclient.SortCommand
 	if sort == "starred" {
-		first, second := starredHalves(criteria, reverse)
-		byDate := []imapclient.SortCriterion{{Key: imapclient.SortKeyDate, Reverse: true}}
-		cmds = append(cmds,
-			conn.UIDSort(&imapclient.SortOptions{SearchCriteria: first, SortCriteria: byDate}),
-			conn.UIDSort(&imapclient.SortOptions{SearchCriteria: second, SortCriteria: byDate}))
-	} else {
+		return starredUIDs(conn, criteria, reverse)
+	}
+	var cmds []*imapclient.SortCommand
+	{
 		cmds = append(cmds, conn.UIDSort(&imapclient.SortOptions{SearchCriteria: criteria,
 			SortCriteria: []imapclient.SortCriterion{{Key: sortKeys[sort].key, Reverse: reverse}}}))
 	}

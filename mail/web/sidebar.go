@@ -270,6 +270,13 @@ func (p *plugin) handleMerged(ctx *web.Context) error {
 		}
 	}
 	to := ctx.NextOr(ctx.Path("mail.mailbox", "INBOX"))
-	// The rail and the list come back holding what was chosen.
-	return ctx.SaveQuietRedirect(mail.ChooseMerged(ctx.Request().Context(), ctx.Login, form["shown"], form["merged"]), to)
+	// The rail and the list come back holding what was chosen. The merged
+	// membership is in the listing keys, but a choice that reverts to a
+	// previously seen key would serve what is held; drop it so the page
+	// the redirect lands on reads the new membership.
+	err = mail.ChooseMerged(ctx.Request().Context(), ctx.Login, form["shown"], form["merged"])
+	if err == nil {
+		p.DropListings(ctx.Login.Username())
+	}
+	return ctx.SaveQuietRedirect(err, to)
 }

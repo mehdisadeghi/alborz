@@ -24,8 +24,15 @@ import (
 // of the list without it.
 func mergedKey(role string, spec listingSpec, settings *Settings) string {
 	key := listingView("#"+role, spec.query, spec.view, spec.sortKey, spec.sortDir, spec.algo)
-	if role == "INBOX" && len(settings.MergedIn) > 0 {
-		key += "|join=" + strings.Join(settings.MergedIn, ",")
+	if role == "INBOX" {
+		if len(settings.MergedIn) > 0 {
+			key += "|join=" + strings.Join(settings.MergedIn, ",")
+		}
+		// Leaving a role out changes which accounts feed the merged folder,
+		// so the key must name it, or a tick serves the list as held.
+		if len(settings.Unmerged) > 0 {
+			key += "|unmerged=" + strings.Join(settings.Unmerged, ",")
+		}
 	}
 	return key
 }

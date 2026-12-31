@@ -92,6 +92,12 @@ func (p *Mailboxes) accountChanged(user string) {
 	p.listings.evictAll(user)
 }
 
+// DropListings evicts the account's held listings, after a change that
+// re-shapes them (a merged-folder choice), so the next page reads fresh.
+func (p *Mailboxes) DropListings(user string) {
+	p.listings.evictAll(user)
+}
+
 // ForgetAccount drops what is kept of an account that signed out.
 func (p *Mailboxes) ForgetAccount(user string) {
 	p.listings.evictAll(user)

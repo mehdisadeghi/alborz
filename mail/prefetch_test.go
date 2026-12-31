@@ -12,20 +12,58 @@ import (
 	"github.com/emersion/go-imap/v2/imapclient"
 )
 
+// A held message answers for each part it holds and no other, and a second
+// part joins the first instead of replacing it.
+func TestBodyHoldsEachFetchedPart(t *testing.T) {
+	bc := newBodyCache(bodyKeepFor)
+	k := bodyKey{user: "u", mbox: "INBOX", validity: 1, uid: 7}
+	bc.observe(k.user, k.mbox, k.validity)
+	text, html := []int{1}, []int{2}
+	token := bc.claim(k, text)
+	bc.put(k.user, k.mbox, k.validity, token, &cachedBody{
+		parts: map[string]*imapclient.FetchMessageBuffer{partKey(text): {UID: k.uid}}, part: text})
+	if bc.current(k.user, k.mbox, k.uid, html) != nil {
+		t.Fatal("an unheld part answered from the cache")
+	}
+	token = bc.claim(k, html)
+	bc.put(k.user, k.mbox, k.validity, token, &cachedBody{
+		parts: map[string]*imapclient.FetchMessageBuffer{partKey(html): {UID: k.uid}}, part: html})
+	for _, part := range [][]int{text, html} {
+		if b := bc.current(k.user, k.mbox, k.uid, part); b == nil || !b.holds(part) {
+			t.Fatalf("held part %v did not answer", part)
+		}
+	}
+	if b := bc.current(k.user, k.mbox, k.uid, nil); b == nil || !slicesEqual(b.part, text) {
+		t.Fatal("an unnamed open did not keep the first part held")
+	}
+}
+
+func slicesEqual(a, b []int) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
 func TestBodyIdentityAndFlagWrite(t *testing.T) {
 	bc := newBodyCache(bodyKeepFor)
 	k := bodyKey{user: "u", mbox: "INBOX", validity: 1, uid: 7}
 	part := []int{1}
 	bc.observe(k.user, k.mbox, k.validity)
 	token := bc.claim(k, part)
-	bc.put(k.user, k.mbox, k.validity, token, &cachedBody{buf: &imapclient.FetchMessageBuffer{UID: k.uid}, part: part})
+	bc.put(k.user, k.mbox, k.validity, token, &cachedBody{parts: map[string]*imapclient.FetchMessageBuffer{partKey(part): {UID: k.uid}}, part: part})
 	if bc.entries[bodyKey{k.user, k.mbox, 2, k.uid}] != nil {
 		t.Fatal("body survived a UIDVALIDITY change")
 	}
 	bc.flags(k.user, k.mbox, []imap.UID{k.uid}, imap.StoreFlagsAdd, []imap.Flag{imap.FlagFlagged})
-	bc.put(k.user, k.mbox, k.validity, token, &cachedBody{buf: &imapclient.FetchMessageBuffer{UID: k.uid}, part: part})
+	bc.put(k.user, k.mbox, k.validity, token, &cachedBody{parts: map[string]*imapclient.FetchMessageBuffer{partKey(part): {UID: k.uid}}, part: part})
 	b := bc.current(k.user, k.mbox, k.uid, part)
-	if b == nil || len(b.buf.Flags) != 1 || b.buf.Flags[0] != imap.FlagFlagged {
+	if b == nil || len(b.parts[partKey(part)].Flags) != 1 || b.parts[partKey(part)].Flags[0] != imap.FlagFlagged {
 		t.Fatal("prefetch overwrote confirmed flags")
 	}
 }
@@ -35,7 +73,7 @@ func TestBodyExpiresUnread(t *testing.T) {
 	bc.observe("u", "INBOX", 1)
 	for _, uid := range []imap.UID{7, 8} {
 		token := bc.claim(bodyKey{"u", "INBOX", 1, uid}, []int{1})
-		bc.put("u", "INBOX", 1, token, &cachedBody{buf: &imapclient.FetchMessageBuffer{UID: uid}, part: []int{1}})
+		bc.put("u", "INBOX", 1, token, &cachedBody{parts: map[string]*imapclient.FetchMessageBuffer{partKey([]int{1}): {UID: uid}}, part: []int{1}})
 	}
 	bc.entries[bodyKey{"u", "INBOX", 1, 7}].lastUse = time.Now().Add(-bodyKeepFor - time.Second)
 	bc.entries[bodyKey{"u", "INBOX", 1, 8}].lastUse = time.Now().Add(-bodyKeepFor + time.Minute)
@@ -88,7 +126,7 @@ func TestMailboxResetInvalidatesBodiesAndPendingWrites(t *testing.T) {
 	k := bodyKey{user: "u", mbox: "INBOX", validity: 1, uid: 7}
 	bc.observe(k.user, k.mbox, k.validity)
 	token := bc.claim(k, []int{1})
-	bc.put(k.user, k.mbox, k.validity, token, &cachedBody{buf: &imapclient.FetchMessageBuffer{UID: k.uid}, part: []int{1}})
+	bc.put(k.user, k.mbox, k.validity, token, &cachedBody{parts: map[string]*imapclient.FetchMessageBuffer{partKey([]int{1}): {UID: k.uid}}, part: []int{1}})
 	bc.seen[k] = 1
 	if bc.current(k.user, k.mbox, k.uid, nil) == nil {
 		t.Fatal("body requires a listing")
@@ -99,7 +137,7 @@ func TestMailboxResetInvalidatesBodiesAndPendingWrites(t *testing.T) {
 	}
 	bc.seen[k] = 2
 	bc.observe(k.user, k.mbox, 2)
-	bc.put(k.user, k.mbox, k.validity, token, &cachedBody{buf: &imapclient.FetchMessageBuffer{UID: k.uid}, part: []int{1}})
+	bc.put(k.user, k.mbox, k.validity, token, &cachedBody{parts: map[string]*imapclient.FetchMessageBuffer{partKey([]int{1}): {UID: k.uid}}, part: []int{1}})
 	if bc.current(k.user, k.mbox, k.uid, nil) != nil || bc.seen[k] != 0 || bc.fetching[k] != 0 {
 		t.Fatal("mailbox reset retained old identities")
 	}
@@ -125,13 +163,13 @@ func TestRemovedBodyCannotReturnFromPrefetch(t *testing.T) {
 	for _, uid := range []imap.UID{7, 8} {
 		k := bodyKey{"u", "INBOX", 1, uid}
 		token := bc.claim(k, []int{1})
-		bc.put("u", "INBOX", 1, token, &cachedBody{buf: &imapclient.FetchMessageBuffer{UID: uid}, part: []int{1}})
+		bc.put("u", "INBOX", 1, token, &cachedBody{parts: map[string]*imapclient.FetchMessageBuffer{partKey([]int{1}): {UID: uid}}, part: []int{1}})
 		bc.seen[k] = token
 	}
 	k := bodyKey{"u", "INBOX", 1, 7}
 	token := bc.fetching[k]
 	bc.discard("u", "INBOX", []imap.UID{7})
-	bc.put("u", "INBOX", 1, token, &cachedBody{buf: &imapclient.FetchMessageBuffer{UID: 7}, part: []int{1}})
+	bc.put("u", "INBOX", 1, token, &cachedBody{parts: map[string]*imapclient.FetchMessageBuffer{partKey([]int{1}): {UID: 7}}, part: []int{1}})
 	if bc.current("u", "INBOX", 7, nil) != nil || bc.seen[k] != 0 {
 		t.Fatal("removed message retained a body or pending read")
 	}

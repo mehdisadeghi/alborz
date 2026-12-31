@@ -503,6 +503,23 @@ type Opened struct {
 	validity uint32
 }
 
+// otherAlternative names the message's other top-level alternative part when the
+// requested part is one of text or HTML, and nil otherwise.
+func otherAlternative(msg *IMAPMessage, partPath []int) []int {
+	if hp := msg.HTMLPart(); hp != nil && slices.Equal(hp.Path, partPath) {
+		if tp := msg.TextPart(); tp != nil && !slices.Equal(tp.Path, partPath) {
+			return tp.Path
+		}
+		return nil
+	}
+	if tp := msg.TextPart(); tp != nil && slices.Equal(tp.Path, partPath) {
+		if hp := msg.HTMLPart(); hp != nil && !slices.Equal(hp.Path, partPath) {
+			return hp.Path
+		}
+	}
+	return nil
+}
+
 // Read reads a message for its page, from what is held where it can; MarkRead marks it read.
 func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 	// Read before the message's IMAP work: it may sample the inbox, and the login lock is not reentrant.
@@ -552,7 +569,7 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 		sb.Active = sb.Statuses[r.Mailbox]
 	}
 	if held != nil {
-		if msg, part, err = messagePart(held.buf, r.Mailbox, r.UID, partPath, true); err != nil {
+		if msg, part, err = messagePart(held.parts[partKey(partPath)], r.Mailbox, r.UID, partPath, true); err != nil {
 			return nil, err
 		}
 		permanentFlags = held.permanent
@@ -569,6 +586,11 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 	if cached != nil {
 		threadAlgorithm = cached.threadAlgorithm
 	}
+	// A fetch made for this open holds both alternatives, so the other tab asks nothing.
+	var bodyToken uint64
+	if held == nil {
+		bodyToken = p.bodies.claim(bodyKey{r.Login.Username(), r.Mailbox, p.mailboxValidity(r.Login.Username(), r.Mailbox), r.UID}, partPath)
+	}
 	if held == nil || sb.Active == nil || (!deferred && (!placed || needsThread())) {
 		err = r.Login.DoIMAPContext(ctx, alborz.RoundTripTimeout, func(c *imapclient.Client) error {
 			var load *sidebarLoad
@@ -580,7 +602,14 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 				sent = sentFolder(load.sb.Mailboxes)
 			}
 			if held == nil {
-				if msg, part, err = fetchMessagePart(c, r.Mailbox, r.UID, partPath, true); err != nil {
+				if err := ensureMailboxSelected(c, r.Mailbox); err != nil {
+					return err
+				}
+				raw, err := fetchOne(c, r.UID, partFetchOptionsUpTo(partPath, partReadMax))
+				if err != nil {
+					return err
+				}
+				if msg, part, err = messagePart(raw, r.Mailbox, r.UID, partPath, true); err != nil {
 					return err
 				}
 				validity = p.mailboxValidity(r.Login.Username(), r.Mailbox)
@@ -589,7 +618,39 @@ func (p *Mailboxes) Read(ctx context.Context, r ReadAsk) (*Opened, error) {
 						validity = st.UIDValidity
 					}
 				}
-				if hp := msg.HTMLPart(); hp != nil && !slices.Equal(hp.Path, partPath) && hp.Size <= linkPartMax {
+				if validity != 0 {
+					p.mailboxIdentified(r.Login.Username(), r.Mailbox, validity)
+				}
+				// The other alternative, fetched in this turn and held with this one,
+				// so the tab it opens asks the server nothing. The HTML part's links
+				// ride the same fetch when it is the sibling.
+				sibling := otherAlternative(msg, partPath)
+				heldSibling := false
+				if sibling != nil {
+					bound := int64(partReadMax)
+					if hp := msg.HTMLPart(); hp != nil && slices.Equal(hp.Path, sibling) && hp.Size <= linkPartMax {
+						bound = linkPartMax
+					}
+					sibRaw, serr := fetchOne(c, r.UID, partFetchOptionsUpTo(sibling, bound))
+					if serr == nil {
+						if _, sibPart, perr := messagePart(sibRaw, r.Mailbox, r.UID, sibling, true); perr == nil {
+							if hp := msg.HTMLPart(); hp != nil && slices.Equal(hp.Path, sibling) {
+								htmlPart = sibPart
+							}
+							if bodyToken != 0 {
+								p.bodies.put(r.Login.Username(), r.Mailbox, validity, bodyToken, &cachedBody{
+									parts: map[string]*imapclient.FetchMessageBuffer{partKey(partPath): raw, partKey(sibling): sibRaw},
+									part:  partPath, permanent: c.Mailbox().PermanentFlags})
+								heldSibling = true
+							}
+						}
+					}
+				}
+				if bodyToken != 0 && !heldSibling {
+					p.bodies.put(r.Login.Username(), r.Mailbox, validity, bodyToken, &cachedBody{
+						parts: map[string]*imapclient.FetchMessageBuffer{partKey(partPath): raw}, part: partPath, permanent: c.Mailbox().PermanentFlags})
+				}
+				if hp := msg.HTMLPart(); hp != nil && !slices.Equal(hp.Path, partPath) && hp.Size <= linkPartMax && htmlPart == nil {
 					_, htmlPart, err = fetchMessagePartUpTo(c, r.Mailbox, r.UID, hp.Path, linkPartMax)
 					if err != nil {
 						htmlPart = nil

@@ -4,6 +4,8 @@ import (
 	"log"
 	"maps"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -32,11 +34,22 @@ type bodyKey struct {
 }
 
 type cachedBody struct {
-	validity  uint32
-	buf       *imapclient.FetchMessageBuffer
-	part      []int
+	validity uint32
+	// parts holds one fetched buffer per part path, so switching between a
+	// message's alternatives asks the server nothing.
+	parts     map[string]*imapclient.FetchMessageBuffer
+	part      []int // the first part held, what an unnamed open shows
 	permanent []imap.Flag
 	lastUse   time.Time
+}
+
+// partKey names a part path in a cachedBody's parts.
+func partKey(path []int) string {
+	l := make([]string, len(path))
+	for i, n := range path {
+		l[i] = strconv.Itoa(n)
+	}
+	return strings.Join(l, ".")
 }
 
 type mailboxKey struct{ user, mailbox string }
@@ -64,7 +77,7 @@ func (bc *bodyCache) claim(k bodyKey, part []int) uint64 {
 	}
 	bc.mu.Lock()
 	defer bc.mu.Unlock()
-	if b := bc.entries[k]; b != nil && slices.Equal(b.part, part) || bc.fetching[k] != 0 {
+	if b := bc.entries[k]; b != nil && b.holds(part) || bc.fetching[k] != 0 {
 		return 0
 	}
 	bc.next++
@@ -72,16 +85,37 @@ func (bc *bodyCache) claim(k bodyKey, part []int) uint64 {
 	return bc.next
 }
 
+func (b *cachedBody) holds(part []int) bool {
+	_, ok := b.parts[partKey(part)]
+	return ok
+}
+
 func (bc *bodyCache) put(user, mbox string, validity uint32, token uint64, b *cachedBody) {
 	bc.mu.Lock()
 	defer bc.mu.Unlock()
-	k := bodyKey{user, mbox, validity, b.buf.UID}
+	var uid imap.UID
+	for _, buf := range b.parts {
+		uid = buf.UID
+		break
+	}
+	k := bodyKey{user, mbox, validity, uid}
 	if token == 0 || bc.fetching[k] != token || bc.validity[mailboxKey{user, mbox}] != validity {
 		return
 	}
 	b.validity = validity
 	b.lastUse = time.Now()
+	if held := bc.entries[k]; held != nil {
+		// A second part of a held message joins it instead of replacing it.
+		for key, buf := range b.parts {
+			if _, ok := held.parts[key]; !ok {
+				held.parts[key] = buf
+			}
+		}
+		held.lastUse = b.lastUse
+		b = held
+	}
 	bc.entries[k] = b
+	delete(bc.fetching, k)
 	held, bytes := 0, 0
 	for k, e := range bc.entries {
 		if time.Since(e.lastUse) > bc.keepFor {
@@ -142,17 +176,22 @@ func (bc *bodyCache) flags(user, mbox string, uids []imap.UID, op imap.StoreFlag
 			continue
 		}
 		updated := *b
-		buf := *b.buf
-		buf.Flags = changedFlags(buf.Flags, op, flags)
-		updated.buf = &buf
+		updated.parts = make(map[string]*imapclient.FetchMessageBuffer, len(b.parts))
+		for key, buf := range b.parts {
+			dup := *buf
+			dup.Flags = changedFlags(dup.Flags, op, flags)
+			updated.parts[key] = &dup
+		}
 		bc.entries[k] = &updated
 	}
 }
 
 func (b *cachedBody) size() int {
 	n := 0
-	for _, part := range b.buf.BodySection {
-		n += len(part.Bytes)
+	for _, buf := range b.parts {
+		for _, part := range buf.BodySection {
+			n += len(part.Bytes)
+		}
 	}
 	return n
 }
@@ -227,7 +266,7 @@ func (p *Mailboxes) prefetchBodies(s *alborz.Login, preferHTML bool, mbox string
 					}
 					permanent := c.Mailbox().PermanentFlags
 					for _, msg := range msgs {
-						p.bodies.put(user, mbox, validity, claimed[bodyKey{user, mbox, validity, msg.UID}], &cachedBody{buf: msg, part: path, permanent: permanent})
+						p.bodies.put(user, mbox, validity, claimed[bodyKey{user, mbox, validity, msg.UID}], &cachedBody{parts: map[string]*imapclient.FetchMessageBuffer{partKey(path): msg}, part: path, permanent: permanent})
 						if parsed, part, perr := messagePart(msg, mbox, msg.UID, path, true); perr == nil {
 							p.indexOpened(user, mbox, validity, parsed, part)
 						}
@@ -287,7 +326,7 @@ func (bc *bodyCache) current(user, mailbox string, uid imap.UID, part []int) *ca
 		delete(bc.entries, k)
 		return nil
 	}
-	if b == nil || (len(part) != 0 && !slices.Equal(b.part, part)) {
+	if b == nil || (len(part) != 0 && !b.holds(part)) {
 		return nil
 	}
 	b.lastUse = time.Now()

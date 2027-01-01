@@ -97,6 +97,22 @@ func (r Reader) Short(t time.Time) string {
 	return locale.Sprintf(r.Lang, r.t("date.short"), day, month)
 }
 
+// Span dates a multi-day span first day – last day. Within one calendar
+// year both ends drop the year, so a span in a past year still reads
+// compactly; across years both carry it.
+func (r Reader) Span(first, last time.Time) string {
+	_, fy, _, _ := r.calendarDate(first)
+	_, ly, _, _ := r.calendarDate(last)
+	if fy != ly {
+		return r.Short(first) + " – " + r.Short(last)
+	}
+	bare := func(t time.Time) string {
+		cal, _, m, day := r.calendarDate(t)
+		return locale.Sprintf(r.Lang, r.t("date.short"), day, r.ShortMonth(cal, m))
+	}
+	return bare(first) + " – " + bare(last)
+}
+
 // ShortDay is Short led by the weekday, for a title too narrow for Long.
 func (r Reader) ShortDay(t time.Time) string {
 	weekday := r.t(fmt.Sprintf("calendar.weekdayshort.%d", r.In(t).Weekday()))

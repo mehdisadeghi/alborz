@@ -47,7 +47,7 @@
 {{ $href = from $href $base.GlobalData.URL.RequestURI }}
 {{ $addedby := "" }}{{ with call $base.AddedBy .Account .Path }}{{ $addedby = $base.Tf "share.addedby" . }}{{ end }}
 {{ $staraction := "" }}{{ if not $obj.ReadOnly }}{{ $staraction = printf "%s%s" (url "calendar.event.color" $obj.Path) (account "?" $obj.Account) }}{{ end }}
-{{ $date := "" }}{{ $dateTitle := "" }}{{ if $.dated }}{{ $date = $base.GlobalData.ShortDate .Start }}{{ $dateTitle = $base.GlobalData.LongDate .Start }}{{ with $base.GlobalData.SecondaryDate .Start }}{{ $dateTitle = printf "%s (%s)" $dateTitle . }}{{ end }}{{ if .MultiDay }}{{ $date = printf "%s – %s" $date ($base.GlobalData.ShortDate .Last) }}{{ $dateTitle = printf "%s – %s" $dateTitle ($base.GlobalData.LongDate .Last) }}{{ end }}{{ end }}
+{{ $date := "" }}{{ $dateTitle := "" }}{{ if $.dated }}{{ $date = $base.GlobalData.ShortDate .Start }}{{ $dateTitle = $base.GlobalData.LongDate .Start }}{{ with $base.GlobalData.SecondaryDate .Start }}{{ $dateTitle = printf "%s (%s)" $dateTitle . }}{{ end }}{{ if .MultiDay }}{{ $date = $base.GlobalData.SpanDate .First .Last }}{{ $dateTitle = printf "%s – %s" $dateTitle ($base.GlobalData.LongDate .Last) }}{{ end }}{{ end }}
 {{ $collection := call $base.CollectionFor .Account .Path }}
 {{ template "event-row" (dict
    "href" $href

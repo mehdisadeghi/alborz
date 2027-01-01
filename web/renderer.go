@@ -196,6 +196,9 @@ func (g *GlobalRenderData) FormatDate(t time.Time) string { return g.dates().Ful
 
 func (g *GlobalRenderData) ShortDate(t time.Time) string { return g.dates().Short(t) }
 
+// SpanDate dates a multi-day span first day – last day.
+func (g *GlobalRenderData) SpanDate(first, last time.Time) string { return g.dates().Span(first, last) }
+
 func (g *GlobalRenderData) ShortDay(t time.Time) string { return g.dates().ShortDay(t) }
 
 // ThisYear is the year the reader's calendar counts now, in their digits.

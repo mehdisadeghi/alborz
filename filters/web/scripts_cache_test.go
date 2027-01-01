@@ -18,8 +18,11 @@ func TestScriptsCacheServesFreshAndDropsOnForget(t *testing.T) {
 	scriptsCache.Lock()
 	scriptsCache.byAccount["cache-test@example.org"] = scriptsEntry{at: time.Now().Add(-scriptsCacheFor - time.Second)}
 	scriptsCache.Unlock()
-	if _, ok := cachedScripts("cache-test@example.org"); ok {
-		t.Fatal("stale entry served")
+	if _, fresh := cachedScripts("cache-test@example.org"); fresh {
+		t.Fatal("stale entry reported fresh")
+	}
+	if _, ok := heldScripts("cache-test@example.org"); !ok {
+		t.Fatal("stale entry not held")
 	}
 	forgetScripts("cache-test@example.org")
 }

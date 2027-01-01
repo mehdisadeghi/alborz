@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"sync"
 
 	"git.mehdix.org/alborz"
 	"git.mehdix.org/alborz/filters"
@@ -120,13 +121,37 @@ func handleListFilters(ctx *web.Context) error {
 		PageData: *web.NewPageData(ctx, ctx.T("filters.title"), rail(ctx)),
 		Accounts: sieveAccounts(ctx),
 	}
-	unreachable := 0
+	// Each account's ManageSieve dial is independent; asking them in turn
+	// made the cold list wait on every server at once.
+	type fetched struct {
+		group AccountFilters
+		err   error
+	}
+	pending := make([]func() fetched, 0, len(data.Accounts))
 	for _, account := range data.Accounts {
 		if ctx.URLAccount() != "" && account.Username != ctx.URLAccount() {
 			continue
 		}
 		login := ctx.LoginFor(account.Username)
-		group, err := listScripts(login, ctx.Server.SieveHost(login.Domain()))
+		server := ctx.Server.SieveHost(login.Domain())
+		pending = append(pending, func() fetched {
+			group, err := listScripts(login, server)
+			return fetched{group, err}
+		})
+	}
+	results := make([]fetched, len(pending))
+	var wg sync.WaitGroup
+	for i, ask := range pending {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			results[i] = ask()
+		}()
+	}
+	wg.Wait()
+	unreachable := 0
+	for _, r := range results {
+		group, err := r.group, r.err
 		explain(ctx, &group)
 		if err != nil {
 			// An unreachable filter server is news about that server, not a fault here.

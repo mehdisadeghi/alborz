@@ -64,8 +64,8 @@ type Display struct {
 	Status []string
 	// Addons names the add-ons turned on.
 	Addons []string
-	// PhoneBar puts the sections and the primary action at the bottom of a phone screen.
-	PhoneBar bool
+	// PhoneBarOff is negative so the phone bar is on unless the reader turns it off.
+	PhoneBarOff bool
 	// Accent is the reader's chosen accent colour as #rrggbb; empty uses the theme's.
 	Accent string
 }

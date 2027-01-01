@@ -319,7 +319,7 @@ func (ctx *Context) profileDiff(theirs, ours alborz.Profile) []profileChange {
 	add("settings.place", func(p alborz.Profile) string { return or(p.Place.Name, "settings.placenone") })
 	// Its labels are the clock add-on's, as the place's are the weather's: a build without it sets none.
 	add("settings.clocks", func(p alborz.Profile) string { return or(strings.Join(p.Clocks, ", "), "settings.clocksnone") })
-	add("settings.phonebar", func(p alborz.Profile) string { return onOff(p.Display.PhoneBar) })
+	add("settings.phonebar", func(p alborz.Profile) string { return onOff(!p.Display.PhoneBarOff) })
 	add("settings.language", func(p alborz.Profile) string {
 		return or(locale.Name(p.Display.Language), "settings.langauto")
 	})

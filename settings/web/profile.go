@@ -105,7 +105,7 @@ func handleProfile(ctx *web.Context) error {
 			Accent:           accent,
 			Themes:           ctx.Themes(),
 			AlignByScript:    p.Display.AlignByScript,
-			PhoneBar:         p.Display.PhoneBar,
+			PhoneBar:         !p.Display.PhoneBarOff,
 			ShowAccountNames: !p.Display.HideAccountNames,
 			TextSize:         p.Display.TextSize,
 			Segments:         segments(ctx),
@@ -255,7 +255,7 @@ func handleProfile(ctx *web.Context) error {
 	p.Display.Status = chosen(p.Display.Status, segments(ctx), sent["status"])
 	p.Display.Addons = chosen(p.Display.Addons, addons(ctx), sent["addon"])
 	if _, ok := sent["phone_bar"]; ok || sent["account_preferences"] != nil {
-		p.Display.PhoneBar = ctx.FormValue("phone_bar") != ""
+		p.Display.PhoneBarOff = ctx.FormValue("phone_bar") == ""
 	}
 	var lockAfter time.Duration
 	if v, ok := given("lock_minutes"); ok {

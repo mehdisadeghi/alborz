@@ -35,7 +35,7 @@
         {{ $first := "" }}{{ with .addrs }}{{ $first = (index . 0).Addr }}{{ end }}
         {{ if $first }}
         <a href="{{ localhref (printf "%s?query=%s%s" (url "mail.mailbox" .mbox) (printf "%s:%s" .key $first | qv) (account "&" .account)) }}" title="{{.title}}">{{.text}}</a>
-        {{ else }}{{.text}}{{ end }}
+        {{- else }}{{.text}}{{ end -}}
       {{end}}
 
 {{ define "message-block-form" }}

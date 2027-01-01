@@ -142,11 +142,9 @@ func handleListFilters(ctx *web.Context) error {
 	results := make([]fetched, len(pending))
 	var wg sync.WaitGroup
 	for i, ask := range pending {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			results[i] = ask()
-		}()
+		})
 	}
 	wg.Wait()
 	unreachable := 0

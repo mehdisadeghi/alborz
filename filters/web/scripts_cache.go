@@ -128,7 +128,7 @@ func refreshScripts(login *alborz.Login, server string) {
 			delete(scriptsCache.refreshing, login.Username())
 			scriptsCache.Unlock()
 		}()
-		askScripts(login, server)
+		_, _ = askScripts(login, server)
 	}()
 }
 

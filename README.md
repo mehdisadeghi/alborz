@@ -41,7 +41,7 @@ anything a server cannot store.
 - PGP/MIME and S/MIME signature verification
 - Web Push notifications and background reminders
 - Session list with remote sign-out
-- RTL and LTR; Arabic, English, French, German, Persian and Spanish
+- RTL and LTR; Albanian, Arabic, English, French, German, Persian and Spanish
 - Solar Hijri calendar alongside Gregorian
 - mbox and .eml import and export
 - Drag-and-drop mail import

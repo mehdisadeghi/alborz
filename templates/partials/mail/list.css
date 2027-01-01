@@ -11,12 +11,34 @@
 
 /* The row's button carries the hit area and starts where the header's star
    does; the chevron follows it. */
-.message-list-flags > form {
+.message-list-flags > form,
+.message-list-pin .row-pin {
   flex: none;
   display: flex;
 }
 
-.message-list-unread.message-list-flags .flag-button:not(:disabled):not([aria-disabled="true"]):not(.is-disabled):hover {
+.message-row .message-list-pin {
+  justify-content: center;
+}
+
+/* A dim pin offers the action; a lit pin is the visible state. Keep the
+   button and its accessible label at full contrast. */
+.message-list-flags .pin-button.flag-button,
+.message-list-pin .pin-button.flag-button {
+  color: var(--fg);
+}
+
+.pin-button > span[aria-hidden="true"] {
+  opacity: 0.45;
+}
+
+.pin-button.is-pinned > span[aria-hidden="true"],
+.pin-button:hover > span[aria-hidden="true"],
+.pin-button:focus-visible > span[aria-hidden="true"] {
+  opacity: 1;
+}
+
+.message-list-unread:is(.message-list-flags, .message-list-pin) .flag-button:not(:disabled):not([aria-disabled="true"]):not(.is-disabled):hover {
   background: var(--bg-active);
 }
 
@@ -85,7 +107,7 @@
      takes the rest, dates and sizes fit their content (and Solar Hijri dates). */
   grid-template-columns:
     var(--check-track) var(--star-track) minmax(12ch, 22ch)
-    minmax(0, 1fr) max-content max-content;
+    minmax(0, 1fr) max-content max-content max-content;
   grid-template-rows: auto;
 }
 
@@ -93,7 +115,7 @@
   .message-grid {
     grid-template-columns:
       var(--check-track) var(--star-track) minmax(10ch, 18ch)
-      minmax(0, 1fr) max-content;
+      minmax(0, 1fr) max-content max-content;
   }
 
   /* Hide the size column without changing the shared cell layout. */
@@ -132,10 +154,10 @@
   /* Actions stay beside the title; the meaningful date sits below them. */
   .message-row {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) max-content;
+    grid-template-columns: auto minmax(0, 1fr) max-content max-content;
     grid-template-areas:
-      "check sender  flags"
-      "check subject date";
+      "check sender  flags pin"
+      "check subject date  .";
     column-gap: 0.5rem;
     padding-inline: 0.5rem;
     padding-block: var(--space-2);
@@ -177,9 +199,27 @@
 
   .message-list-flags {
     grid-area: flags;
-    align-self: start;
+    /* The date can widen this column past its content: keep the star at the
+       column's end, beside the pin. */
+    place-self: start end;
     justify-content: flex-end;
     padding-inline-end: 0.15rem;
+  }
+
+  .message-list-pin {
+    grid-area: pin;
+    place-self: start end;
+    margin-inline-start: calc(-1 * var(--space-2));
+  }
+
+  .message-list-pin .pin-button.flag-button {
+    width: 1.25rem;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    min-height: 0;
+    padding: 0;
+    font-size: 10pt;
+    line-height: 1;
   }
 
   /* The glyph matches the text and the button widens, keeping the row short and the target easy. */

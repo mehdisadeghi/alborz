@@ -288,6 +288,24 @@ func unifiedLess(sortKey string, reverse bool) func(a, b IMAPMessage) int {
 	byDate := func(a, b IMAPMessage) int {
 		return b.Date().Compare(a.Date())
 	}
+	withPins := func(less func(a, b IMAPMessage) int) func(a, b IMAPMessage) int {
+		return func(a, b IMAPMessage) int {
+			ap, bp := a.Pinned(), b.Pinned()
+			if ap != bp {
+				if ap {
+					return -1
+				}
+				return 1
+			}
+			return less(a, b)
+		}
+	}
+	size := func(m IMAPMessage) int64 {
+		if m.FetchMessageBuffer == nil {
+			return 0
+		}
+		return m.RFC822Size
+	}
 	var cmp func(a, b IMAPMessage) int
 	switch sortKey {
 	case "from":
@@ -300,10 +318,11 @@ func unifiedLess(sortKey string, reverse bool) func(a, b IMAPMessage) int {
 		}
 	case "size":
 		cmp = func(a, b IMAPMessage) int {
+			as, bs := size(a), size(b)
 			switch {
-			case a.RFC822Size < b.RFC822Size:
+			case as < bs:
 				return -1
-			case a.RFC822Size > b.RFC822Size:
+			case as > bs:
 				return 1
 			}
 			return 0
@@ -325,11 +344,11 @@ func unifiedLess(sortKey string, reverse bool) func(a, b IMAPMessage) int {
 		}
 	default:
 		if reverse {
-			return func(a, b IMAPMessage) int { return byDate(a, b) }
+			return withPins(func(a, b IMAPMessage) int { return byDate(a, b) })
 		}
-		return func(a, b IMAPMessage) int { return -byDate(a, b) }
+		return withPins(func(a, b IMAPMessage) int { return -byDate(a, b) })
 	}
-	return func(a, b IMAPMessage) int {
+	return withPins(func(a, b IMAPMessage) int {
 		c := cmp(a, b)
 		if reverse {
 			c = -c
@@ -338,7 +357,7 @@ func unifiedLess(sortKey string, reverse bool) func(a, b IMAPMessage) int {
 			return c
 		}
 		return byDate(a, b)
-	}
+	})
 }
 
 func (p *Mailboxes) fetchUnifiedAccount(c *imapclient.Client, user, folder string, spec listingSpec, settings *Settings, window int, fields rowFields, withSnap bool) (*listingEntry, error) {
@@ -552,18 +571,22 @@ func (p *Mailboxes) fetchRows(c *imapclient.Client, user, folder string, spec li
 		}
 		if !local {
 			e.headersOnly = spec.query != "" && !SearchesIndex(c, settings)
-			if err = ensureMailboxSelected(c, folder); err != nil {
-				return nil, err
-			}
+		}
+		if err = ensureMailboxSelected(c, folder); err != nil {
+			return nil, err
 		}
 		criteria := listCriteria(c, settings, spec.query, spec.view)
 		var o messageOrder
 		o, err = p.listings.order(user, orderView(folder, spec.query, spec.view, sortKey, reverse, spec.algo, spec.sortKey == "" && spec.sortDir == ""), func() (messageOrder, error) {
 			if local {
-				return messageOrder{uids: localUIDs}, nil
+				// The index already filtered these UIDs; do not apply header criteria again.
+				return messageOrder{uids: pinFirstUIDs(c, &imap.SearchCriteria{}, localUIDs)}, nil
 			}
 			uids, err := viewOrder(c, search.Parse(spec.query), criteria, sortKey, reverse)
-			return messageOrder{uids: uids}, err
+			if err != nil {
+				return messageOrder{}, err
+			}
+			return messageOrder{uids: pinFirstUIDs(c, criteria, uids)}, nil
 		})
 		if err == nil {
 			e.total = len(o.uids)

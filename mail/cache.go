@@ -521,10 +521,51 @@ func (lc *listingCache) railUnseen(user, folder string, delta int) {
 func (lc *listingCache) setFlags(user, folder string, seqNum uint32, flags []imap.Flag) {
 	lc.mu.Lock()
 	defer lc.mu.Unlock()
+
+	pinChanged, found := false, false
+	for k, e := range lc.entries {
+		if k.user != user || !shows(k.view, folder) {
+			continue
+		}
+		for _, m := range e.msgs {
+			if m.Mailbox != folder || m.SeqNum != seqNum {
+				continue
+			}
+			found = true
+			var before []imap.Flag
+			if m.FetchMessageBuffer != nil {
+				before = m.Flags
+			}
+			if pinTransition(before, flags) {
+				pinChanged = true
+			}
+		}
+	}
+	if !found {
+		// A complete flag set may have removed the pin; the old state is unknown.
+		pinChanged = true
+		lc.bodies.discard(user, folder, nil)
+	}
+
 	lc.dropOrders(user, func(view string) bool { return shows(view, folder) })
+	if pinChanged {
+		lc.bodies.clearPlaces(user, folder)
+	}
 	moved := 0
 	for k, e := range lc.entries {
-		if k.user != user || e.fetched.IsZero() {
+		if k.user != user {
+			continue
+		}
+		if e.fetched.IsZero() {
+			if pinChanged && shows(k.view, folder) {
+				for i := range e.msgs {
+					m := &e.msgs[i]
+					if m.Mailbox == folder && m.SeqNum == seqNum {
+						lc.bodies.discard(user, folder, []imap.UID{m.UID})
+					}
+				}
+				delete(lc.entries, k)
+			}
 			continue
 		}
 		for i := range e.msgs {
@@ -537,6 +578,9 @@ func (lc *listingCache) setFlags(user, folder string, seqNum uint32, flags []ima
 			}
 			lc.bodies.flags(user, folder, []imap.UID{m.UID}, imap.StoreFlagsSet, flags)
 		}
+		if pinChanged && shows(k.view, folder) {
+			delete(lc.entries, k)
+		}
 	}
 	if moved != 0 {
 		lc.railUnseen(user, folder, moved)
@@ -548,12 +592,43 @@ func (lc *listingCache) flags(user, folder string, uids []imap.UID, op imap.Stor
 	among := uidSet(uids)
 	lc.mu.Lock()
 	defer lc.mu.Unlock()
+
+	pinChanged, found := false, false
+	if flagIn(flags, PinFlag) || op == imap.StoreFlagsSet {
+		for k, e := range lc.entries {
+			if k.user != user || !shows(k.view, folder) {
+				continue
+			}
+			for _, m := range e.msgs {
+				if !among[m.UID] {
+					continue
+				}
+				found = true
+				var before []imap.Flag
+				if m.FetchMessageBuffer != nil {
+					before = m.Flags
+				}
+				if pinTransition(before, changedFlags(before, op, flags)) {
+					pinChanged = true
+				}
+			}
+		}
+	}
+	if !found && (flagIn(flags, PinFlag) || op == imap.StoreFlagsSet) {
+		pinChanged = true
+	}
+
 	lc.generation[user]++
 	lc.dropOrders(user, func(view string) bool { return shows(view, folder) })
 	deltas := make(map[imap.UID]int)
 	shown := make(map[imap.UID]bool)
 	for k, e := range lc.entries {
 		if k.user != user {
+			continue
+		}
+		// A pin changes every row's neighbours, including the plain folder entry.
+		if pinChanged && shows(k.view, folder) {
+			delete(lc.entries, k)
 			continue
 		}
 		if strings.HasPrefix(k.view, "#") || strings.HasPrefix(k.view, folder+listingSep) && !strings.HasPrefix(k.view, folder+listingSep+"page=") {

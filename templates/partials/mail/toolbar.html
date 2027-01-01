@@ -66,6 +66,8 @@
     {{ template "more-open" $ }}
         <button form="messages-form" formaction="{{url "mail.messages.forward" .Mailbox.Name}}{{$aq}}"{{ if $norows }} disabled{{ end }}>{{$.T "message.forward"}}</button>
         <button form="messages-form" formaction="{{url "mail.messages.export" .Mailbox.Name}}{{ or $aq "?" }}{{ if $aq }}&{{ end }}ask=1"{{ if $norows }} disabled{{ end }}>{{$.T "mailbox.export"}}</button>
+        <button form="messages-form" formaction="{{printf "%s?action=add&to=%%24Pinned%s" (url "mail.messages.flag" .Mailbox.Name) (account "&" $.GlobalData.URLAccount)}}"{{ if $norows }} disabled{{ end }}>{{$.T "mailbox.pin"}}</button>
+        <button form="messages-form" formaction="{{printf "%s?action=remove&to=%%24Pinned%s" (url "mail.messages.flag" .Mailbox.Name) (account "&" $.GlobalData.URLAccount)}}"{{ if $norows }} disabled{{ end }}>{{$.T "mailbox.unpin"}}</button>
         <button form="refresh-form" title="{{$.T "mailbox.refreshhint"}}">{{$.T "common.forcerefresh"}}</button>
         {{ $read := print (url "mail.messages.flag" .Mailbox.Name) "?action=add&to=%5CSeen" (account "&" $.GlobalData.URLAccount) }}{{ $unread := print (url "mail.messages.flag" .Mailbox.Name) "?action=remove&to=%5CSeen" (account "&" $.GlobalData.URLAccount) }}
         {{ template "mail-read-actions" (dict "g" $ "read" $read "unread" $unread "disabled" $norows) }}
@@ -87,6 +89,8 @@
         <button form="messages-form" formaction="{{$act}}?action=export" data-download{{ if $norows }} disabled{{ end }}>{{$.T "mailbox.exportnow"}}</button>
         <button form="refresh-form" title="{{$.T "mailbox.refreshhint"}}">{{$.T "common.forcerefresh"}}</button>
         {{ template "mail-read-actions" (dict "g" $ "read" (printf "%s?action=read" $act) "unread" (printf "%s?action=unread" $act) "disabled" $norows) }}
+        <button form="messages-form" formaction="{{printf "%s?action=pin" $act}}"{{ if $norows }} disabled{{ end }}>{{$.T "mailbox.pin"}}</button>
+        <button form="messages-form" formaction="{{printf "%s?action=unpin" $act}}"{{ if $norows }} disabled{{ end }}>{{$.T "mailbox.unpin"}}</button>
         {{ if or (eq $path (url "mail.mailbox" "Junk")) (eq $path (url "mail.mailbox" "Trash")) }}
         {{ template "empty-mailbox-action" (dict "action" (url "mail.role.empty" $role) "next" $.GlobalData.URL.RequestURI "label" ($.T "mailbox.emptyfolder") "disabled" (eq .Total 0)) }}
         {{ end }}

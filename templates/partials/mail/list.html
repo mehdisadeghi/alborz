@@ -38,6 +38,7 @@
           {{ template "sort-col" (dict "s" $s "plain" $plain "target" "main" "key" "subject" "label" ($.T "sort.subject") "cell" "list-primary message-list-subject") }}
           {{ template "sort-col" (dict "s" $s "plain" $plain "target" "main" "key" "date" "label" ($.T "sort.date") "cell" "message-list-date") }}
           {{ template "sort-col" (dict "s" $s "plain" $plain "target" "main" "key" "size" "label" ($.T "sort.size") "cell" "message-list-size") }}
+          <div class="list-header message-list-pin" role="columnheader" aria-label="{{$.T "mailbox.pin"}}"></div>
           </div>
           {{ template "message-rows" $ }}
           {{if not .Messages}}
@@ -135,6 +136,18 @@
             {{ $.GlobalData.Since .Date }}
           </div>
           <div class="message-list-size {{$classes}}" role="cell">{{ humansize .RFC822Size }}</div>
+          <div class="message-list-pin {{$classes}}" role="cell">
+            {{ $pinLabel := $.T "mailbox.pin" }}{{ if .Pinned }}{{ $pinLabel = $.T "mailbox.unpin" }}{{ end }}
+            <form method="post" action="{{url "mail.messages.flag" .Mailbox}}{{account "?" $owner}}" class="row-pin">
+              <input type="hidden" name="uids" value="{{.UID}}">
+              <input type="hidden" name="next" value="{{$.GlobalData.URL.RequestURI}}">
+              <input type="hidden" name="action" value="{{if .Pinned}}remove{{else}}add{{end}}">
+              <input type="hidden" name="flags" value="$Pinned">
+              <button type="submit" class="flag-button pin-button{{if .Pinned}} is-pinned{{end}}" title="{{ $pinLabel }}" aria-label="{{ $pinLabel }}" aria-pressed="{{.Pinned}}">
+                <span aria-hidden="true">📌</span>
+              </button>
+            </form>
+          </div>
 
           </div>
           {{ end }}

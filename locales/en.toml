@@ -203,6 +203,8 @@
 "color.grey" = "Grey"
 "mailbox.flagcolor" = "Star colour"
 "mailbox.flagnone" = "No star"
+"mailbox.pin" = "Pin"
+"mailbox.unpin" = "Unpin"
 "mailbox.delete" = "Delete"
 "mailbox.deleteperm" = "Delete permanently"
 "mailbox.spam" = "Junk"

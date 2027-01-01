@@ -200,6 +200,8 @@
 "color.grey" = "Grau"
 "mailbox.flagcolor" = "Sternfarbe"
 "mailbox.flagnone" = "Kein Stern"
+"mailbox.pin" = "Anheften"
+"mailbox.unpin" = "Anheftung lösen"
 "mailbox.delete" = "Löschen"
 "mailbox.deleteperm" = "Endgültig löschen"
 "mailbox.spam" = "Spam"

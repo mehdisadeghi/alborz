@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"context"
+	"net/http"
 	"net/url"
 	"testing"
 	"time"
@@ -65,6 +66,64 @@ func TestBackgroundBackfillIndexesFolders(t *testing.T) {
 		t.Fatalf("local index query found %v, want UID 1", uids)
 	}
 
+}
+
+func TestPinningUsesLocalIndexResultsInTheSelectedFolder(t *testing.T) {
+	t.Parallel()
+	a := Alborz(t, WithIndex())
+	c := bothAccounts(t, a)
+	folders := []string{"INBOX", "INBOX/Lists"}
+	for _, folder := range folders {
+		c.Page(t, "mail.mailbox", folder, url.Values{"account": {User}})
+	}
+	ix, err := fts.Open(a.Server.IndexDir(), a.Server.LoginKey, User, fts.DefaultAlgo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ix.Close()
+	ctx := context.Background()
+	for _, folder := range folders {
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			progress, err := ix.FolderProgress(ctx, User, folder)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if progress.Complete && progress.Current {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("%s was never backfilled", folder)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+
+	listed := rowUIDs(c.Page(t, "mail.mailbox", "INBOX/Lists", url.Values{"account": {User}, "ipp": {"100"}}))
+	if len(listed) < 2 {
+		t.Fatalf("the list holds %v, want at least two messages", listed)
+	}
+	pinned := listed[len(listed)-1]
+	resp := c.Post(t, "mail.messages.flag", url.Values{
+		"uids": {pinned}, "flags": {"$Pinned"}, "action": {"add"},
+	}, "INBOX/Lists")
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("pinning answered %s", resp.Status)
+	}
+
+	single := c.Page(t, "mail.mailbox", "INBOX/Lists", url.Values{
+		"account": {User}, "query": {"Body"}, "ipp": {"1"},
+	})
+	if got := rowUIDs(single); len(got) != 1 || got[0] != pinned {
+		t.Errorf("the local-index page holds %v, want the pin %s", got, pinned)
+	}
+	merged := c.Page(t, "mail.mailbox", "INBOX/Lists", url.Values{
+		"all": {"1"}, "query": {"Body"}, "ipp": {"1"},
+	})
+	want := User + "|INBOX/Lists|" + pinned
+	if got := rowRefs(merged); len(got) != 1 || got[0] != want {
+		t.Errorf("the merged local-index page holds %v, want %s", got, want)
+	}
 }
 
 // New mail arriving after the backfill is indexed incrementally by the watcher.

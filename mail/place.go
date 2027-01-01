@@ -55,7 +55,10 @@ func (p *Mailboxes) placeInList(c *imapclient.Client, user string, settings *Set
 		}
 		sortKey, reverse := l.order()
 		uids, err := viewOrder(c, search.Parse(l.Query), criteria, sortKey, reverse)
-		return messageOrder{uids: uids}, err
+		if err != nil {
+			return messageOrder{}, err
+		}
+		return messageOrder{uids: pinFirstUIDs(c, criteria, uids)}, nil
 	})
 	if err != nil {
 		return Place{}, err

@@ -10,6 +10,8 @@ section.actions > .phone-up {
     --phone-primary: 3rem;
     /* The touch minimum. */
     --tap: 2.75rem;
+    /* The top toolbar keeps one row; the bottom bar keeps the full touch target. */
+    --toolbar-control-size: 2.4rem;
     /* The page's text edge, or on a list the checkbox column: the toolbar's padding and the select-all's margin. */
     --phone-edge: var(--space-2);
   }

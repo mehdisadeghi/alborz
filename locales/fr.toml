@@ -190,6 +190,8 @@
 "color.grey" = "Gris"
 "mailbox.flagcolor" = "Couleur d’étoile"
 "mailbox.flagnone" = "Sans étoile"
+"mailbox.pin" = "Épingler"
+"mailbox.unpin" = "Désépingler"
 "mailbox.delete" = "Supprimer"
 "mailbox.deleteperm" = "Supprimer définitivement"
 "mailbox.spam" = "Indésirable"

@@ -942,6 +942,10 @@ func (p *plugin) handleUnifiedAct(ctx *web.Context) error {
 		act = p.Flag(imap.StoreFlagsAdd, []imap.Flag{imap.FlagSeen})
 	case "unread":
 		act = p.Flag(imap.StoreFlagsDel, []imap.Flag{imap.FlagSeen})
+	case "pin":
+		act = p.Flag(imap.StoreFlagsAdd, []imap.Flag{mail.PinFlag})
+	case "unpin":
+		act = p.Flag(imap.StoreFlagsDel, []imap.Flag{mail.PinFlag})
 	default:
 		return web.NewError(http.StatusBadRequest, "unknown action")
 	}

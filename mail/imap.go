@@ -907,6 +907,12 @@ func (msg *IMAPMessage) PartTree() *IMAPPartNode {
 	return imapPartTree(msg, msg.BodyStructure, nil)
 }
 
+// PinFlag is a keyword other clients can read as well as alborz.
+const PinFlag imap.Flag = "$Pinned"
+
+// Pinned reports whether the message is kept at the top of its list.
+func (msg *IMAPMessage) Pinned() bool { return msg.HasFlag(PinFlag) }
+
 // Low bit first; the bits mean nothing without \Flagged.
 var flagColorBits = [3]imap.Flag{"$MailFlagBit0", "$MailFlagBit1", "$MailFlagBit2"}
 
@@ -960,6 +966,9 @@ func FlagColorFlags(color string) (add, del []imap.Flag) {
 
 // HasFlag reports whether the message carries a flag, ignoring case.
 func (msg *IMAPMessage) HasFlag(flag imap.Flag) bool {
+	if msg.FetchMessageBuffer == nil {
+		return false
+	}
 	return slices.ContainsFunc(msg.Flags, func(f imap.Flag) bool {
 		return strings.EqualFold(string(f), string(flag))
 	})
@@ -1081,6 +1090,19 @@ func listMessages(conn *imapclient.Client, mboxName string, page alborz.Page, fi
 		return nil, 0, fmt.Errorf("mailbox %q is no longer selected", mboxName)
 	}
 	total = int(mbox.NumMessages)
+
+	// A pinned message belongs at the top even when it is older than the
+	// first page. Without pins, keep the sequence-number fast path.
+	pinned, pinErr := pinnedUIDs(conn, &imap.SearchCriteria{})
+	if pinErr == nil && len(pinned) > 0 {
+		uids, err := folderOrder(conn)
+		if err != nil {
+			return nil, 0, err
+		}
+		uids = partitionPinned(uids, pinned)
+		msgs, err = orderedPage(conn, mboxName, uids, page, fields)
+		return msgs, len(uids), err
+	}
 
 	// The newest message has the highest sequence number.
 	first, last := page.Within(total).Rows(total)
@@ -1607,6 +1629,66 @@ func sortedUIDs(conn *imapclient.Client, criteria *imap.SearchCriteria, sort str
 	return uids, nil
 }
 
+func flagIn(flags []imap.Flag, want imap.Flag) bool {
+	return slices.ContainsFunc(flags, func(flag imap.Flag) bool {
+		return strings.EqualFold(string(flag), string(want))
+	})
+}
+
+func pinTransition(before, after []imap.Flag) bool {
+	return flagIn(before, PinFlag) != flagIn(after, PinFlag)
+}
+
+// pinnedUIDs finds the messages carrying the pin keyword in criteria. A
+// server that does not know the keyword leaves the caller's order alone.
+func pinnedUIDs(conn *imapclient.Client, criteria *imap.SearchCriteria) (map[imap.UID]bool, error) {
+	if criteria == nil {
+		criteria = &imap.SearchCriteria{}
+	}
+	if flagIn(criteria.NotFlag, PinFlag) {
+		return map[imap.UID]bool{}, nil
+	}
+	pinned := *criteria
+	if !flagIn(pinned.Flag, PinFlag) {
+		pinned.Flag = append(append([]imap.Flag(nil), pinned.Flag...), PinFlag)
+	}
+	data, err := conn.UIDSearch(&pinned, nil).Wait()
+	if err != nil {
+		return nil, err
+	}
+	return uidSet(data.AllUIDs()), nil
+}
+
+// partitionPinned keeps the requested order within each half.
+func partitionPinned(uids []imap.UID, pinned map[imap.UID]bool) []imap.UID {
+	if len(pinned) == 0 {
+		return uids
+	}
+	first := make([]imap.UID, 0, len(uids))
+	rest := make([]imap.UID, 0, len(uids))
+	for _, uid := range uids {
+		if pinned[uid] {
+			first = append(first, uid)
+		} else {
+			rest = append(rest, uid)
+		}
+	}
+	return append(first, rest...)
+}
+
+// pinFirstUIDs puts pinned rows first without changing either half's order.
+// A keyword search refusal is not a reason to make the whole list fail.
+func pinFirstUIDs(conn *imapclient.Client, criteria *imap.SearchCriteria, uids []imap.UID) []imap.UID {
+	if len(uids) < 2 {
+		return uids
+	}
+	pinned, err := pinnedUIDs(conn, criteria)
+	if err != nil {
+		return uids
+	}
+	return partitionPinned(uids, pinned)
+}
+
 // viewOrder is a view's UIDs in the list's order: SORT's where the server has
 // it, else arrival order. SORT has no flag key, so the starred order joins two.
 // q is the query the criteria came from, empty for a list no query narrowed.
@@ -1666,18 +1748,37 @@ func placeIn(uids []imap.UID, uid imap.UID) Place {
 	return place
 }
 
-// folderNeighbors places a message in its folder's own order, newest first.
-// Asked in UIDs: a remembered sequence number may predate an expunge.
-func folderNeighbors(conn *imapclient.Client, uid imap.UID) (Place, error) {
-	if conn.Caps().Has(imap.CapESearch) {
-		return uidNeighbors(conn, uid)
-	}
+// folderOrder is the folder's arrival order, newest first. It deliberately
+// does not use SORT DATE, so the folder's own order stays stable.
+func folderOrder(conn *imapclient.Client) ([]imap.UID, error) {
 	data, err := conn.UIDSearch(&imap.SearchCriteria{}, nil).Wait()
 	if err != nil {
-		return Place{}, fmt.Errorf("UID SEARCH failed: %v", err)
+		return nil, fmt.Errorf("UID SEARCH failed: %v", err)
 	}
 	uids := data.AllUIDs()
 	slices.Reverse(uids)
+	return uids, nil
+}
+
+// folderNeighbors places a message in its folder's own order, newest first.
+// Pins partition that order before the message is placed. Asked in UIDs: a
+// remembered sequence number may predate an expunge.
+func folderNeighbors(conn *imapclient.Client, uid imap.UID) (Place, error) {
+	pinned, pinErr := pinnedUIDs(conn, &imap.SearchCriteria{})
+	if pinErr == nil && len(pinned) > 0 {
+		uids, err := folderOrder(conn)
+		if err != nil {
+			return Place{}, err
+		}
+		return placeIn(partitionPinned(uids, pinned), uid), nil
+	}
+	if conn.Caps().Has(imap.CapESearch) {
+		return uidNeighbors(conn, uid)
+	}
+	uids, err := folderOrder(conn)
+	if err != nil {
+		return Place{}, err
+	}
 	return placeIn(uids, uid), nil
 }
 

@@ -904,7 +904,7 @@ func TestAMessageSettledFromItsPageLandsOnItsList(t *testing.T) {
 			page := c.Page(t, "mail.message", folder, uid, url.Values{"account": {User}, "from": {list}})
 			n := 0
 			for _, m := range form.FindAllStringSubmatch(page, -1) {
-				if !settles.MatchString(html.UnescapeString(m[1])) || strings.Contains(m[2], `name="color"`) {
+				if !settles.MatchString(html.UnescapeString(m[1])) || strings.Contains(m[2], `name="color"`) || strings.Contains(m[2], `name="flags" value="$Pinned"`) {
 					continue
 				}
 				n++

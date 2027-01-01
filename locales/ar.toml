@@ -190,6 +190,8 @@
 "color.grey" = "رمادية"
 "mailbox.flagcolor" = "لون النجمة"
 "mailbox.flagnone" = "بلا نجمة"
+"mailbox.pin" = "تثبيت"
+"mailbox.unpin" = "إلغاء التثبيت"
 "mailbox.delete" = "حذف"
 "mailbox.deleteperm" = "حذف نهائي"
 "mailbox.spam" = "بريد مزعج"

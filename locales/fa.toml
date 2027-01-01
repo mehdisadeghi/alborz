@@ -200,6 +200,8 @@
 "color.grey" = "خاکستری"
 "mailbox.flagcolor" = "رنگ ستاره"
 "mailbox.flagnone" = "بدون ستاره"
+"mailbox.pin" = "پین کردن"
+"mailbox.unpin" = "لغو پین"
 "mailbox.delete" = "حذف"
 "mailbox.deleteperm" = "حذف همیشگی"
 "mailbox.spam" = "هرزنامه"

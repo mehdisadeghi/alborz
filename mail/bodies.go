@@ -178,11 +178,51 @@ func (bc *bodyCache) forget(user string) {
 	bc.drop(func(k bodyKey) bool { return k.user == user })
 }
 
+// A pin changes every neighbour in the folder, including places held by bodies.
+func (bc *bodyCache) clearPlaces(user, mbox string) {
+	bc.mu.Lock()
+	defer bc.mu.Unlock()
+	bc.clearPlacesLocked(user, mbox)
+}
+
+func (bc *bodyCache) clearPlacesLocked(user, mbox string) {
+	for k, b := range bc.entries {
+		if k.user != user || k.mbox != mbox {
+			continue
+		}
+		updated := *b
+		updated.place = nil
+		bc.entries[k] = &updated
+	}
+}
+
 // Prefetches taken before the write would carry the old flags.
 func (bc *bodyCache) flags(user, mbox string, uids []imap.UID, op imap.StoreFlagsOp, flags []imap.Flag) {
 	among := uidSet(uids)
 	bc.mu.Lock()
 	defer bc.mu.Unlock()
+
+	pinChanged, found := false, false
+	if flagIn(flags, PinFlag) || op == imap.StoreFlagsSet {
+		for k, b := range bc.entries {
+			if k.user != user || k.mbox != mbox || !among[k.uid] {
+				continue
+			}
+			for _, buf := range b.parts {
+				found = true
+				if pinTransition(buf.Flags, changedFlags(buf.Flags, op, flags)) {
+					pinChanged = true
+				}
+			}
+		}
+	}
+	if !found && (flagIn(flags, PinFlag) || op == imap.StoreFlagsSet) {
+		pinChanged = true
+	}
+	if pinChanged {
+		bc.clearPlacesLocked(user, mbox)
+	}
+
 	maps.DeleteFunc(bc.fetching, func(k bodyKey, _ uint64) bool { return k.user == user && k.mbox == mbox && among[k.uid] })
 	for k, b := range bc.entries {
 		if k.user != user || k.mbox != mbox || !among[k.uid] {

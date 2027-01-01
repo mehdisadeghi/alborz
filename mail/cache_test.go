@@ -118,6 +118,70 @@ func TestListingTakesFlagsInPlace(t *testing.T) {
 	}
 }
 
+func TestPinAnnouncementEvictsFolderNeighbours(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		before, after []imap.Flag
+		stale         bool
+	}{
+		{name: "add", after: []imap.Flag{PinFlag}},
+		{name: "remove", before: []imap.Flag{PinFlag}},
+		{name: "add stale", after: []imap.Flag{PinFlag}, stale: true},
+		{name: "remove stale", before: []imap.Flag{PinFlag}, stale: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bc := newBodyCache(bodyKeepFor)
+			lc := newListingCache(listingKeepFor, memo.NewBackground[Rail](listingFreshFor), bc)
+			row := IMAPMessage{Mailbox: "INBOX", FetchMessageBuffer: &imapclient.FetchMessageBuffer{UID: 7, SeqNum: 1, Flags: tc.before}}
+			lc.storeAt("u", "INBOX", &listingEntry{perPage: 25, msgs: []IMAPMessage{row}}, lc.epoch("u"))
+			key := bodyKey{"u", "INBOX", 1, 7}
+			bc.entries[key] = &cachedBody{
+				parts: map[string]*imapclient.FetchMessageBuffer{"part": {UID: 7, Flags: tc.before}},
+				place: &Place{Position: 1}, placeKey: "key",
+			}
+			if tc.stale {
+				lc.stale("u", "INBOX")
+			}
+
+			lc.setFlags("u", "INBOX", 1, tc.after)
+			if _, state := lc.lookup("u", "INBOX", 25); state != listingMiss {
+				t.Errorf("the plain folder entry survived a pin announcement: %v", state)
+			}
+			if tc.stale {
+				if bc.entries[key] != nil {
+					t.Error("the stale body survived a pin announcement")
+				}
+				return
+			}
+			if bc.entries[key].place != nil {
+				t.Error("the body kept its pre-pin place")
+			}
+			if got, want := flagIn(bc.entries[key].parts["part"].Flags, PinFlag), flagIn(tc.after, PinFlag); got != want {
+				t.Errorf("the cached body pin is %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+func TestPinAnnouncementWithoutCachedRowEvictsPlaces(t *testing.T) {
+	bc := newBodyCache(bodyKeepFor)
+	lc := newListingCache(listingKeepFor, memo.NewBackground[Rail](listingFreshFor), bc)
+	lc.storeAt("u", "INBOX", &listingEntry{perPage: 25}, lc.epoch("u"))
+	key := bodyKey{"u", "INBOX", 1, 7}
+	bc.entries[key] = &cachedBody{
+		parts: map[string]*imapclient.FetchMessageBuffer{"part": {UID: 7, Flags: []imap.Flag{PinFlag}}},
+		place: &Place{Position: 1}, placeKey: "key",
+	}
+
+	lc.setFlags("u", "INBOX", 1, nil)
+	if _, state := lc.lookup("u", "INBOX", 25); state != listingMiss {
+		t.Errorf("the folder entry survived an uncached unpin: %v", state)
+	}
+	if bc.entries[key] != nil {
+		t.Error("the cached body survived an uncached unpin")
+	}
+}
+
 // A list held for newer_than: is another list once midnight has passed; one
 // with no date, or a fixed one, is the same list.
 func TestARelativeDateListTurnsWithTheDay(t *testing.T) {

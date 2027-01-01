@@ -203,6 +203,8 @@
 "color.grey" = "Gri"
 "mailbox.flagcolor" = "Ngjyra e yllit"
 "mailbox.flagnone" = "Pa yll"
+"mailbox.pin" = "Fikso"
+"mailbox.unpin" = "Hiq fiksimin"
 "mailbox.delete" = "Fshij"
 "mailbox.deleteperm" = "Fshij përgjithmonë"
 "mailbox.spam" = "Të padëshiruar"

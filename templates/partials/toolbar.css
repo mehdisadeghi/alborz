@@ -584,8 +584,8 @@ h1.no-word .title-short {
   }
 
   :root[data-phone="bar"] section.actions :is(.icon-button, button, .button-link, .actions-search input) {
-    min-width: var(--tap);
-    min-height: var(--tap);
+    min-width: var(--toolbar-control-size);
+    min-height: var(--toolbar-control-size);
   }
 
   /* The primary control is filled with the ring's colour, and stands clear of the viewport's edge. */

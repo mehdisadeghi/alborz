@@ -21,7 +21,8 @@
 }
 
 .message-list-flags .flag-button,
-.list-star .flag-button {
+.list-star .flag-button,
+.message-list-pin .flag-button {
   margin: 0;
   cursor: pointer;
   text-decoration: none;

@@ -226,7 +226,8 @@
             </td>
           </tr>
           <tr>
-            <th scope="row">{{$.T "message.date"}}:</th>
+            {{/* The row's label asks the folder for the messages of that day. */}}
+            <th scope="row">{{ $day := $.Global.DayRange .Message.Date }}{{ if $day }}<a href="{{ localhref (printf "%s?query=%s%s" (url "mail.mailbox" .Mailbox.Name) ($day | qv) $aamp) }}" title="{{$.T "message.filterdate"}}">{{$.T "message.date"}}</a>{{ else }}{{$.T "message.date"}}{{ end }}:</th>
             <td>{{ template "date-full" (dict "g" .Global "time" .Message.Date) }}</td>
           </tr>
           <tr>

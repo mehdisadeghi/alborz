@@ -228,6 +228,16 @@ func (g *GlobalRenderData) FormatTime(t time.Time) string { return g.dates().Clo
 
 func (g *GlobalRenderData) InTimezone(t time.Time) time.Time { return g.dates().In(t) }
 
+// DayRange is the search query for the reader's day of t: after the day,
+// before the next, so the day itself stands between the two bounds.
+func (g *GlobalRenderData) DayRange(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	day := g.dates().In(t)
+	return fmt.Sprintf("after:%s before:%s", day.Format("2006-01-02"), day.AddDate(0, 0, 1).Format("2006-01-02"))
+}
+
 func (g *GlobalRenderData) WeekdayName(d time.Weekday) string { return g.dates().Weekday(d) }
 
 func (g *GlobalRenderData) MonthName(t time.Time) string { return g.dates().Month(t) }

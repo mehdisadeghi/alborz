@@ -3,7 +3,24 @@ package web
 import (
 	"testing"
 	"testing/fstest"
+	"time"
 )
+
+func TestDayRangeBoundsTheReadersDay(t *testing.T) {
+	loc, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := &GlobalRenderData{Timezone: loc}
+	// 23:30 UTC is already the next day in Berlin.
+	got := g.DayRange(time.Date(2026, 1, 31, 23, 30, 0, 0, time.UTC))
+	if want := "after:2026-02-01 before:2026-02-02"; got != want {
+		t.Fatalf("DayRange = %q, want %q", got, want)
+	}
+	if got := g.DayRange(time.Time{}); got != "" {
+		t.Fatalf("DayRange of a zero time = %q, want empty", got)
+	}
+}
 
 func TestTemplateLoaderIgnoresColocatedStyles(t *testing.T) {
 	files := fstest.MapFS{

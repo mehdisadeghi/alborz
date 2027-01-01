@@ -303,6 +303,7 @@
 "message.markunread" = "Shëno si të pa lexuar"
 "message.print" = "Printo"
 "message.filterfrom" = "Postë nga ky dërgues në këtë dosje"
+"message.filterdate" = "Postë e kësaj dite në këtë dosje"
 "message.via" = "nëpërmjet"
 "message.filterto" = "Postë te kjo adresë në këtë dosje"
 "message.filtersubject" = "Postë me këtë temë në këtë dosje"

@@ -303,6 +303,7 @@
 "message.markunread" = "Mark unread"
 "message.print" = "Print"
 "message.filterfrom" = "Mail from this sender in this folder"
+"message.filterdate" = "Mail from this day in this folder"
 "message.via" = "via"
 "message.filterto" = "Mail to this address in this folder"
 "message.filtersubject" = "Mail with this subject in this folder"
